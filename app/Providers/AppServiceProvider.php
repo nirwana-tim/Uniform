@@ -65,16 +65,17 @@ class AppServiceProvider extends ServiceProvider
             }
 
             $isRead = $request->isMethodSafe();
+            $actorKey = $this->resolveActorKey($request);
 
             if ($request->user()) {
                 return $isRead
-                    ? Limit::perMinute(300)->by('web:read:user:'.$request->user()->id)
-                    : Limit::perMinute(120)->by('web:write:user:'.$request->user()->id);
+                    ? Limit::perMinute(300)->by("web:read:{$actorKey}")
+                    : Limit::perMinute(120)->by("web:write:{$actorKey}");
             }
 
             return $isRead
-                ? Limit::perMinute(120)->by('web:read:ip:'.$request->ip())
-                : Limit::perMinute(30)->by('web:write:ip:'.$request->ip());
+                ? Limit::perMinute(180)->by("web:read:{$actorKey}")
+                : Limit::perMinute(60)->by("web:write:{$actorKey}");
         });
 
         RateLimiter::for('operational', function (Request $request) {
@@ -121,20 +122,24 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('auth-login', function (Request $request) {
             $identifier = Str::transliterate(Str::lower((string) ($request->input('email') ?: $request->input('login', ''))));
+            $deviceKey = $this->resolveGuestDeviceKey($request);
 
             return [
-                Limit::perMinute(10)->by('login:acct:'.$identifier.'|'.$request->ip()),
-                Limit::perMinute(60)->by('login:ip:'.$request->ip()),
+                Limit::perMinute(10)->by("login:acct:{$identifier}|ip:".$request->ip()),
+                Limit::perMinute(25)->by("login:dev:{$deviceKey}"),
+                Limit::perMinute(600)->by('login:ip:'.$request->ip()),
             ];
         });
 
         RateLimiter::for('password-reset', function (Request $request) {
             $identifier = Str::transliterate(Str::lower((string) ($request->input('email') ?: $request->input('login', ''))));
             $routeKey = $this->resolveRouteKey($request);
+            $deviceKey = $this->resolveGuestDeviceKey($request);
 
             return [
-                Limit::perMinute(3)->by("pwreset:{$routeKey}:acct:{$identifier}|".$request->ip()),
-                Limit::perMinute(30)->by("pwreset:{$routeKey}:ip:".$request->ip()),
+                Limit::perMinute(3)->by("pwreset:{$routeKey}:acct:{$identifier}|ip:".$request->ip()),
+                Limit::perMinute(10)->by("pwreset:{$routeKey}:dev:{$deviceKey}"),
+                Limit::perMinute(120)->by("pwreset:{$routeKey}:ip:".$request->ip()),
             ];
         });
 
@@ -173,6 +178,23 @@ class AppServiceProvider extends ServiceProvider
 
     private function resolveActorKey(Request $request): string
     {
-        return $request->user()?->id ? 'user:'.$request->user()->id : 'ip:'.$request->ip();
+        $user = $request->user();
+
+        if ($user) {
+            $email = Str::lower((string) $user->email);
+
+            return "user:{$user->id}:{$email}|ip:".$request->ip();
+        }
+
+        return $this->resolveGuestDeviceKey($request);
+    }
+
+    private function resolveGuestDeviceKey(Request $request): string
+    {
+        $sessionId = $request->hasSession() ? $request->session()->getId() : '';
+        $userAgent = (string) $request->userAgent();
+        $deviceHash = substr(sha1($sessionId.'|'.$userAgent), 0, 16);
+
+        return 'guest:ip:'.$request->ip().'|dev:'.$deviceHash;
     }
 }
