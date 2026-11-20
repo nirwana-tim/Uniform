@@ -65,54 +65,54 @@ class AppServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('operational', function (Request $request) {
-            $routeKey = $request->route()?->getName() ?: $request->path();
+            $routeKey = $request->route()?->getName() ?: ($request->method().':'.$request->path());
             $actorKey = $request->user()?->id ? 'user:'.$request->user()->id : 'ip:'.$request->ip();
 
             return Limit::perMinute(180)->by("ops:{$routeKey}:{$actorKey}");
         });
 
         RateLimiter::for('heavy-action', function (Request $request) {
-            $routeKey = $request->route()?->getName() ?: $request->path();
+            $routeKey = $request->route()?->getName() ?: ($request->method().':'.$request->path());
             $actorKey = $request->user()?->id ? 'user:'.$request->user()->id : 'ip:'.$request->ip();
 
             return Limit::perMinute(30)->by("heavy:{$routeKey}:{$actorKey}");
         });
 
         RateLimiter::for('mail-otp', function (Request $request) {
-            $routeKey = $request->route()?->getName() ?: $request->path();
+            $routeKey = $request->route()?->getName() ?: ($request->method().':'.$request->path());
             $actorKey = $request->user()?->id ? 'user:'.$request->user()->id : 'ip:'.$request->ip();
 
             return Limit::perMinute(5)->by("mail-otp:{$routeKey}:{$actorKey}");
         });
 
         RateLimiter::for('mail-resend', function (Request $request) {
-            $routeKey = $request->route()?->getName() ?: $request->path();
+            $routeKey = $request->route()?->getName() ?: ($request->method().':'.$request->path());
             $actorKey = $request->user()?->id ? 'user:'.$request->user()->id : 'ip:'.$request->ip();
 
             return Limit::perMinute(30)->by("mail-resend:{$routeKey}:{$actorKey}");
         });
 
         RateLimiter::for('auth-login', function (Request $request) {
-            $email = Str::transliterate(Str::lower((string) $request->input('email', '')));
+            $identifier = Str::transliterate(Str::lower((string) ($request->input('email') ?: $request->input('login', ''))));
 
             return [
-                Limit::perMinute(10)->by('login:acct:'.$email.'|'.$request->ip()),
+                Limit::perMinute(10)->by('login:acct:'.$identifier.'|'.$request->ip()),
                 Limit::perMinute(60)->by('login:ip:'.$request->ip()),
             ];
         });
 
         RateLimiter::for('password-reset', function (Request $request) {
-            $email = Str::transliterate(Str::lower((string) $request->input('email', '')));
-            $routeKey = $request->route()?->getName() ?: $request->path();
+            $identifier = Str::transliterate(Str::lower((string) ($request->input('email') ?: $request->input('login', ''))));
+            $routeKey = $request->route()?->getName() ?: ($request->method().':'.$request->path());
 
             return [
-                Limit::perMinute(3)->by("pwreset:{$routeKey}:acct:{$email}|".$request->ip()),
+                Limit::perMinute(3)->by("pwreset:{$routeKey}:acct:{$identifier}|".$request->ip()),
                 Limit::perMinute(30)->by("pwreset:{$routeKey}:ip:".$request->ip()),
             ];
         });
 
         RateLimiter::for('auth-sensitive', function (Request $request) {
-            $routeKey = $request->route()?->getName() ?: $request->path();
+            $routeKey = $request->route()?->getName() ?: ($request->method().':'.$request->path());
             $actorKey = $request->user()?->id ? 'user:'.$request->user()->id : 'ip:'.$request->ip();
 
             return Limit::perMinute(10)->by("auth:{$routeKey}:{$actorKey}");

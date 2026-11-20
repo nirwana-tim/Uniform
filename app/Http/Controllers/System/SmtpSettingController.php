@@ -146,6 +146,16 @@ class SmtpSettingController extends Controller
         $expected = $payload['code_hash'];
         $provided = MailSettingsService::otpHashed($validated['otp_code']);
         if (! hash_equals($expected, $provided)) {
+            $attempts = ((int) ($payload['attempts'] ?? 0)) + 1;
+            if ($attempts >= 5) {
+                session()->forget('smtp.otp');
+
+                return $this->otpError('Terlalu banyak percobaan. Silakan kirim ulang kode OTP.', $request);
+            }
+
+            $payload['attempts'] = $attempts;
+            session(['smtp.otp' => $payload]);
+
             return $this->otpError('Kode OTP salah. Periksa kembali atau kirim ulang.', $request);
         }
 

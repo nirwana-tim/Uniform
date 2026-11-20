@@ -156,10 +156,10 @@ Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->prefi
     Route::patch('/students-data/{student}/toggle-status', [StudentController::class, 'toggleStatus'])->name('toggle-status');
     Route::get('/generate', [StudentController::class, 'generateIndex'])->name('generate-index');
     Route::post('/generate', [StudentController::class, 'generate'])->middleware('throttle:heavy-action')->name('generate');
-    Route::post('/generate-all', [StudentController::class, 'generateAll'])->name('generateAll');
+    Route::post('/generate-all', [StudentController::class, 'generateAll'])->middleware('throttle:heavy-action')->name('generateAll');
     Route::get('/export', [StudentController::class, 'export'])->name('export');
     Route::get('/promote', [StudentController::class, 'promoteForm'])->name('promote.form');
-    Route::post('/promote', [StudentController::class, 'promote'])->name('promote');
+    Route::post('/promote', [StudentController::class, 'promote'])->middleware('throttle:heavy-action')->name('promote');
     Route::get('/credentials', [StudentController::class, 'showCredentials'])->name('credentials');
     Route::get('/credentials/{student}/password', [StudentController::class, 'getPassword'])->middleware('throttle:operational')->name('credentials.password');
     Route::get('/credentials/export', [StudentController::class, 'exportCredentials'])->name('credentials.export');
@@ -189,7 +189,7 @@ Route::middleware(['auth', 'password.changed', 'role:super_admin'])->prefix('sys
     Route::get('/smtp', [SmtpSettingController::class, 'show'])->name('smtp.show');
     Route::put('/smtp', [SmtpSettingController::class, 'store'])->name('smtp.store');
     Route::post('/smtp/test', [SmtpSettingController::class, 'test'])->middleware('throttle:mail-otp')->name('smtp.test');
-    Route::post('/smtp/verify', [SmtpSettingController::class, 'verify'])->middleware('throttle:mail-resend')->name('smtp.verify');
+    Route::post('/smtp/verify', [SmtpSettingController::class, 'verify'])->middleware('throttle:auth-sensitive')->name('smtp.verify');
 });
 
 Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])

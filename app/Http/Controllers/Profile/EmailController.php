@@ -101,7 +101,7 @@ class EmailController extends Controller
         }
 
         session(['pending_email_pribadi' => $request->input('email_pribadi')]);
-        session()->forget('email_change_verified_at');
+        session()->forget('otp_attempts_change');
 
         return redirect()->route('profile.email.verify-otp')
             ->with('success', 'Kode OTP telah dikirim ke email baru Anda.');
@@ -130,8 +130,15 @@ class EmailController extends Controller
         }
 
         $attempts = (int) session('otp_attempts_change', 0);
-        if ($attempts >= 5) {
-            session()->forget(['pending_email_pribadi', 'otp_attempts_change']);
+        $recentOtp = OtpCode::where('user_id', $user->id)
+            ->where('email', $pendingEmail)
+            ->where('type', 'email_pribadi_change')
+            ->whereNull('used_at')
+            ->latest()
+            ->first();
+
+        if ($attempts >= 5 || ($recentOtp && $recentOtp->attempts >= 5)) {
+            session()->forget(['pending_email_pribadi', 'otp_attempts_change', 'email_change_verified_at']);
             OtpCode::where('user_id', $user->id)->whereNull('used_at')->update(['used_at' => now()]);
 
             return redirect()->route('profile.email.change')
@@ -148,13 +155,16 @@ class EmailController extends Controller
             ->first();
 
         if (! $otp) {
+            if ($recentOtp) {
+                $recentOtp->increment('attempts');
+            }
             session(['otp_attempts_change' => $attempts + 1]);
 
             return back()->withErrors(['code' => 'Kode OTP tidak valid atau sudah kedaluwarsa.']);
         }
 
         $otp->update(['used_at' => now()]);
-        session()->forget(['pending_email_pribadi', 'otp_attempts_change']);
+        session()->forget(['pending_email_pribadi', 'otp_attempts_change', 'email_change_verified_at']);
 
         $oldEmail = $student->email_pribadi;
 
