@@ -114,16 +114,16 @@ Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->prefi
 Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->prefix('report')->name('report.')->group(function () {
     Route::get('/', [ReportController::class, 'index'])->name('index');
     Route::permanentRedirect('sales-dashboard', '/dashboard');
-    Route::get('distribution', [ReportController::class, 'distribution'])->name('distribution');
+    Route::get('distribution', [ReportController::class, 'distribution'])->middleware('throttle:export')->name('distribution');
     Route::get('distribution-recap', [ReportController::class, 'distributionRecap'])->name('distribution-recap');
-    Route::get('inventory', [ReportController::class, 'inventory'])->name('inventory');
-    Route::get('gpm', [ReportController::class, 'gpm'])->name('gpm');
-    Route::get('stock', [ReportController::class, 'stock'])->name('stock');
-    Route::get('stock-opname', [ReportController::class, 'stockOpname'])->name('stock-opname');
-    Route::get('stock-card', [ReportController::class, 'stockCard'])->name('stock-card');
-    Route::get('loss', [ReportController::class, 'loss'])->name('loss');
+    Route::get('inventory', [ReportController::class, 'inventory'])->middleware('throttle:export')->name('inventory');
+    Route::get('gpm', [ReportController::class, 'gpm'])->middleware('throttle:export')->name('gpm');
+    Route::get('stock', [ReportController::class, 'stock'])->middleware('throttle:export')->name('stock');
+    Route::get('stock-opname', [ReportController::class, 'stockOpname'])->middleware('throttle:export')->name('stock-opname');
+    Route::get('stock-card', [ReportController::class, 'stockCard'])->middleware('throttle:export')->name('stock-card');
+    Route::get('loss', [ReportController::class, 'loss'])->middleware('throttle:export')->name('loss');
     Route::get('gpm-cost', [GpmController::class, 'index'])->name('gpm-cost');
-    Route::get('size-recap', [ReportController::class, 'sizeRecap'])->name('size-recap');
+    Route::get('size-recap', [ReportController::class, 'sizeRecap'])->middleware('throttle:export')->name('size-recap');
 });
 
 Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->group(function () {
@@ -157,15 +157,15 @@ Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->prefi
     Route::get('/generate', [StudentController::class, 'generateIndex'])->name('generate-index');
     Route::post('/generate', [StudentController::class, 'generate'])->middleware('throttle:heavy-action')->name('generate');
     Route::post('/generate-all', [StudentController::class, 'generateAll'])->middleware('throttle:heavy-action')->name('generateAll');
-    Route::get('/export', [StudentController::class, 'export'])->name('export');
+    Route::get('/export', [StudentController::class, 'export'])->middleware('throttle:export')->name('export');
     Route::get('/promote', [StudentController::class, 'promoteForm'])->name('promote.form');
     Route::post('/promote', [StudentController::class, 'promote'])->middleware('throttle:heavy-action')->name('promote');
     Route::get('/credentials', [StudentController::class, 'showCredentials'])->name('credentials');
     Route::get('/credentials/{student}/password', [StudentController::class, 'getPassword'])->middleware('throttle:operational')->name('credentials.password');
-    Route::get('/credentials/export', [StudentController::class, 'exportCredentials'])->name('credentials.export');
-    Route::post('/credentials/{student}/reset-password', [StudentController::class, 'resetPassword'])->middleware('throttle:auth-sensitive')->name('credentials.reset-password');
+    Route::get('/credentials/export', [StudentController::class, 'exportCredentials'])->middleware('throttle:export')->name('credentials.export');
+    Route::post('/credentials/{student}/reset-password', [StudentController::class, 'resetPassword'])->middleware('throttle:operational')->name('credentials.reset-password');
     Route::post('/credentials/{student}/resend-email', [StudentController::class, 'resendEmail'])->middleware('throttle:mail-resend')->name('credentials.resend-email');
-    Route::post('/credentials/resend-all-failed', [StudentController::class, 'resendAllFailed'])->middleware('throttle:mail-resend')->name('credentials.resend-all-failed');
+    Route::post('/credentials/resend-all-failed', [StudentController::class, 'resendAllFailed'])->middleware('throttle:mail-bulk')->name('credentials.resend-all-failed');
 });
 
 Route::middleware(['auth', 'password.changed', 'role:student'])->prefix('student')->name('student.')->group(function () {
