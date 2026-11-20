@@ -71,8 +71,8 @@
                                         this.error = r.data.message;
                                         this.searching = false;
                                     }
-                                }).catch(() => {
-                                    this.error = 'Terjadi kesalahan. Silakan coba lagi.';
+                                }).catch(err => {
+                                    this.error = err.response?.data?.message || 'Terjadi kesalahan. Silakan coba lagi.';
                                     this.searching = false;
                                 });
                             }
@@ -81,7 +81,7 @@
                                 <label for="query" class="block text-sm font-medium text-gray-700">Student NIM</label>
                                 <div class="relative mt-1">
                                     <input type="text" x-model="query" id="query"
-                                        @input.debounce.400ms="if(query.length >= 3) doSearch()"
+                                        @input="error = ''"
                                         @keydown.enter.prevent="doSearch()"
                                         placeholder="Enter student NIM..."
                                         class="block w-full border-gray-300 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 sm:text-sm pr-10">

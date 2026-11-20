@@ -45,20 +45,20 @@ Route::get('/dashboard', DashboardController::class)->middleware(['auth', 'passw
 
 Route::middleware(['auth', 'password.changed'])->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
-    Route::patch('/profile', [ProfileController::class, 'update'])->middleware('throttle:5,1')->name('profile.update');
-    Route::delete('/profile', [ProfileController::class, 'destroy'])->middleware('throttle:5,1')->name('profile.destroy');
+    Route::patch('/profile', [ProfileController::class, 'update'])->middleware('throttle:auth-sensitive')->name('profile.update');
+    Route::delete('/profile', [ProfileController::class, 'destroy'])->middleware('throttle:auth-sensitive')->name('profile.destroy');
 
     Route::prefix('profile/email')->name('profile.email.')->group(function () {
         Route::get('/change', [ProfileEmailController::class, 'showChangeForm'])->name('change');
-        Route::post('/verify-password', [ProfileEmailController::class, 'verifyPassword'])->middleware('throttle:5,1')->name('verify-password');
+        Route::post('/verify-password', [ProfileEmailController::class, 'verifyPassword'])->middleware('throttle:auth-sensitive')->name('verify-password');
         Route::get('/input-email', [ProfileEmailController::class, 'showEmailForm'])->name('input-email');
-        Route::post('/send-otp', [ProfileEmailController::class, 'sendOtp'])->middleware('throttle:3,1')->name('send-otp');
+        Route::post('/send-otp', [ProfileEmailController::class, 'sendOtp'])->middleware('throttle:mail-otp')->name('send-otp');
         Route::get('/verify', [ProfileEmailController::class, 'showOtpForm'])->name('verify-otp');
-        Route::post('/verify', [ProfileEmailController::class, 'verifyOtp'])->middleware('throttle:5,1')->name('verify-otp.post');
+        Route::post('/verify', [ProfileEmailController::class, 'verifyOtp'])->middleware('throttle:auth-sensitive')->name('verify-otp.post');
     });
 });
 
-Route::middleware(['auth', 'password.changed', 'role:super_admin|admin', 'throttle:web'])->prefix('master-data')->name('master-data.')->group(function () {
+Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->prefix('master-data')->name('master-data.')->group(function () {
     Route::resource('faculty', FacultyController::class);
     Route::resource('study-program', StudyProgramController::class);
     Route::resource('student-generation', StudentGenerationController::class);
@@ -79,7 +79,7 @@ Route::middleware(['auth', 'password.changed', 'role:super_admin|admin', 'thrott
     Route::resource('student-level', StudentLevelController::class)->only(['index', 'show']);
 });
 
-Route::middleware(['auth', 'password.changed', 'throttle:web'])->prefix('distribution')->name('distribution.')->group(function () {
+Route::middleware(['auth', 'password.changed'])->prefix('distribution')->name('distribution.')->group(function () {
     Route::middleware('role:super_admin|admin')->group(function () {
         Route::resource('entitlement', EntitlementController::class);
         Route::get('distribution-schedule/fetch-items', [DistributionScheduleController::class, 'fetchItems'])->name('distribution-schedule.fetch-items');
@@ -93,13 +93,13 @@ Route::middleware(['auth', 'password.changed', 'throttle:web'])->prefix('distrib
         Route::get('/scan', [ScanController::class, 'index'])->name('scan.index');
         Route::get('/student/{nim}', [ScanController::class, 'showByNim'])->name('scan.student');
         Route::get('/student/{nim}/select-schedule', [ScanController::class, 'selectSchedule'])->name('scan.select-schedule');
-        Route::post('/search', [ScanController::class, 'search'])->middleware('throttle:30,1')->name('search');
+        Route::post('/search', [ScanController::class, 'search'])->middleware('throttle:operational')->name('search');
         Route::get('/search', [ScanController::class, 'searchByQuery'])->name('search.get');
-        Route::post('/process', [ScanController::class, 'process'])->middleware('throttle:15,1')->name('process');
+        Route::post('/process', [ScanController::class, 'process'])->middleware('throttle:operational')->name('process');
     });
 });
 
-Route::middleware(['auth', 'password.changed', 'role:super_admin|admin', 'throttle:web'])->prefix('inventory')->name('inventory.')->group(function () {
+Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->prefix('inventory')->name('inventory.')->group(function () {
     Route::get('stock-receive/search-items', [StockReceiveController::class, 'searchItems'])->name('stock-receive.search-items');
     Route::get('stock-receive/variants-by-item/{item}', [StockReceiveController::class, 'variantsByItem'])->name('stock-receive.variants-by-item');
     Route::get('stock-receive/variants-by-base-code/{baseCode}', [StockReceiveController::class, 'variantsByBaseCode'])->name('stock-receive.variants-by-base-code')->where('baseCode', '.*');
@@ -107,11 +107,11 @@ Route::middleware(['auth', 'password.changed', 'role:super_admin|admin', 'thrott
     Route::get('stock-balance', [StockBalanceController::class, 'index'])->name('stock-balance.index');
     Route::get('stock-movement', [StockMovementController::class, 'index'])->name('stock-movement.index');
     Route::resource('stock-opname', StockOpnameController::class)->except(['edit', 'update', 'destroy']);
-    Route::post('stock-opname/{stockOpname}/upload', [StockOpnameController::class, 'upload'])->middleware('throttle:5,1')->name('stock-opname.upload');
-    Route::post('stock-opname/{stockOpname}/approve', [StockOpnameController::class, 'approve'])->middleware('throttle:5,1')->name('stock-opname.approve');
+    Route::post('stock-opname/{stockOpname}/upload', [StockOpnameController::class, 'upload'])->middleware('throttle:heavy-action')->name('stock-opname.upload');
+    Route::post('stock-opname/{stockOpname}/approve', [StockOpnameController::class, 'approve'])->middleware('throttle:heavy-action')->name('stock-opname.approve');
 });
 
-Route::middleware(['auth', 'password.changed', 'role:super_admin|admin', 'throttle:30,1'])->prefix('report')->name('report.')->group(function () {
+Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->prefix('report')->name('report.')->group(function () {
     Route::get('/', [ReportController::class, 'index'])->name('index');
     Route::permanentRedirect('sales-dashboard', '/dashboard');
     Route::get('distribution', [ReportController::class, 'distribution'])->name('distribution');
@@ -133,16 +133,16 @@ Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->group
 Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->prefix('import')->name('import.')->group(function () {
     Route::get('/', [ImportController::class, 'index'])->name('index');
     Route::get('/{importBatch}', [ImportController::class, 'result'])->name('result');
-    Route::post('/', [ImportController::class, 'store'])->middleware('throttle:5,1')->name('store');
-    Route::post('/preview', [ImportController::class, 'preview'])->middleware('throttle:15,1')->name('preview');
+    Route::post('/', [ImportController::class, 'store'])->middleware('throttle:heavy-action')->name('store');
+    Route::post('/preview', [ImportController::class, 'preview'])->middleware('throttle:heavy-action')->name('preview');
 });
 
 Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->prefix('student')->name('finance.eligibility.')->group(function () {
     Route::get('/eligibility', [EligibilityController::class, 'index'])->name('index');
-    Route::post('/eligibility/{student}/toggle', [EligibilityController::class, 'toggle'])->middleware('throttle:15,1')->name('toggle');
+    Route::post('/eligibility/{student}/toggle', [EligibilityController::class, 'toggle'])->middleware('throttle:operational')->name('toggle');
 });
 
-Route::middleware(['auth', 'password.changed', 'role:super_admin|admin', 'throttle:web'])->prefix('student')->name('students.')->group(function () {
+Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->prefix('student')->name('students.')->group(function () {
     Route::get('/students-data', [StudentController::class, 'index'])->name('index');
     Route::get('/students-data/create', [StudentController::class, 'create'])->name('create');
     Route::post('/students-data', [StudentController::class, 'store'])->name('store');
@@ -155,26 +155,26 @@ Route::middleware(['auth', 'password.changed', 'role:super_admin|admin', 'thrott
     Route::get('/students-data/{student}/transactions', [StudentController::class, 'transactions'])->name('transactions');
     Route::patch('/students-data/{student}/toggle-status', [StudentController::class, 'toggleStatus'])->name('toggle-status');
     Route::get('/generate', [StudentController::class, 'generateIndex'])->name('generate-index');
-    Route::post('/generate', [StudentController::class, 'generate'])->middleware('throttle:5,1')->name('generate');
+    Route::post('/generate', [StudentController::class, 'generate'])->middleware('throttle:heavy-action')->name('generate');
     Route::post('/generate-all', [StudentController::class, 'generateAll'])->name('generateAll');
     Route::get('/export', [StudentController::class, 'export'])->name('export');
     Route::get('/promote', [StudentController::class, 'promoteForm'])->name('promote.form');
     Route::post('/promote', [StudentController::class, 'promote'])->name('promote');
     Route::get('/credentials', [StudentController::class, 'showCredentials'])->name('credentials');
-    Route::get('/credentials/{student}/password', [StudentController::class, 'getPassword'])->middleware('throttle:30,1')->name('credentials.password');
+    Route::get('/credentials/{student}/password', [StudentController::class, 'getPassword'])->middleware('throttle:operational')->name('credentials.password');
     Route::get('/credentials/export', [StudentController::class, 'exportCredentials'])->name('credentials.export');
-    Route::post('/credentials/{student}/reset-password', [StudentController::class, 'resetPassword'])->middleware('throttle:5,1')->name('credentials.reset-password');
-    Route::post('/credentials/{student}/resend-email', [StudentController::class, 'resendEmail'])->middleware('throttle:10,1')->name('credentials.resend-email');
-    Route::post('/credentials/resend-all-failed', [StudentController::class, 'resendAllFailed'])->middleware('throttle:5,1')->name('credentials.resend-all-failed');
+    Route::post('/credentials/{student}/reset-password', [StudentController::class, 'resetPassword'])->middleware('throttle:auth-sensitive')->name('credentials.reset-password');
+    Route::post('/credentials/{student}/resend-email', [StudentController::class, 'resendEmail'])->middleware('throttle:mail-resend')->name('credentials.resend-email');
+    Route::post('/credentials/resend-all-failed', [StudentController::class, 'resendAllFailed'])->middleware('throttle:mail-resend')->name('credentials.resend-all-failed');
 });
 
 Route::middleware(['auth', 'password.changed', 'role:student'])->prefix('student')->name('student.')->group(function () {
     Route::get('/sizes', [SizeController::class, 'index'])->name('sizes.index');
     Route::get('/sizes/{event}/input', [SizeController::class, 'input'])->name('sizes.input');
     Route::post('/sizes', [SizeController::class, 'store'])->name('sizes.store');
-    Route::post('/email/send-otp', [EmailVerificationOtpController::class, 'sendOtp'])->middleware('throttle:3,1')->name('email.send-otp');
+    Route::post('/email/send-otp', [EmailVerificationOtpController::class, 'sendOtp'])->middleware('throttle:mail-otp')->name('email.send-otp');
     Route::get('/email/verify', [EmailVerificationOtpController::class, 'showVerifyForm'])->name('email.verify-form');
-    Route::post('/email/verify-otp', [EmailVerificationOtpController::class, 'verifyOtp'])->middleware('throttle:5,1')->name('email.verify-otp');
+    Route::post('/email/verify-otp', [EmailVerificationOtpController::class, 'verifyOtp'])->middleware('throttle:auth-sensitive')->name('email.verify-otp');
     Route::get('/schedules/{schedule}', [SizeController::class, 'scheduleDetail'])->name('schedules.detail');
     Route::get('/qr', [SizeController::class, 'qr'])->name('qr');
     Route::get('/items', [SizeController::class, 'items'])->name('items.index');
@@ -182,17 +182,17 @@ Route::middleware(['auth', 'password.changed', 'role:student'])->prefix('student
 
 Route::middleware(['auth'])->group(function () {
     Route::get('/password/change', [PasswordChangeController::class, 'create'])->name('password.change');
-    Route::post('/password/change', [PasswordChangeController::class, 'store'])->middleware('throttle:5,1')->name('password.change.store');
+    Route::post('/password/change', [PasswordChangeController::class, 'store'])->middleware('throttle:auth-sensitive')->name('password.change.store');
 });
 
 Route::middleware(['auth', 'password.changed', 'role:super_admin'])->prefix('system')->name('system.')->group(function () {
     Route::get('/smtp', [SmtpSettingController::class, 'show'])->name('smtp.show');
     Route::put('/smtp', [SmtpSettingController::class, 'store'])->name('smtp.store');
-    Route::post('/smtp/test', [SmtpSettingController::class, 'test'])->middleware('throttle:5,1')->name('smtp.test');
-    Route::post('/smtp/verify', [SmtpSettingController::class, 'verify'])->middleware('throttle:10,1')->name('smtp.verify');
+    Route::post('/smtp/test', [SmtpSettingController::class, 'test'])->middleware('throttle:mail-otp')->name('smtp.test');
+    Route::post('/smtp/verify', [SmtpSettingController::class, 'verify'])->middleware('throttle:mail-resend')->name('smtp.verify');
 });
 
-Route::middleware(['auth', 'password.changed', 'role:super_admin|admin', 'throttle:web'])
+Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])
     ->prefix('admin/users')->name('admin.user.')->group(function () {
         Route::get('/', [UserController::class, 'index'])->name('index');
         Route::get('/create', [UserController::class, 'create'])->name('create');

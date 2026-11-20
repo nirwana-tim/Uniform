@@ -84,7 +84,10 @@ Alpine.data('serverTable', (url) => ({
         .catch(err => {
             if (axios.isCancel(err)) return;
             console.error('serverTable error:', err);
-            this.tableHtml = '<tr><td colspan="10" class="px-6 py-4 text-center text-sm text-red-500">Gagal memuat data</td></tr>';
+            const msg = err.response?.status === 429
+                ? (err.response?.data?.message || 'Terlalu banyak permintaan. Silakan tunggu beberapa saat.')
+                : 'Gagal memuat data';
+            this.tableHtml = `<tr><td colspan="10" class="px-6 py-4 text-center text-sm text-red-500">${msg}</td></tr>`;
             this.paginationHtml = '';
         })
         .finally(() => { this.loading = false; });
@@ -375,7 +378,7 @@ document.addEventListener('alpine:init', () => {
                                     btn.textContent = originalText;
                                     btn.disabled = false;
                                     if (errorEl) {
-                                        var msg = err.response?.data?.error || err.response?.data?.message || 'Password salah. Silakan coba lagi.';
+                                        var msg = err.response?.data?.errors?.password?.[0] || err.response?.data?.error || err.response?.data?.message || 'Password salah. Silakan coba lagi.';
                                         errorEl.textContent = msg;
                                         errorEl.classList.remove('hidden');
                                     }
@@ -431,6 +434,7 @@ document.addEventListener('alpine:init', () => {
             Object.values(this.charts).forEach(c => { if (c) c.destroy(); });
         },
         onCategoryChange() {
+            const hadItem = this.itemId !== '';
             this.itemId = '';
             this.items = [];
             if (this.categoryId) {
@@ -439,7 +443,9 @@ document.addEventListener('alpine:init', () => {
                 }).then(response => { this.items = response.data; })
                   .catch(error => { console.error('Error fetching items:', error); });
             }
-            this.fetchDashboardData();
+            if (!hadItem) {
+                this.fetchDashboardData();
+            }
         },
         onFilterChange() {
             this.fetchDashboardData();

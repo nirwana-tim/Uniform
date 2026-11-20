@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsurePasswordChanged;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -10,8 +11,10 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Session\TokenMismatchException;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -27,7 +30,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'password.changed' => EnsurePasswordChanged::class,
         ]);
 
-        $middleware->append(ThrottleRequests::using('web'));
+        $middleware->web(append: [
+            ThrottleRequests::using('web'),
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (Throwable $e, Request $request) {
@@ -36,7 +41,17 @@ return Application::configure(basePath: dirname(__DIR__))
                     return response()->json([
                         'error' => 'Terlalu banyak permintaan',
                         'message' => 'Silakan tunggu beberapa saat sebelum mencoba lagi.',
-                    ], 429);
+                    ], 429, $e->getHeaders());
+                }
+
+                if (
+                    $e instanceof ValidationException ||
+                    $e instanceof AuthenticationException ||
+                    $e instanceof AuthorizationException ||
+                    $e instanceof TokenMismatchException ||
+                    $e instanceof HttpExceptionInterface
+                ) {
+                    return null;
                 }
 
                 return response()->json([
@@ -46,7 +61,7 @@ return Application::configure(basePath: dirname(__DIR__))
             }
 
             if ($e instanceof ThrottleRequestsException) {
-                return response()->view('errors.429', [], 429);
+                return response()->view('errors.429', [], 429, $e->getHeaders());
             }
 
             if ($e instanceof NotFoundHttpException) {

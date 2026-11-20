@@ -103,7 +103,7 @@ class EmailVerificationOtpController extends Controller
             session()->forget(['pending_email', 'otp_attempts']);
             OtpCode::where('user_id', Auth::id())->whereNull('used_at')->update(['used_at' => now()]);
 
-            return redirect()->route('student.email.send-otp')
+            return redirect()->route('dashboard')
                 ->withErrors(['error' => 'Terlalu banyak percobaan. Silakan kirim ulang OTP.']);
         }
 
