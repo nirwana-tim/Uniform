@@ -22,6 +22,12 @@ class FacultyService
 
     public function destroy(Faculty $faculty): void
     {
+        if ($faculty->studyPrograms()->exists()) {
+            throw new \RuntimeException(
+                "Fakultas \"{$faculty->name}\" tidak dapat dihapus karena masih memiliki program studi."
+            );
+        }
+
         $faculty->delete();
     }
 }

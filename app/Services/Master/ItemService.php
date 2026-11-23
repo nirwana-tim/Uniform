@@ -2,12 +2,16 @@
 
 namespace App\Services\Master;
 
+use App\Models\DistributionItem;
 use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Models\ItemDepartment;
 use App\Models\ItemSize;
 use App\Models\ItemType;
 use App\Models\ItemVariant;
+use App\Models\StockBalance;
+use App\Models\StockMovement;
+use App\Models\StockReceiveItem;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -149,6 +153,20 @@ class ItemService
 
     public function destroy(Item $item): void
     {
-        $item->delete();
+        $hasHistory = StockMovement::where('item_id', $item->id)->exists()
+            || DistributionItem::where('item_id', $item->id)->exists()
+            || StockReceiveItem::where('item_id', $item->id)->exists()
+            || StockBalance::where('item_id', $item->id)->where('quantity', '>', 0)->exists();
+
+        if ($hasHistory) {
+            throw new \RuntimeException(
+                "Item \"{$item->name}\" tidak dapat dihapus karena memiliki riwayat stok atau transaksi. Silakan nonaktifkan status item."
+            );
+        }
+
+        DB::transaction(function () use ($item) {
+            $item->variants()->delete();
+            $item->delete();
+        });
     }
 }

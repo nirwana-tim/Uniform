@@ -24,8 +24,12 @@ class ItemVariantController extends Controller
 
     public function destroy(Item $item, ItemVariant $variant): RedirectResponse
     {
-        $this->itemVariantService->destroy($item, $variant);
+        try {
+            $this->itemVariantService->destroy($item, $variant);
 
-        return back()->with('success', 'Varian berhasil dihapus.');
+            return back()->with('success', 'Varian berhasil dihapus.');
+        } catch (\Throwable $e) {
+            return back()->with('error', $e->getMessage());
+        }
     }
 }

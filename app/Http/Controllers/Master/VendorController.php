@@ -76,8 +76,12 @@ class VendorController extends Controller
 
     public function destroy(Vendor $vendor): RedirectResponse
     {
-        $this->vendorService->destroy($vendor);
+        try {
+            $this->vendorService->destroy($vendor);
 
-        return redirect()->route('master-data.vendor.index')->with('success', 'Vendor berhasil dihapus.');
+            return redirect()->route('master-data.vendor.index')->with('success', 'Vendor berhasil dihapus.');
+        } catch (\Throwable $e) {
+            return redirect()->route('master-data.vendor.index')->with('error', $e->getMessage());
+        }
     }
 }

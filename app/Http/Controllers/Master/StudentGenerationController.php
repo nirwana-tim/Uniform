@@ -74,8 +74,12 @@ class StudentGenerationController extends Controller
 
     public function destroy(StudentGeneration $studentGeneration): RedirectResponse
     {
-        $this->studentGenerationService->destroy($studentGeneration);
+        try {
+            $this->studentGenerationService->destroy($studentGeneration);
 
-        return redirect()->route('master-data.student-generation.index')->with('success', 'Generasi mahasiswa berhasil dihapus.');
+            return redirect()->route('master-data.student-generation.index')->with('success', 'Generasi mahasiswa berhasil dihapus.');
+        } catch (\Throwable $e) {
+            return redirect()->route('master-data.student-generation.index')->with('error', $e->getMessage());
+        }
     }
 }

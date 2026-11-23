@@ -30,17 +30,27 @@ class EligibilityService
                 ->lockForUpdate()
                 ->first();
 
-            if ($record) {
-                $record->delete();
+            if ($record && $record->is_eligible) {
+                $record->update([
+                    'is_eligible' => false,
+                    'payment_status' => 'Unpaid',
+                ]);
 
-                return "Status kelayakan untuk mahasiswa {$student->name} berhasil dihapus (Set Belum Lunas).";
+                return "Status kelayakan untuk mahasiswa {$student->name} berhasil diubah menjadi Belum Lunas.";
             }
 
-            $newRecord = EligibilityRecord::create([
-                'student_id' => $student->id,
-                'is_eligible' => true,
-                'payment_status' => 'Paid',
-            ]);
+            if ($record) {
+                $record->update([
+                    'is_eligible' => true,
+                    'payment_status' => 'Paid',
+                ]);
+            } else {
+                EligibilityRecord::create([
+                    'student_id' => $student->id,
+                    'is_eligible' => true,
+                    'payment_status' => 'Paid',
+                ]);
+            }
 
             return "Mahasiswa {$student->name} berhasil di-set Layak (Lunas).";
         });

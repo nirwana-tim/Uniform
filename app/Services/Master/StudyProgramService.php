@@ -22,6 +22,12 @@ class StudyProgramService
 
     public function destroy(StudyProgram $program): void
     {
+        if ($program->students()->exists()) {
+            throw new \RuntimeException(
+                "Program studi \"{$program->name}\" tidak dapat dihapus karena masih memiliki mahasiswa terdaftar."
+            );
+        }
+
         $program->delete();
     }
 }

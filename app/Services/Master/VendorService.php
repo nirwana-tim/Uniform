@@ -22,6 +22,12 @@ class VendorService
 
     public function destroy(Vendor $vendor): void
     {
+        if ($vendor->stockReceives()->exists()) {
+            throw new \RuntimeException(
+                "Vendor \"{$vendor->name}\" tidak dapat dihapus karena memiliki riwayat penerimaan stok (Stock Receive)."
+            );
+        }
+
         $vendor->delete();
     }
 }

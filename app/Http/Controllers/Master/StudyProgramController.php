@@ -80,8 +80,12 @@ class StudyProgramController extends Controller
 
     public function destroy(StudyProgram $program): RedirectResponse
     {
-        $this->studyProgramService->destroy($program);
+        try {
+            $this->studyProgramService->destroy($program);
 
-        return redirect()->route('master-data.study-program.index')->with('success', 'Program studi berhasil dihapus.');
+            return redirect()->route('master-data.study-program.index')->with('success', 'Program studi berhasil dihapus.');
+        } catch (\Throwable $e) {
+            return redirect()->route('master-data.study-program.index')->with('error', $e->getMessage());
+        }
     }
 }

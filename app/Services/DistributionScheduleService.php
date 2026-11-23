@@ -79,6 +79,12 @@ class DistributionScheduleService
 
     public function destroy(DistributionSchedule $schedule): void
     {
+        if ($schedule->transactions()->exists()) {
+            throw new \RuntimeException(
+                "Jadwal distribusi \"{$schedule->name}\" tidak dapat dihapus karena sudah memiliki riwayat transaksi distribusi. Silakan nonaktifkan jadwal jika sudah selesai."
+            );
+        }
+
         DB::transaction(function () use ($schedule) {
             $schedule->items()->delete();
             $schedule->delete();

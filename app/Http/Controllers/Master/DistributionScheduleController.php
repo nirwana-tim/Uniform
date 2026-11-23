@@ -127,8 +127,12 @@ class DistributionScheduleController extends Controller
 
     public function destroy(DistributionSchedule $distributionSchedule): RedirectResponse
     {
-        $this->scheduleService->destroy($distributionSchedule);
+        try {
+            $this->scheduleService->destroy($distributionSchedule);
 
-        return redirect()->route('distribution.distribution-schedule.index')->with('success', 'Jadwal distribusi berhasil dihapus.');
+            return redirect()->route('distribution.distribution-schedule.index')->with('success', 'Jadwal distribusi berhasil dihapus.');
+        } catch (\Throwable $e) {
+            return redirect()->route('distribution.distribution-schedule.index')->with('error', $e->getMessage());
+        }
     }
 }

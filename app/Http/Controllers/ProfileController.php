@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\Role;
 use App\Http\Requests\ProfileUpdateRequest;
 use App\Models\Student;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -57,6 +58,10 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
+
+        if ($user->hasRole('super_admin') && User::role('super_admin')->count() <= 1) {
+            return back()->with('error', 'Tidak dapat menghapus satu-satunya akun super admin.');
+        }
 
         Student::where('user_id', $user->id)->update(['user_id' => null]);
 

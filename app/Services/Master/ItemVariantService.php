@@ -2,9 +2,13 @@
 
 namespace App\Services\Master;
 
+use App\Models\DistributionItem;
 use App\Models\Item;
 use App\Models\ItemSize;
 use App\Models\ItemVariant;
+use App\Models\StockBalance;
+use App\Models\StockMovement;
+use App\Models\StockReceiveItem;
 
 class ItemVariantService
 {
@@ -35,6 +39,17 @@ class ItemVariantService
     public function destroy(Item $item, ItemVariant $variant): void
     {
         abort_if($variant->item_id !== $item->id, 404);
+
+        $hasHistory = StockMovement::where('variant_id', $variant->id)->exists()
+            || DistributionItem::where('variant_id', $variant->id)->exists()
+            || StockReceiveItem::where('variant_id', $variant->id)->exists()
+            || StockBalance::where('variant_id', $variant->id)->where('quantity', '>', 0)->exists();
+
+        if ($hasHistory) {
+            throw new \RuntimeException(
+                "Varian ukuran \"{$variant->size}\" tidak dapat dihapus karena memiliki riwayat stok atau transaksi."
+            );
+        }
 
         $variant->delete();
     }

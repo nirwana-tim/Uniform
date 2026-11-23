@@ -504,13 +504,20 @@ class ReportService
         ];
 
         // 6. Chart 3: Combo Chart (Revenue & Unit Sold by Month)
-        $isPgsql = DB::connection()->getDriverName() === 'pgsql';
-        $monthVal = $isPgsql
-            ? "TO_CHAR(dt.pickup_time, 'YYYY-MM') as month_val"
-            : "DATE_FORMAT(dt.pickup_time, '%Y-%m') as month_val";
-        $monthLabel = $isPgsql
-            ? "TO_CHAR(dt.pickup_time, 'Mon-YY') as month_label"
-            : "DATE_FORMAT(dt.pickup_time, '%b-%y') as month_label";
+        $driver = DB::connection()->getDriverName();
+        $isPgsql = $driver === 'pgsql';
+        $isSqlite = $driver === 'sqlite';
+
+        if ($isPgsql) {
+            $monthVal = "TO_CHAR(dt.pickup_time, 'YYYY-MM') as month_val";
+            $monthLabel = "TO_CHAR(dt.pickup_time, 'Mon-YY') as month_label";
+        } elseif ($isSqlite) {
+            $monthVal = "strftime('%Y-%m', dt.pickup_time) as month_val";
+            $monthLabel = "strftime('%m-%Y', dt.pickup_time) as month_label";
+        } else {
+            $monthVal = "DATE_FORMAT(dt.pickup_time, '%Y-%m') as month_val";
+            $monthLabel = "DATE_FORMAT(dt.pickup_time, '%b-%y') as month_label";
+        }
 
         $c3Query = DB::table('distribution_items as di')
             ->join('distribution_transactions as dt', 'dt.id', '=', 'di.transaction_id')

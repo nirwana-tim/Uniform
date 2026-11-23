@@ -22,6 +22,12 @@ class StudentGenerationService
 
     public function destroy(StudentGeneration $generation): void
     {
+        if ($generation->students()->exists()) {
+            throw new \RuntimeException(
+                "Generasi \"{$generation->name}\" tidak dapat dihapus karena masih memiliki mahasiswa terdaftar."
+            );
+        }
+
         $generation->delete();
     }
 }

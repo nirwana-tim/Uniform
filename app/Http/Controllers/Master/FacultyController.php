@@ -74,8 +74,12 @@ class FacultyController extends Controller
 
     public function destroy(Faculty $faculty): RedirectResponse
     {
-        $this->facultyService->destroy($faculty);
+        try {
+            $this->facultyService->destroy($faculty);
 
-        return redirect()->route('master-data.faculty.index')->with('success', 'Fakultas berhasil dihapus.');
+            return redirect()->route('master-data.faculty.index')->with('success', 'Fakultas berhasil dihapus.');
+        } catch (\Throwable $e) {
+            return redirect()->route('master-data.faculty.index')->with('error', $e->getMessage());
+        }
     }
 }

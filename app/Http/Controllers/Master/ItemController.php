@@ -98,8 +98,12 @@ class ItemController extends Controller
 
     public function destroy(Item $item): RedirectResponse
     {
-        $this->itemService->destroy($item);
+        try {
+            $this->itemService->destroy($item);
 
-        return redirect()->route('master-data.item.index')->with('success', 'Item berhasil dihapus.');
+            return redirect()->route('master-data.item.index')->with('success', 'Item berhasil dihapus.');
+        } catch (\Throwable $e) {
+            return redirect()->route('master-data.item.index')->with('error', $e->getMessage());
+        }
     }
 }
