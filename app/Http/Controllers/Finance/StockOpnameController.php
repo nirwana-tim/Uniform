@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Finance;
 
 use App\Http\Controllers\Controller;
+use App\Models\ItemCategory;
 use App\Models\StockOpname;
 use App\Models\User;
 use App\Services\StockOpnameService;
@@ -40,7 +41,15 @@ class StockOpnameController extends Controller
             return response()->json(compact('html', 'pagination'));
         }
 
-        return view('inventory.stock-opname.index', compact('batches'));
+        $opnamePeriods = StockOpname::query()
+            ->where('status', 'approved')
+            ->whereNotNull('period')
+            ->distinct()
+            ->orderByDesc('period')
+            ->pluck('period');
+        $categories = ItemCategory::orderBy('code')->get(['code', 'label']);
+
+        return view('inventory.stock-opname.index', compact('batches', 'opnamePeriods', 'categories'));
     }
 
     public function create(): View

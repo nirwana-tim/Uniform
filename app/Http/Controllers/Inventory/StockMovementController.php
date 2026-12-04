@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Inventory;
 
 use App\Http\Controllers\Controller;
+use App\Models\Item;
+use App\Models\ItemCategory;
 use App\Models\StockMovement;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,6 +45,9 @@ class StockMovementController extends Controller
             ]);
         }
 
-        return view('inventory.stock-movement.index', compact('movements'));
+        $items = Item::orderBy('code')->get(['code', 'name']);
+        $categories = ItemCategory::orderBy('code')->get(['code', 'label']);
+
+        return view('inventory.stock-movement.index', compact('movements', 'items', 'categories'));
     }
 }

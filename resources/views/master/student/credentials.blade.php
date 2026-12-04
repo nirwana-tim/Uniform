@@ -1,24 +1,20 @@
 <x-app-layout>
-
-    <x-slot name="header">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('Distribusi Kredensial') }}</h2>
-            <div class="flex items-center gap-2">
-                <a href="{{ route('students.generate-index') }}"
-                   class="inline-flex items-center px-4 py-2 bg-gray-200 border border-transparent rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest hover:bg-gray-300 transition">
-                    {{ __('Generate Akun') }}
-                </a>
-                <a href="{{ route('students.index') }}"
-                   class="inline-flex items-center px-4 py-2 bg-gray-200 border border-transparent rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest hover:bg-gray-300 transition">
-                    {{ __('Master Mahasiswa') }}
-                </a>
-            </div>
-        </div>
-    </x-slot>
+    <x-page-header title="Distribusi Kredensial">
+        <x-slot name="actions">
+            <a href="{{ route('students.generate-index') }}"
+               class="inline-flex items-center px-4 py-2 bg-gray-200 border border-transparent rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest hover:bg-gray-300 transition">
+                {{ __('Generate Akun') }}
+            </a>
+            <a href="{{ route('students.index') }}"
+               class="inline-flex items-center px-4 py-2 bg-gray-200 border border-transparent rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest hover:bg-gray-300 transition">
+                {{ __('Master Mahasiswa') }}
+            </a>
+        </x-slot>
+    </x-page-header>
 
     <div>
         <div>
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
+            <div class="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
                 <div class="p-6 text-gray-900">
 
                     {{-- Stats --}}

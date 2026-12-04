@@ -1,15 +1,16 @@
 <x-app-layout>
+    <x-page-header title="Item Departments">
+        <x-slot name="actions">
+            <a href="{{ route('master-data.item-department.create') }}" class="inline-flex items-center px-4 py-2 bg-primary-700 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-primary-800 focus:bg-primary-800 active:bg-primary-900 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition ease-in-out duration-150">
+                {{ __('Add Department') }}
+            </a>
+        </x-slot>
+    </x-page-header>
 
     <div>
         <div>
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
+            <div class="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
                 <div class="p-6 text-gray-900">
-                    <div class="flex items-center justify-between mb-6">
-                        <h3 class="text-lg font-semibold text-gray-800">Item Departments</h3>
-                        <a href="{{ route('master-data.item-department.create') }}" class="inline-flex items-center px-4 py-2 bg-primary-700 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-primary-800 focus:bg-primary-800 active:bg-primary-900 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition ease-in-out duration-150">
-                            {{ __('Add Department') }}
-                        </a>
-                    </div>
 
                     <div x-data="serverTable('{{ route('master-data.item-department.index') }}')">
 

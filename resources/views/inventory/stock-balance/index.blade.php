@@ -1,17 +1,21 @@
 <x-app-layout>
+    <x-page-header title="Stock Balance">
+        <x-slot name="actions">
+            <a href="{{ route('report.inventory') }}"
+                class="inline-flex items-center px-3 py-2 border border-gray-300 text-gray-700 rounded-md font-semibold text-xs uppercase tracking-widest hover:bg-gray-50 transition">
+                Inventory Summary
+            </a>
+            <a href="{{ route('report.stock') }}"
+                class="inline-flex items-center px-4 py-2 border border-primary-500 text-primary-700 rounded-md font-semibold text-xs uppercase tracking-widest hover:bg-primary-50 transition">
+                Export Excel
+            </a>
+        </x-slot>
+    </x-page-header>
 
     <div>
         <div>
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
+            <div class="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
                 <div class="p-6 text-gray-900">
-
-                    <div class="flex items-center justify-between mb-6">
-                        <h3 class="text-lg font-semibold text-gray-800">Stock Balance</h3>
-                        <a href="{{ route('report.stock') }}"
-                            class="inline-flex items-center px-4 py-2 border border-primary-500 text-primary-700 rounded-md font-semibold text-xs uppercase tracking-widest hover:bg-primary-50 transition">
-                            Export Excel
-                        </a>
-                    </div>
 
                     <div x-data="serverTable('{{ route('inventory.stock-balance.index') }}')">
 

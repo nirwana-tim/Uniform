@@ -1,7 +1,5 @@
 <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('Pusat Import Data') }}</h2>
-    </x-slot>
+    <x-page-header title="Pusat Import Data" />
 
     <div>
         <div class="space-y-6">

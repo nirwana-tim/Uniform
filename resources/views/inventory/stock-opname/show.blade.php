@@ -2,9 +2,14 @@
     <x-slot name="header">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('Detail Stock Opname') }}</h2>
-            <a href="{{ route('inventory.stock-opname.index') }}" class="inline-flex items-center px-4 py-2 border border-primary-500 text-primary-700 hover:bg-primary-50 rounded-lg text-sm font-medium transition ease-in-out duration-150">
-                {{ __('Back') }}
-            </a>
+            <div class="flex items-center gap-2">
+                <a href="{{ route('report.stock-opname', ['stock_opname_id' => $batch->id]) }}" class="inline-flex items-center px-4 py-2 bg-primary-700 text-white hover:bg-primary-800 rounded-lg text-sm font-medium transition ease-in-out duration-150">
+                    Download Excel
+                </a>
+                <a href="{{ route('inventory.stock-opname.index') }}" class="inline-flex items-center px-4 py-2 border border-primary-500 text-primary-700 hover:bg-primary-50 rounded-lg text-sm font-medium transition ease-in-out duration-150">
+                    {{ __('Back') }}
+                </a>
+            </div>
         </div>
     </x-slot>
 

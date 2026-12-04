@@ -8,6 +8,10 @@
                 <span class="text-gray-800 font-medium">Detail</span>
             </x-slot>
             <x-slot name="actions">
+                <a href="{{ route('report.stock-card', ['item_code' => $item->code]) }}"
+                   class="inline-flex items-center px-4 py-2 border border-primary-500 text-primary-700 bg-white text-xs font-semibold rounded-lg hover:bg-primary-50 transition">
+                    Stock Card (Excel)
+                </a>
                 <a href="{{ route('master-data.item.edit', $item) }}"
                    class="inline-flex items-center px-4 py-2 bg-amber-500 text-white text-xs font-semibold rounded-lg hover:bg-amber-600 transition shadow-sm">
                     Edit

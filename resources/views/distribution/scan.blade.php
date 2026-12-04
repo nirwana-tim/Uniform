@@ -1,9 +1,5 @@
 <x-app-layout>
-    <x-slot name="header">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('Scan QR / Search Student') }}</h2>
-        </div>
-    </x-slot>
+    <x-page-header title="Scan QR / Search Student" />
 
     <div>
         <div>

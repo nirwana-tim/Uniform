@@ -16,27 +16,29 @@
         'master-data.vendor.*',
         'master-data.student-level.*',
     ];
-    $studentsRoutes = ['finance.eligibility.*', 'students.*', 'students.credentials'];
+    $studentsRoutes = ['finance.eligibility.*', 'students.*'];
     $studentsOpen = request()->routeIs($studentsRoutes) ? 'true' : 'false';
     $distributionRoutes = [
         'distribution.entitlement.*',
+        'distribution.size-events.*',
+        'distribution.size-monitor.*',
         'distribution.distribution-schedule.*',
         'distribution.scan.*',
-        'distribution.size-monitor.*',
-        'distribution.size-events.*',
         'distribution.pickup-reminder.*',
     ];
     $inventoryRoutes = ['inventory.stock-receive.*', 'inventory.stock-opname.*', 'inventory.stock-balance.*', 'inventory.stock-movement.*'];
-    $reportsRoutes = ['report.gpm-cost', 'report.gpm-cost.*', 'report.*'];
-    $systemRoutes = ['admin.user.*', 'admin.system-config.*', 'system.smtp*'];
+    $reportsRoutes = ['report.distribution-recap*', 'report.student-checklist*', 'report.gpm-cost*'];
+    $importExportRoutes = ['import.*', 'report.index'];
+    $systemRoutes = ['admin.user.*', 'system.smtp*'];
 
     $masterOpen = request()->routeIs($masterDataRoutes) ? 'true' : 'false';
     $distributionOpen = request()->routeIs($distributionRoutes) ? 'true' : 'false';
     $inventoryOpen = request()->routeIs($inventoryRoutes) ? 'true' : 'false';
     $reportsOpen = request()->routeIs($reportsRoutes) ? 'true' : 'false';
+    $importExportOpen = request()->routeIs($importExportRoutes) ? 'true' : 'false';
     $systemOpen = request()->routeIs($systemRoutes) ? 'true' : 'false';
 @endphp
-<aside x-data="{ collapsed: false, mobileOpen: false, userMenuOpen: false, masterOpen: {{ $masterOpen }}, distributionOpen: {{ $distributionOpen }}, studentsOpen: {{ $studentsOpen }}, inventoryOpen: {{ $inventoryOpen }}, reportsOpen: {{ $reportsOpen }}, systemOpen: {{ $systemOpen }} }" x-init="setTimeout(() => $el.classList.add('sidebar-transition'), 50)" @toggle-sidebar.window="mobileOpen = !mobileOpen"
+<aside x-data="{ collapsed: false, mobileOpen: false, userMenuOpen: false, masterOpen: {{ $masterOpen }}, distributionOpen: {{ $distributionOpen }}, studentsOpen: {{ $studentsOpen }}, inventoryOpen: {{ $inventoryOpen }}, reportsOpen: {{ $reportsOpen }}, importExportOpen: {{ $importExportOpen }}, systemOpen: {{ $systemOpen }} }" x-init="setTimeout(() => $el.classList.add('sidebar-transition'), 50)" @toggle-sidebar.window="mobileOpen = !mobileOpen"
     class="fixed inset-y-0 left-0 z-30 flex-shrink-0 bg-white border-r border-gray-200 flex flex-col h-full overflow-hidden lg:overflow-y-auto custom-scroll transition-transform duration-250 lg:transform-none lg:static lg:z-auto"
     :class="{
         'w-16': collapsed,
@@ -91,6 +93,18 @@
             <span x-show="!collapsed" class="truncate">Dashboard</span>
         </a>
 
+        {{-- Kasir POS --}}
+        @hasanyrole(['super_admin', 'admin', 'staff'])
+        <a href="{{ route('retail.pos.index') }}" title="Kasir POS"
+            class="flex items-center gap-3 px-2 py-2 rounded-lg text-sm {{ request()->routeIs('retail.pos.*') ? 'sidebar-item-active' : 'sidebar-item' }}">
+            <svg aria-hidden="true" class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+            </svg>
+            <span x-show="!collapsed" class="truncate">Kasir POS</span>
+        </a>
+        @endhasanyrole
+
         {{-- ===== ADMIN / FINANCE MENU ===== --}}
         @hasanyrole(['admin', 'super_admin'])
             {{-- Master Data (Collapsible) --}}
@@ -125,6 +139,10 @@
                         class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('master-data.student-generation.*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
                         Generation
                     </a>
+                    <a href="{{ route('master-data.student-level.index') }}"
+                        class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('master-data.student-level.*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
+                        Student Level
+                    </a>
 
                     {{-- Item --}}
                     <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider px-2 py-1.5 mt-2">Item</p>
@@ -146,7 +164,7 @@
                     </a>
                     <a href="{{ route('master-data.item.index') }}"
                         class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('master-data.item.*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
-                        Item / SKU
+                        Item SKU
                     </a>
                     <a href="{{ route('master-data.item-price.index') }}"
                         class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('master-data.item-price.*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
@@ -158,10 +176,6 @@
                     <a href="{{ route('master-data.vendor.index') }}"
                         class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('master-data.vendor.*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
                         Vendor
-                    </a>
-                    <a href="{{ route('master-data.student-level.index') }}"
-                        class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('master-data.student-level.*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
-                        Student Level
                     </a>
                 </div>
             </div>
@@ -227,38 +241,28 @@
                         class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('distribution.entitlement.*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
                         Entitlement
                     </a>
+                    <a href="{{ route('distribution.size-events.index') }}"
+                        class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('distribution.size-events.*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
+                        Event Ukuran
+                    </a>
+                    <a href="{{ route('distribution.size-monitor.index') }}"
+                        class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('distribution.size-monitor.*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
+                        Size Monitor
+                    </a>
                     <a href="{{ route('distribution.distribution-schedule.index') }}"
                         class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('distribution.distribution-schedule.*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
                         Distribution Schedule
                     </a>
                     <a href="{{ route('distribution.scan.index') }}"
                         class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('distribution.scan.*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
-                        Scan & Distribution
-                    </a>
-                    <a href="{{ route('distribution.size-monitor.index') }}"
-                        class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('distribution.size-monitor.*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
-                        Size Monitor
-                    </a>
-                    <a href="{{ route('distribution.size-events.index') }}"
-                        class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('distribution.size-events.*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
-                        Event Ukuran
+                        Scan Distribusi
                     </a>
                     <a href="{{ route('distribution.pickup-reminder.index') }}"
                         class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('distribution.pickup-reminder.*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
-                        Belum Ambil & Reminder
+                        Pickup Reminder
                     </a>
                 </div>
             </div>
-
-            {{-- Kasir Toko (Retail POS) --}}
-            <a href="{{ route('retail.pos.index') }}" title="Kasir Toko (POS)"
-                class="flex items-center gap-3 px-2 py-2 rounded-lg text-sm {{ request()->routeIs('retail.pos.*') ? 'sidebar-item-active' : 'sidebar-item' }}">
-                <svg aria-hidden="true" class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-                </svg>
-                <span x-show="!collapsed" class="truncate">Kasir Toko (POS)</span>
-            </a>
 
             {{-- Inventory (Collapsible) --}}
             <div>
@@ -317,20 +321,49 @@
                     class="mt-0.5 ml-4 pl-4 border-l border-gray-200 space-y-0.5">
                     <a href="{{ route('report.distribution-recap') }}"
                         class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('report.distribution-recap*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
-                        Rekap Pembagian SY
+                        Rekap Pembagian
+                    </a>
+                    <a href="{{ route('report.student-checklist') }}"
+                        class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('report.student-checklist*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
+                        Matriks Checklist
                     </a>
                     <a href="{{ route('report.gpm-cost') }}"
                         class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('report.gpm-cost*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
-                        GPM / Cost
-                    </a>
-                    <a href="{{ route('report.index') }}"
-                        class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('report.index') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
-                        Reports
+                        GPM Cost
                     </a>
                 </div>
             </div>
 
-            @role('admin')
+            {{-- Import Export (Collapsible) --}}
+            <div>
+                <button @click="collapsed ? (collapsed=false, importExportOpen=true) : importExportOpen = !importExportOpen"
+                    class="w-full flex items-center gap-3 px-2 py-2 rounded-lg text-sm {{ request()->routeIs($importExportRoutes) ? 'sidebar-item-active' : 'sidebar-item' }}" title="Import Export">
+                    <svg aria-hidden="true" class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4" />
+                    </svg>
+                    <span x-show="!collapsed" class="flex-1 text-left truncate">Import Export</span>
+                    <svg aria-hidden="true" x-show="!collapsed" :class="importExportOpen ? 'rotate-180' : ''"
+                        class="w-4 h-4 flex-shrink-0 transition-transform duration-200" fill="none"
+                        viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                    </svg>
+                </button>
+
+                <div x-show="importExportOpen && !collapsed" x-cloak
+                    class="mt-0.5 ml-4 pl-4 border-l border-gray-200 space-y-0.5">
+                    <a href="{{ route('import.index') }}"
+                        class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('import.*') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
+                        Pusat Import
+                    </a>
+                    <a href="{{ route('report.index') }}"
+                        class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('report.index') ? 'text-primary-700 font-medium bg-primary-50' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
+                        Pusat Unduh
+                    </a>
+                </div>
+            </div>
+
+            @if(auth()->user()->hasRole('admin') && ! auth()->user()->hasRole('super_admin'))
                 <div class="my-2 border-t border-gray-100"></div>
                 <a href="{{ route('admin.user.index') }}" title="Kelola Akun"
                     class="flex items-center gap-3 px-2 py-2 rounded-lg text-sm {{ request()->routeIs('admin.user.*') ? 'sidebar-item-active' : 'sidebar-item' }}">
@@ -340,27 +373,18 @@
                     </svg>
                     <span x-show="!collapsed" class="truncate">Kelola Akun</span>
                 </a>
-            @endrole
+            @endif
         @endhasanyrole
 
         {{-- ===== STAFF ONLY ===== --}}
         @role('staff')
-            <a href="{{ route('distribution.scan.index') }}" title="Scan & Distribution"
+            <a href="{{ route('distribution.scan.index') }}" title="Scan Distribusi"
                 class="flex items-center gap-3 px-2 py-2 rounded-lg text-sm {{ request()->routeIs('distribution.scan.*') ? 'sidebar-item-active' : 'sidebar-item' }}">
                 <svg aria-hidden="true" class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M12 4a4 4 0 014 4v2h2a2 2 0 012 2v7a2 2 0 01-2 2H6a2 2 0 01-2-2v-7a2 2 0 012-2h2V8a4 4 0 014-4zm0 2a2 2 0 00-2 2v2h4V8a2 2 0 00-2-2z" />
                 </svg>
-                <span x-show="!collapsed" class="truncate">Scan & Distribution</span>
-            </a>
-
-            <a href="{{ route('retail.pos.index') }}" title="Kasir Toko (POS)"
-                class="flex items-center gap-3 px-2 py-2 rounded-lg text-sm {{ request()->routeIs('retail.pos.*') ? 'sidebar-item-active' : 'sidebar-item' }}">
-                <svg aria-hidden="true" class="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-                </svg>
-                <span x-show="!collapsed" class="truncate">Kasir Toko (POS)</span>
+                <span x-show="!collapsed" class="truncate">Scan Distribusi</span>
             </a>
         @endrole
 
@@ -394,7 +418,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" />
                         </svg>
-                        Users & Roles
+                        Kelola Akun
                     </a>
                     <a href="{{ route('system.smtp.show') }}"
                         class="flex items-center gap-2 px-2 py-1.5 rounded-md text-sm {{ request()->routeIs('system.smtp*') ? 'bg-primary-50 text-primary-700 font-medium' : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50' }} transition-colors">
@@ -404,7 +428,7 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                         </svg>
-                        System Config
+                        Pengaturan SMTP
                     </a>
                 </div>
             </div>
