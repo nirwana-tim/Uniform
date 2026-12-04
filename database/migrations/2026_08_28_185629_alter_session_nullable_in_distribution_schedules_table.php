@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -21,6 +22,8 @@ return new class extends Migration
      */
     public function down(): void
     {
+        DB::table('distribution_schedules')->whereNull('session')->update(['session' => '']);
+
         Schema::table('distribution_schedules', function (Blueprint $table) {
             $table->string('session')->nullable(false)->change();
         });

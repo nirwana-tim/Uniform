@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnsurePasswordChanged;
+use App\Http\Middleware\EnsureUserIsActive;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
@@ -10,10 +11,10 @@ use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Session\TokenMismatchException;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -28,9 +29,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'password.changed' => EnsurePasswordChanged::class,
+            'active' => EnsureUserIsActive::class,
         ]);
 
         $middleware->web(append: [
+            EnsureUserIsActive::class,
             ThrottleRequests::using('web'),
         ]);
     })
@@ -68,21 +71,12 @@ return Application::configure(basePath: dirname(__DIR__))
                 return response()->view('errors.404', [], 404);
             }
 
-            if ($e instanceof AuthorizationException) {
+            if ($e instanceof AuthorizationException || $e instanceof AccessDeniedHttpException) {
                 return response()->view('errors.403', ['message' => $e->getMessage()], 403);
             }
 
-            if ($e instanceof TokenMismatchException) {
+            if ($e instanceof TokenMismatchException || ($e instanceof HttpExceptionInterface && $e->getStatusCode() === 419)) {
                 return redirect()->back()->with('error', 'Sesi Anda telah berakhir. Silakan coba lagi.');
-            }
-        });
-
-        $exceptions->reportable(function (Throwable $e) {
-            if (config('app.env') === 'production') {
-                Log::error($e->getMessage(), [
-                    'file' => $e->getFile(),
-                    'line' => $e->getLine(),
-                ]);
             }
         });
     })->create();

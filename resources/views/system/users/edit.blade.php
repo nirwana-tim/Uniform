@@ -38,8 +38,9 @@
                         <x-input-label for="role" :value="__('Role')" />
                         <select id="role" name="role"
                             class="mt-1 block w-full bg-gray-100 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:bg-white focus:border-primary-500 focus:ring-2 focus:ring-primary-100 transition-colors">
+                            @php $selectedRole = old('role', $user->roles->first()?->name); @endphp
                             @foreach ($roles as $role)
-                                <option value="{{ $role }}" {{ $user->hasRole($role) ? 'selected' : '' }}>
+                                <option value="{{ $role }}" {{ $selectedRole === $role ? 'selected' : '' }}>
                                     {{ [
                                         'super_admin' => 'Super Admin',
                                         'admin' => 'Admin (Finance)',

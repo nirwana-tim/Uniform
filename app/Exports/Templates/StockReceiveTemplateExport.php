@@ -24,11 +24,11 @@ class StockReceiveTemplateExport extends BaseExport implements FromArray, WithCu
     public function array(): array
     {
         return [
-            ['UNF-L-SCB-02', 'UNF-L-SCB-02-03', 100, 190000, 150000, 'CV Seragam Makmur', '2026-07-01', 'PO-001', ''],
-            ['UNF-P-SCB-02', 'UNF-P-SCB-02-05', 100, 190000, 150000, 'CV Seragam Makmur', '2026-07-01', 'PO-001', ''],
-            ['SHO-L-CLG-02', 'SHO-L-CLG-02-42', 50, 350000, 280000, 'PT Sepatu Jaya', '2026-07-02', 'PO-002', ''],
-            ['KTM-U-KTM-01', '', 200, 0, 0, 'PT Cetak Mandiri', '2026-07-03', 'PO-003', 'All Size'],
-            ['KIT-U-NUR-06', '', 80, 500000, 400000, 'CV Medika Supply', '2026-07-04', 'PO-004', ''],
+            ['UNF-L-SCB-02', 'UNF-L-SCB-02-03', 100, 150000, 'CV Seragam Makmur', '2026-07-01', 'SJ-001', ''],
+            ['UNF-P-SCB-02', 'UNF-P-SCB-02-05', 100, 150000, 'CV Seragam Makmur', '2026-07-01', 'SJ-001', ''],
+            ['SHO-L-CLG-02', 'SHO-L-CLG-02-42', 50, 280000, 'PT Sepatu Jaya', '2026-07-02', 'SJ-002', ''],
+            ['KTM-U-KTM-01', '', 200, 0, 'PT Cetak Mandiri', '2026-07-03', 'SJ-003', 'All Size'],
+            ['KIT-U-NUR-06', '', 80, 400000, 'CV Medika Supply', '2026-07-04', 'SJ-004', ''],
         ];
     }
 
@@ -38,8 +38,7 @@ class StockReceiveTemplateExport extends BaseExport implements FromArray, WithCu
             'Kode Barang *',
             'SKU Varian',
             'QTY *',
-            'Harga Satuan (Rp)',
-            'HPP (Rp)',
+            'HPP Satuan (Rp) *',
             'Nama Vendor *',
             'Tanggal Terima *',
             'Nomor Ref',
@@ -49,13 +48,13 @@ class StockReceiveTemplateExport extends BaseExport implements FromArray, WithCu
 
     public function styles(Worksheet $sheet): ?array
     {
-        $colCount = 9;
+        $colCount = 8;
 
         $this->setTitle($sheet, 'TEMPLATE IMPORT PENERIMAAN BARANG (STOCK RECEIVE)', $colCount);
         $this->setSubtitle($sheet, 'Kode Barang: UNF-L-SCB-02. SKU Varian: UNF-L-SCB-02-03 (kosongkan jika all size). Tanggal: YYYY-MM-DD.', $colCount);
 
-        $sheet->mergeCells('A3:I3');
-        $sheet->setCellValue('A3', 'Contoh Format: UNF-L-SCB-02 | UNF-L-SCB-02-03 | 100 | 190000 | 150000 | CV Seragam Makmur | 2026-07-01 | PO-001 | (kosong)');
+        $sheet->mergeCells('A3:H3');
+        $sheet->setCellValue('A3', 'Contoh Format: UNF-L-SCB-02 | UNF-L-SCB-02-03 | 100 | 150000 | CV Seragam Makmur | 2026-07-01 | SJ-001 | (kosong)');
         $sheet->getStyle('A3')->applyFromArray([
             'font' => ['italic' => true, 'color' => ['rgb' => '888888'], 'size' => 10],
             'alignment' => [
@@ -72,12 +71,11 @@ class StockReceiveTemplateExport extends BaseExport implements FromArray, WithCu
         $dataEnd = 1000;
 
         $this->setColumnWidths($sheet, [
-            'A' => 22, 'B' => 24, 'C' => 10, 'D' => 20, 'E' => 20,
-            'F' => 24, 'G' => 16, 'H' => 16, 'I' => 30,
+            'A' => 22, 'B' => 24, 'C' => 10, 'D' => 20,
+            'E' => 24, 'F' => 16, 'G' => 16, 'H' => 30,
         ]);
 
         $this->setFormatRupiah($sheet, 'D', $dataStart, $dataEnd);
-        $this->setFormatRupiah($sheet, 'E', $dataStart, $dataEnd);
         $this->setFormatNumber($sheet, 'C', $dataStart, $dataEnd);
 
         $lastCol = Coordinate::stringFromColumnIndex($colCount);
@@ -85,7 +83,7 @@ class StockReceiveTemplateExport extends BaseExport implements FromArray, WithCu
         $sheet->setAutoFilter('A'.$headerRow.':'.$lastCol.$headerRow);
 
         $this->setDropdown($sheet, 'A5:A500', Item::pluck('code')->toArray());
-        $this->setDropdown($sheet, 'F5:F500', Vendor::pluck('name')->toArray());
+        $this->setDropdown($sheet, 'E5:E500', Vendor::pluck('name')->toArray());
 
         return null;
     }

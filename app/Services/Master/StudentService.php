@@ -2,10 +2,14 @@
 
 namespace App\Services\Master;
 
+use App\Models\EligibilityRecord;
 use App\Models\Student;
 use App\Models\StudyProgram;
 use App\Models\User;
+use App\Services\CacheKeyRegistry;
+use App\Services\Finance\EligibilityService;
 use App\Services\NotificationService;
+use App\Services\StudentSizeService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -14,6 +18,10 @@ class StudentService
 {
     public function store(array $data): Student
     {
+        $bajuSize = $data['baju_size'] ?? null;
+        $sepatuSize = $data['sepatu_size'] ?? null;
+        unset($data['baju_size'], $data['sepatu_size']);
+
         if (empty($data['generation_id']) && ! empty($data['nim'])) {
             $data['generation_id'] = app(GenerationResolverService::class)
                 ->resolveFromNim($data['nim'])?->id;
@@ -23,46 +31,75 @@ class StudentService
 
         $this->refreshEntitlementCode($student);
 
+        if (filled($bajuSize) || filled($sepatuSize)) {
+            app(StudentSizeService::class)->saveInitialSizes($student, $bajuSize, $sepatuSize);
+        }
+
+        CacheKeyRegistry::forgetStudentCounts();
+
         return $student;
     }
 
     public function update(Student $student, array $data): Student
     {
-        if (empty($data['generation_id']) && ! empty($data['nim'])) {
-            $data['generation_id'] = app(GenerationResolverService::class)
-                ->resolveFromNim($data['nim'])?->id;
-        }
+        return DB::transaction(function () use ($student, $data) {
+            $bajuSize = $data['baju_size'] ?? null;
+            $sepatuSize = $data['sepatu_size'] ?? null;
+            unset($data['baju_size'], $data['sepatu_size']);
 
-        $student->update($data);
+            if (empty($data['generation_id']) && ! empty($data['nim'])) {
+                $data['generation_id'] = app(GenerationResolverService::class)
+                    ->resolveFromNim($data['nim'])?->id;
+            }
 
-        if ($student->user_id) {
-            $user = User::find($student->user_id);
-            if ($user) {
-                $userUpdates = [];
-                if (isset($data['name'])) {
-                    $userUpdates['name'] = $data['name'];
-                }
-                if (isset($data['email_kampus'])) {
-                    $userUpdates['email'] = $data['email_kampus'];
-                }
-                if (! empty($data['password'])) {
-                    $userUpdates['password'] = $data['password'];
-                    $userUpdates['must_change_password'] = true;
-                }
-                if (! empty($userUpdates)) {
-                    $user->update($userUpdates);
+            $student->update($data);
+
+            if (filled($bajuSize) || filled($sepatuSize)) {
+                app(StudentSizeService::class)->saveInitialSizes($student, $bajuSize, $sepatuSize);
+            }
+
+            if ($student->user_id) {
+                $user = User::find($student->user_id);
+                if ($user) {
+                    $userUpdates = [];
+                    if (isset($data['name'])) {
+                        $userUpdates['name'] = $data['name'];
+                    }
+                    if (filled($data['email_kampus'] ?? null)) {
+                        $userUpdates['email'] = $data['email_kampus'];
+                    }
+                    if (! empty($data['password'])) {
+                        $userUpdates['password'] = $data['password'];
+                        $userUpdates['must_change_password'] = true;
+                    }
+                    $shouldRevokeSessions = false;
+                    if (isset($data['status'])) {
+                        if (in_array($data['status'], ['non_active', 'leave'], true)) {
+                            $userUpdates['is_active'] = false;
+                            $userUpdates['remember_token'] = null;
+                            $shouldRevokeSessions = true;
+                        } elseif ($data['status'] === 'active') {
+                            $userUpdates['is_active'] = true;
+                        }
+                    }
+                    if (! empty($userUpdates)) {
+                        $user->update($userUpdates);
+                    }
+                    if ($shouldRevokeSessions) {
+                        DB::table('sessions')->where('user_id', $user->id)->delete();
+                    }
                 }
             }
-        }
 
-        if (isset($data['study_program_id'], $data['generation_id'])
-            || isset($data['student_level'])
-            || isset($data['study_program_id'])
-        ) {
-            $this->refreshEntitlementCode($student);
-        }
+            if (isset($data['study_program_id'], $data['generation_id'])
+                || isset($data['student_level'])
+                || isset($data['study_program_id'])
+            ) {
+                $this->refreshEntitlementCode($student);
+            }
 
-        return $student;
+            return $student;
+        });
     }
 
     public function destroy(Student $student): void
@@ -80,15 +117,29 @@ class StudentService
                 return;
             }
 
-            $user->update(['is_active' => false]);
+            $user->update([
+                'is_active' => false,
+                'remember_token' => null,
+            ]);
 
             DB::table('sessions')->where('user_id', $user->id)->delete();
         });
+
+        CacheKeyRegistry::forgetStudentCounts();
     }
 
     public function generateAccount(Student $student): array
     {
         return DB::transaction(function () use ($student) {
+            $student = Student::whereKey($student->id)->lockForUpdate()->firstOrFail();
+
+            if ($student->user_id) {
+                $existingUser = User::find($student->user_id);
+                if ($existingUser) {
+                    return [$existingUser, null];
+                }
+            }
+
             $password = "Uniform@{$student->nim}";
             $email = $student->email_kampus ?: "{$student->nim}@temp.horizon.ac.id";
             $fallbackEmail = "{$student->nim}@temp.horizon.ac.id";
@@ -120,6 +171,8 @@ class StudentService
                 app(NotificationService::class)->sendStudentAccount($student, $password);
             });
 
+            CacheKeyRegistry::forgetStudentCounts();
+
             return [$user, $password];
         });
     }
@@ -149,7 +202,7 @@ class StudentService
             return null;
         }
 
-        $user = User::find($student->user_id);
+        $user = $student->relationLoaded('user') ? $student->user : $student->user()->first();
 
         if (! $user) {
             return null;
@@ -160,9 +213,9 @@ class StudentService
         return Hash::check($password, $user->password) ? $password : null;
     }
 
-    public function promoteStudents(array $ids, ?int $newGenerationId = null, ?int $newStudyProgramId = null): int
+    public function promoteStudents(array $ids, ?int $newGenerationId = null, ?int $newStudyProgramId = null, ?string $newPeriod = null): int
     {
-        return DB::transaction(function () use ($ids, $newGenerationId, $newStudyProgramId) {
+        return DB::transaction(function () use ($ids, $newGenerationId, $newStudyProgramId, $newPeriod) {
             $students = Student::with('studyProgram.faculty')
                 ->whereIn('id', $ids)
                 ->lockForUpdate()
@@ -175,6 +228,7 @@ class StudentService
             $groups = [];
             $entitlementCodes = [];
             $nullEntitlementIds = [];
+            $promotedForEligibility = [];
             $count = 0;
 
             foreach ($students as $student) {
@@ -272,6 +326,13 @@ class StudentService
                     }
                 }
 
+                if ($next['student_level'] !== 'graduated') {
+                    $promotedForEligibility[] = [
+                        'student_id' => $student->id,
+                        'student_level' => $next['student_level'],
+                    ];
+                }
+
                 $count++;
             }
 
@@ -306,17 +367,45 @@ class StudentService
                 ]);
             }
 
+            // Poin 2 & Poin 18: Insert NEW eligibility record (Unpaid / Not Eligible) for new semester/SY
+            // without overwriting historical paid records from previous periods.
+            if ($promotedForEligibility !== []) {
+                $periodKey = app(EligibilityService::class)->resolveWritePeriod($newPeriod);
+
+                $eligibilityRows = [];
+
+                foreach ($promotedForEligibility as $entry) {
+                    $eligibilityRows[] = [
+                        'student_id' => $entry['student_id'],
+                        'period' => $periodKey,
+                        'student_level' => $entry['student_level'],
+                        'is_eligible' => false,
+                        'payment_status' => 'Unpaid',
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                }
+
+                EligibilityRecord::insertOrIgnore($eligibilityRows);
+            }
+
+            CacheKeyRegistry::forgetStudentCounts();
+
             return $count;
         });
     }
 
     public function verifyEmailKampus(Student $student, string $email): void
     {
-        $emailTaken = User::where('email', $email)
+        $emailTakenByUser = User::where('email', $email)
             ->when($student->user_id, fn ($q) => $q->where('id', '!=', $student->user_id))
             ->exists();
+        $emailTakenByStudent = Student::withTrashed()
+            ->where('email_kampus', $email)
+            ->where('id', '!=', $student->id)
+            ->exists();
 
-        if ($emailTaken) {
+        if ($emailTakenByUser || $emailTakenByStudent) {
             throw ValidationException::withMessages([
                 'email_kampus' => 'Email kampus ini sudah digunakan oleh akun lain.',
             ]);
@@ -342,7 +431,7 @@ class StudentService
 
     public function refreshEntitlementCode(Student $student): void
     {
-        $student->loadMissing(['studyProgram.faculty']);
+        $student->load(['studyProgram.faculty']);
 
         $code = Student::generateEntitlementCode($student);
 

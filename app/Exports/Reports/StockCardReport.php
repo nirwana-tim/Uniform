@@ -3,10 +3,15 @@
 namespace App\Exports\Reports;
 
 use App\Exports\BaseExport;
+use App\Models\DistributionTransaction;
 use App\Models\Item;
+use App\Models\RetailSale;
 use App\Models\StockMovement;
+use App\Models\StockOpname;
+use App\Models\StockReceive;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\Exportable;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
@@ -24,13 +29,17 @@ class StockCardReport extends BaseExport implements FromQuery, WithChunkReading,
 
     private int $runningBalance = 0;
 
+    /** @var array<string, string> */
+    private array $referenceCache = [];
+
     public function __construct(
         private string $itemCode,
         private ?string $startDate = null,
         private ?string $endDate = null
     ) {
+        $itemIds = Item::where('code', $this->itemCode)->pluck('id');
+
         if ($this->startDate) {
-            $itemIds = Item::where('code', $this->itemCode)->pluck('id');
             $startDateTime = Carbon::parse($this->startDate)->startOfDay();
             $inBefore = StockMovement::whereIn('item_id', $itemIds)
                 ->where('created_at', '<', $startDateTime)
@@ -41,6 +50,54 @@ class StockCardReport extends BaseExport implements FromQuery, WithChunkReading,
                 ->where('type', 'OUT')
                 ->sum('quantity');
             $this->runningBalance = (int) ($inBefore - $outBefore);
+        }
+
+        $this->preloadReferences($itemIds);
+    }
+
+    /**
+     * Batch-load human-readable document numbers once to avoid N+1 queries during export mapping.
+     *
+     * @param  Collection<int, int|string>  $itemIds
+     */
+    private function preloadReferences(Collection $itemIds): void
+    {
+        if ($itemIds->isEmpty()) {
+            return;
+        }
+
+        $refs = StockMovement::whereIn('item_id', $itemIds)
+            ->when($this->startDate, fn ($q) => $q->where('created_at', '>=', Carbon::parse($this->startDate)->startOfDay()))
+            ->when($this->endDate, fn ($q) => $q->where('created_at', '<=', Carbon::parse($this->endDate)->endOfDay()))
+            ->whereNotNull('reference_type')
+            ->whereNotNull('reference_id')
+            ->select('reference_type', 'reference_id')
+            ->distinct()
+            ->get()
+            ->groupBy('reference_type');
+
+        if ($receiveIds = $refs->get(StockReceive::class)?->pluck('reference_id')->all()) {
+            $receives = StockReceive::withTrashed()->whereIn('id', $receiveIds)->pluck('reference_number', 'id');
+            foreach ($receiveIds as $id) {
+                $padded = str_pad((string) $id, 4, '0', STR_PAD_LEFT);
+                $this->referenceCache[StockReceive::class.':'.$id] = (string) (($receives[$id] ?? null) ?: 'SR-'.$padded);
+            }
+        }
+
+        if ($opnameIds = $refs->get(StockOpname::class)?->pluck('reference_id')->all()) {
+            $opnames = StockOpname::whereIn('id', $opnameIds)->pluck('reference_number', 'id');
+            foreach ($opnameIds as $id) {
+                $padded = str_pad((string) $id, 4, '0', STR_PAD_LEFT);
+                $this->referenceCache[StockOpname::class.':'.$id] = (string) (($opnames[$id] ?? null) ?: 'SO-'.$padded);
+            }
+        }
+
+        if ($retailIds = $refs->get(RetailSale::class)?->pluck('reference_id')->all()) {
+            $sales = RetailSale::withTrashed()->whereIn('id', $retailIds)->pluck('invoice_number', 'id');
+            foreach ($retailIds as $id) {
+                $padded = str_pad((string) $id, 4, '0', STR_PAD_LEFT);
+                $this->referenceCache[RetailSale::class.':'.$id] = (string) (($sales[$id] ?? null) ?: 'POS-'.$padded);
+            }
         }
     }
 
@@ -78,6 +135,7 @@ class StockCardReport extends BaseExport implements FromQuery, WithChunkReading,
             'Tanggal',
             'Referensi',
             'Deskripsi',
+            'Ukuran',
             'Masuk (IN)',
             'Keluar (OUT)',
             'HPP Satuan (Rp)',
@@ -101,23 +159,55 @@ class StockCardReport extends BaseExport implements FromQuery, WithChunkReading,
         }
 
         $hpp = $movement->hpp ?? $movement->item?->hpp ?? 0;
+        $sizeLabel = $movement->variant?->size_label ?: $movement->variant?->size ?: '-';
 
         return [
             $this->row,
-            $movement->created_at->format('d/m/Y'),
-            $movement->reference_type.' #'.$movement->reference_id,
-            $movement->notes ?? ($movement->type === 'IN' ? 'Penerimaan Stok' : 'Pengeluaran Stok'),
+            $movement->created_at?->format('d/m/Y') ?? '-',
+            $this->sanitizeCell($this->formatHumanReference($movement)),
+            $this->sanitizeCell($movement->notes ?? ($movement->type === 'IN' ? 'Penerimaan Stok' : 'Pengeluaran Stok')),
+            $this->sanitizeCell($sizeLabel),
             $in,
             $out,
             $hpp,
             $hpp * max($in, $out),
-            max(0, $this->runningBalance),
+            $this->runningBalance,
         ];
+    }
+
+    /**
+     * Poin 11: Format human-readable document numbers instead of PHP class names (`App\Models\...`).
+     */
+    public function formatHumanReference(StockMovement $movement): string
+    {
+        $refType = (string) ($movement->reference_type ?? '');
+        $refId = (int) ($movement->reference_id ?? 0);
+
+        if ($refType === '' && $refId === 0) {
+            return '-';
+        }
+
+        $cacheKey = $refType.':'.$refId;
+        if (isset($this->referenceCache[$cacheKey])) {
+            return $this->referenceCache[$cacheKey];
+        }
+
+        $padded = str_pad((string) $refId, 4, '0', STR_PAD_LEFT);
+
+        $label = match ($refType) {
+            StockReceive::class => StockReceive::withTrashed()->whereKey($refId)->value('reference_number') ?: 'SR-'.$padded,
+            DistributionTransaction::class => 'DST-'.$padded,
+            StockOpname::class => StockOpname::whereKey($refId)->value('reference_number') ?: 'SO-'.$padded,
+            RetailSale::class => RetailSale::withTrashed()->whereKey($refId)->value('invoice_number') ?: 'POS-'.$padded,
+            default => str_contains($refType, '\\') ? 'DOC-'.$padded : ($refType ?: 'DOC').'-'.$padded,
+        };
+
+        return $this->referenceCache[$cacheKey] = (string) $label;
     }
 
     public function styles(Worksheet $sheet): ?array
     {
-        $colCount = 9;
+        $colCount = 10;
         $headerRow = $this->headerRow();
         $dataStart = $this->dataStartRow();
         $lastRow = $dataStart + $this->row - 1;
@@ -134,20 +224,20 @@ class StockCardReport extends BaseExport implements FromQuery, WithChunkReading,
             $this->applyTotalStyle($sheet, $totalRow, $colCount);
 
             $sheet->setCellValue('A'.$totalRow, 'TOTAL');
-            $sheet->setCellValue('E'.$totalRow, '=SUM(E'.$dataStart.':E'.$lastRow.')');
             $sheet->setCellValue('F'.$totalRow, '=SUM(F'.$dataStart.':F'.$lastRow.')');
-            $sheet->setCellValue('H'.$totalRow, '=SUM(H'.$dataStart.':H'.$lastRow.')');
+            $sheet->setCellValue('G'.$totalRow, '=SUM(G'.$dataStart.':G'.$lastRow.')');
+            $sheet->setCellValue('I'.$totalRow, '=SUM(I'.$dataStart.':I'.$lastRow.')');
 
-            $this->setFormatRupiah($sheet, 'G', $dataStart, $totalRow);
             $this->setFormatRupiah($sheet, 'H', $dataStart, $totalRow);
-            $this->setFormatNumber($sheet, 'E', $dataStart, $totalRow);
+            $this->setFormatRupiah($sheet, 'I', $dataStart, $totalRow);
             $this->setFormatNumber($sheet, 'F', $dataStart, $totalRow);
-            $this->setFormatNumber($sheet, 'I', $dataStart, $totalRow);
+            $this->setFormatNumber($sheet, 'G', $dataStart, $totalRow);
+            $this->setFormatNumber($sheet, 'J', $dataStart, $totalRow);
         }
 
         $this->setColumnWidths($sheet, [
-            'A' => 5, 'B' => 14, 'C' => 18, 'D' => 35,
-            'E' => 14, 'F' => 14, 'G' => 16, 'H' => 16, 'I' => 14,
+            'A' => 5, 'B' => 14, 'C' => 22, 'D' => 34, 'E' => 12,
+            'F' => 14, 'G' => 14, 'H' => 16, 'I' => 16, 'J' => 14,
         ]);
 
         $sheet->freezePane('A'.($headerRow + 1));

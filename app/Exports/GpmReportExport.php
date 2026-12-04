@@ -90,9 +90,9 @@ class GpmReportExport extends BaseExport implements FromCollection, WithCustomSt
 
         return [
             $this->row,
-            (string) ($item['item_code'] ?? ''),
-            (string) ($item['item_name'] ?? '-'),
-            (string) ($item['category_name'] ?? '-'),
+            $this->sanitizeCell((string) ($item['item_code'] ?? '')),
+            $this->sanitizeCell((string) ($item['item_name'] ?? '-')),
+            $this->sanitizeCell((string) ($item['category_name'] ?? '-')),
             round((float) ($item['selling_price'] ?? 0), 2),
             round((float) ($item['hpp'] ?? 0), 2),
             (int) ($item['qty_sold'] ?? 0),

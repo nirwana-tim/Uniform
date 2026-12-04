@@ -12,11 +12,11 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command(CleanupOldLogs::class, ['--days=30'])->dailyAt('02:00');
+Schedule::command(CleanupOldLogs::class, ['--days=30'])->dailyAt('02:00')->withoutOverlapping();
 
-Schedule::command(CleanupImportFiles::class, ['--days=30'])->dailyAt('02:05');
+Schedule::command(CleanupImportFiles::class, ['--days=30'])->dailyAt('02:05')->withoutOverlapping();
 
-Schedule::command('queue:prune-failed', ['--hours=168'])->dailyAt('02:10');
+Schedule::command('queue:prune-failed', ['--hours=168'])->dailyAt('02:10')->withoutOverlapping();
 
 Schedule::command(CalculateStudentSummaries::class)->dailyAt('02:30')->withoutOverlapping();
 

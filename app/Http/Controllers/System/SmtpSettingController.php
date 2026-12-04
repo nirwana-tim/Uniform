@@ -112,11 +112,16 @@ class SmtpSettingController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
+            $friendlyMessage = MailSettingsService::friendlySmtpError($e->getMessage());
+
             if ($request->ajax() || $request->wantsJson()) {
-                return $this->otpError('Gagal mengirim kode: '.$e->getMessage(), $request);
+                return $this->otpError($friendlyMessage, $request);
             }
 
-            return back()->withErrors(['otp' => 'Gagal mengirim kode: '.$e->getMessage()]);
+            return back()->withErrors(['otp' => $friendlyMessage]);
+        } finally {
+            MailSettingsService::restoreActive();
+            Mail::forgetMailers();
         }
     }
 
@@ -190,6 +195,11 @@ class SmtpSettingController extends Controller
     public function store(Request $request): RedirectResponse|JsonResponse
     {
         $pending = MailSettingsService::revealConfig(session('smtp.pending_config'));
+        $requestedMailer = (string) $request->input('mailer', '');
+
+        if (! $pending && $requestedMailer !== '' && ! MailSettingsService::isVerifiable($requestedMailer)) {
+            $pending = MailSettingsService::buildFromRequest($request, SmtpSetting::current());
+        }
 
         if (! $pending) {
             session()->forget(['smtp.pending_config', 'smtp.pending_verified']);
@@ -213,7 +223,7 @@ class SmtpSettingController extends Controller
         $s = SmtpSetting::write($pending, (int) $userId);
 
         $s->refresh();
-        MailSettingsService::apply($s->toArray());
+        MailSettingsService::apply($s->toMailConfigArray());
         Mail::forgetMailers();
 
         // Clear staged candidate

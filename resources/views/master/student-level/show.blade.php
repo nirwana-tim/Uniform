@@ -1,6 +1,6 @@
 <x-app-layout>
-    <div class="py-12">
-        <div class="max-w-3xl mx-auto sm:px-6 lg:px-8 space-y-6">
+    <div>
+        <div class="max-w-3xl mx-auto space-y-6">
             <x-page-header title="Detail Level Mahasiswa" />
 
             <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6 space-y-5">

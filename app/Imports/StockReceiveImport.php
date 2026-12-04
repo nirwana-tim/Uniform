@@ -92,7 +92,7 @@ class StockReceiveImport implements ToCollection, WithHeadingRow, WithMultipleSh
     {
         $parent = $this;
 
-        return ['Data' => new class($parent) implements ToCollection, WithHeadingRow
+        return [0 => new class($parent) implements ToCollection, WithHeadingRow
         {
             private StockReceiveImport $parent;
 
@@ -147,7 +147,7 @@ class StockReceiveImport implements ToCollection, WithHeadingRow, WithMultipleSh
                 'sku' => $this->clean($values['sku'] ?? $values['sku_varian'] ?? $values['varian_sku'] ?? null),
                 'quantity' => $this->parseNumeric($values['quantity'] ?? $values['qty'] ?? null),
                 'unit_price' => $this->parseDecimal($values['unit_price'] ?? $values['harga_satuan'] ?? $values['harga_satuan_rp'] ?? null),
-                'hpp' => $this->parseDecimal($values['hpp'] ?? $values['hpp_rp'] ?? null),
+                'hpp' => $this->parseDecimal($values['hpp_satuan_rp'] ?? $values['hpp_satuan'] ?? $values['hpp'] ?? $values['hpp_rp'] ?? null),
                 'vendor' => $this->clean($values['vendor'] ?? $values['vendor_name'] ?? $values['nama_vendor'] ?? null),
                 'tanggal' => $this->parseDate($rawDate) ?? (blank($rawDate) ? now()->toDateString() : null),
                 'nomor_ref' => $this->clean($values['nomor_ref'] ?? $values['reference_number'] ?? null),

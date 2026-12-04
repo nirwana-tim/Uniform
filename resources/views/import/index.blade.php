@@ -3,10 +3,10 @@
         <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('Pusat Import Data') }}</h2>
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+    <div>
+        <div class="space-y-6">
 
-            <x-alert type="info">
+            <x-alert type="info" :dismissible="false">
                 Fitur import data telah diintegrasikan langsung ke masing-masing halaman modul agar lebih mudah digunakan tanpa perlu memilih dari dropdown. Anda juga dapat melakukan import langsung dari kartu di bawah ini.
             </x-alert>
 
@@ -118,10 +118,10 @@
                             </div>
                             <div>
                                 <h3 class="font-semibold text-gray-900 text-base">Harga Barang</h3>
-                                <p class="text-xs text-gray-500">Selling Price & COGS (HPP)</p>
+                                <p class="text-xs text-gray-500">Harga Jual per Tahun Akademik</p>
                             </div>
                         </div>
-                        <p class="text-sm text-gray-600 mb-6">Import daftar harga jual dan harga pokok penjualan (HPP) per periode akademik.</p>
+                        <p class="text-sm text-gray-600 mb-6">Import daftar harga jual barang per Tahun Akademik & Tanggal Efektif.</p>
                     </div>
                     <div class="space-y-2 pt-4 border-t border-gray-100">
                         <div class="flex gap-2">
@@ -173,7 +173,7 @@
                 <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6 flex flex-col justify-between hover:border-primary-300 transition">
                     <div>
                         <div class="flex items-center gap-3 mb-3">
-                            <div class="p-2.5 bg-indigo-50 text-indigo-700 rounded-lg">
+                            <div class="p-2.5 bg-primary-50 text-primary-700 rounded-lg">
                                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2V6a2 2 0 00-2-2h-2m-4-1v8m0 0l3-3m-3 3L9 8"/>
                                 </svg>
@@ -209,7 +209,7 @@
     <x-import-modal name="import-student" type="student" template-type="mahasiswa" title="Import Data Mahasiswa" description="Upload file Excel data mahasiswa untuk di-import ke sistem." />
     <x-import-modal name="import-eligibility" type="eligibility" template-type="dp_lunas" title="Import Status Kelayakan (DP Lunas)" description="Upload file Excel status kelayakan DP Lunas mahasiswa." />
     <x-import-modal name="import-item" type="item" template-type="katalog" title="Import Katalog Barang" description="Upload file Excel daftar katalog barang & varian." />
-    <x-import-modal name="import-item-price" type="item_price" template-type="harga" title="Import Harga Barang" description="Upload file Excel daftar harga barang & HPP per tahun akademik." />
+    <x-import-modal name="import-item-price" type="item_price" template-type="harga" title="Import Harga Jual Barang" description="Upload file Excel daftar harga jual barang per Tahun Akademik & Tanggal Efektif." />
     <x-import-modal name="import-entitlement" type="entitlement" template-type="hak_barang" title="Import Hak Barang (Entitlement)" description="Upload file Excel daftar hak barang per prodi & level." />
     <x-import-modal name="import-stock-receive" type="stock_receive" template-type="penerimaan" title="Import Penerimaan Stok" description="Upload file Excel data penerimaan barang dari supplier/vendor." />
 </x-app-layout>

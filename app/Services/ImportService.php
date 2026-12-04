@@ -11,6 +11,7 @@ use App\Imports\StockReceiveImport;
 use App\Imports\StudentImport;
 use App\Models\ImportBatch;
 use App\Models\StockOpname;
+use App\Services\Finance\EligibilityService;
 use Illuminate\Support\Facades\Log;
 use Maatwebsite\Excel\Facades\Excel;
 use Maatwebsite\Excel\Validators\ValidationException;
@@ -109,10 +110,13 @@ class ImportService
     protected function resolveStockOpnameImporter(?int $stockOpnameId, ?int $userId): StockOpnameImport
     {
         if (! $stockOpnameId) {
+            $period = app(EligibilityService::class)->resolveWritePeriod();
+            $seq = app(StockService::class)->nextSequence('SO', $period);
+
             $batch = StockOpname::create([
-                'reference_number' => 'IMP-'.now()->format('YmdHis'),
+                'reference_number' => 'SO-'.$period.'-'.str_pad((string) $seq, 4, '0', STR_PAD_LEFT),
                 'opname_date' => now()->toDateString(),
-                'period' => now()->format('Y').'/'.(now()->format('y') + 1),
+                'period' => $period,
                 'notes' => 'Auto-created from import',
                 'status' => 'draft',
                 'created_by' => $userId,

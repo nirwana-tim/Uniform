@@ -28,7 +28,7 @@ class ItemVariantController extends Controller
             $this->itemVariantService->destroy($item, $variant);
 
             return back()->with('success', 'Varian berhasil dihapus.');
-        } catch (\Throwable $e) {
+        } catch (\DomainException|\RuntimeException $e) {
             return back()->with('error', $e->getMessage());
         }
     }

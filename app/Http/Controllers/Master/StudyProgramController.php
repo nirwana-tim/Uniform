@@ -84,8 +84,12 @@ class StudyProgramController extends Controller
             $this->studyProgramService->destroy($program);
 
             return redirect()->route('master-data.study-program.index')->with('success', 'Program studi berhasil dihapus.');
-        } catch (\Throwable $e) {
+        } catch (\DomainException|\RuntimeException $e) {
             return redirect()->route('master-data.study-program.index')->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('master-data.study-program.index')->with('error', 'Gagal menghapus program studi.');
         }
     }
 }

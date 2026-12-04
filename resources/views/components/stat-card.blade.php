@@ -19,6 +19,7 @@ $colorMap = [
     'red'     => ['bg' => 'bg-red-50',     'text' => 'text-red-700',     'icon_bg' => 'bg-red-100'],
     'danger'  => ['bg' => 'bg-red-50',     'text' => 'text-red-700',     'icon_bg' => 'bg-red-100'],
     'blue'    => ['bg' => 'bg-blue-50',    'text' => 'text-blue-700',    'icon_bg' => 'bg-blue-100'],
+    'info'    => ['bg' => 'bg-blue-50',    'text' => 'text-blue-700',    'icon_bg' => 'bg-blue-100'],
     'teal'    => ['bg' => 'bg-teal-50',    'text' => 'text-teal-700',    'icon_bg' => 'bg-teal-100'],
 ];
 $c = $colorMap[$color] ?? $colorMap['primary'];

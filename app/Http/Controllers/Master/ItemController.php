@@ -12,6 +12,7 @@ use App\Services\Master\ItemService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class ItemController extends Controller
@@ -74,8 +75,15 @@ class ItemController extends Controller
     {
         $item->load(['category', 'type', 'department', 'variants.itemSize', 'stockBalances.variant']);
         $sizes = $item->category ? $item->category->sizes()->orderBy('code')->get() : collect();
+        $demandData = DB::table('student_size_items')
+            ->join('student_size_profiles', 'student_size_items.size_profile_id', '=', 'student_size_profiles.id')
+            ->where('student_size_items.item_id', $item->id)
+            ->groupBy('student_size_items.size')
+            ->select('student_size_items.size', DB::raw('COUNT(*) as total'))
+            ->get()
+            ->keyBy('size');
 
-        return view('master.item.show', compact('item', 'sizes'));
+        return view('master.item.show', compact('item', 'sizes', 'demandData'));
     }
 
     public function edit(Item $item): View
@@ -102,8 +110,12 @@ class ItemController extends Controller
             $this->itemService->destroy($item);
 
             return redirect()->route('master-data.item.index')->with('success', 'Item berhasil dihapus.');
-        } catch (\Throwable $e) {
+        } catch (\DomainException|\RuntimeException $e) {
             return redirect()->route('master-data.item.index')->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('master-data.item.index')->with('error', 'Gagal menghapus item.');
         }
     }
 }

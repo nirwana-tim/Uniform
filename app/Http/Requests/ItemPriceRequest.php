@@ -18,8 +18,8 @@ class ItemPriceRequest extends FormRequest
 
         return [
             'item_id' => 'required|integer|exists:items,id',
+            'academic_year' => 'required|string|max:30',
             'selling_price' => 'required|numeric|min:0',
-            'hpp' => 'required|numeric|min:0',
             'effective_date' => [
                 'required',
                 'date',

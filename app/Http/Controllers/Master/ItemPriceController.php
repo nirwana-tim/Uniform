@@ -26,11 +26,17 @@ class ItemPriceController extends Controller
             $search = $this->escapeLike($search);
             $query->where(function ($q) use ($search) {
                 $q->whereRelation('item', 'name', 'like', "%{$search}%")
-                    ->orWhereRelation('item', 'code', 'like', "%{$search}%");
+                    ->orWhereRelation('item', 'code', 'like', "%{$search}%")
+                    ->orWhere('academic_year', 'like', "%{$search}%");
             });
         }
 
-        $itemPrices = $query->latest('effective_date')->paginate(20);
+        if ($academicYear = $request->input('academic_year')) {
+            $query->where('academic_year', $academicYear);
+        }
+
+        $itemPrices = $query->latest('effective_date')->latest('id')->paginate(20)->withQueryString();
+        $academicYears = $this->itemPriceService->academicYearOptions();
 
         if ($request->ajax()) {
             return response()->json([
@@ -39,21 +45,22 @@ class ItemPriceController extends Controller
             ]);
         }
 
-        return view('master.item-price.index', compact('itemPrices'));
+        return view('master.item-price.index', compact('itemPrices', 'academicYears'));
     }
 
     public function create(): View
     {
-        $items = Item::orderBy('code')->get();
+        $items = Item::with('category')->orderBy('code')->get();
+        $academicYears = $this->itemPriceService->academicYearOptions();
 
-        return view('master.item-price.create', compact('items'));
+        return view('master.item-price.create', compact('items', 'academicYears'));
     }
 
     public function store(ItemPriceRequest $request): RedirectResponse
     {
         $this->itemPriceService->store($request->validated());
 
-        return redirect()->route('master-data.item-price.index')->with('success', 'Harga item berhasil ditambahkan.');
+        return redirect()->route('master-data.item-price.index')->with('success', 'Harga jual item berhasil ditambahkan.');
     }
 
     public function show(ItemPrice $itemPrice): View
@@ -65,22 +72,23 @@ class ItemPriceController extends Controller
 
     public function edit(ItemPrice $itemPrice): View
     {
-        $items = Item::orderBy('code')->get();
+        $items = Item::with('category')->orderBy('code')->get();
+        $academicYears = $this->itemPriceService->academicYearOptions();
 
-        return view('master.item-price.edit', compact('itemPrice', 'items'));
+        return view('master.item-price.edit', compact('itemPrice', 'items', 'academicYears'));
     }
 
     public function update(ItemPriceRequest $request, ItemPrice $itemPrice): RedirectResponse
     {
         $this->itemPriceService->update($itemPrice, $request->validated());
 
-        return redirect()->route('master-data.item-price.index')->with('success', 'Harga item berhasil diperbarui.');
+        return redirect()->route('master-data.item-price.index')->with('success', 'Harga jual item berhasil diperbarui.');
     }
 
     public function destroy(ItemPrice $itemPrice): RedirectResponse
     {
         $this->itemPriceService->destroy($itemPrice);
 
-        return redirect()->route('master-data.item-price.index')->with('success', 'Harga item berhasil dihapus.');
+        return redirect()->route('master-data.item-price.index')->with('success', 'Harga jual item berhasil dihapus.');
     }
 }

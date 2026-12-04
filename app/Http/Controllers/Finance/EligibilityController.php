@@ -19,20 +19,26 @@ class EligibilityController extends Controller
     public function index(Request $request): View|JsonResponse
     {
         $search = $request->input('q', $request->input('search'));
-        $students = $this->eligibilityService->search($search);
+        $periods = $this->eligibilityService->availablePeriods();
+        $period = $request->filled('period')
+            ? trim((string) $request->input('period'))
+            : $this->eligibilityService->defaultPeriod();
+        $students = $this->eligibilityService->search($search, $period);
 
         if ($request->ajax()) {
-            $html = view('finance.eligibility._table', compact('students', 'search'))->render();
+            $html = view('finance.eligibility._table', compact('students', 'search', 'period'))->render();
             $pagination = view('components.alpine-pagination', ['paginator' => $students])->render();
+
             return response()->json(compact('html', 'pagination'));
         }
 
-        return view('finance.eligibility.index', compact('students', 'search'));
+        return view('finance.eligibility.index', compact('students', 'search', 'period', 'periods'));
     }
 
-    public function toggle(Student $student): RedirectResponse
+    public function toggle(Request $request, Student $student): RedirectResponse
     {
-        $message = $this->eligibilityService->toggle($student);
+        $period = $request->input('period');
+        $message = $this->eligibilityService->toggle($student, $period);
 
         return redirect()->back()->with('success', $message);
     }

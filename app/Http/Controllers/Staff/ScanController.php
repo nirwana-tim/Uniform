@@ -13,6 +13,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\DistributionService;
 use App\Services\StudentSizeService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,7 +49,12 @@ class ScanController extends Controller
 
         $student = $this->distributionService->findStudent($request->input('query'));
 
-        $hasActiveSchedule = DistributionSchedule::activeNow()->exists();
+        $hasActiveSchedule = $student
+            ? DistributionSchedule::activeNow()->forStudent($student)->exists()
+            : false;
+        $hasBacklogClaims = $student
+            ? $this->distributionService->getPendingBacklogClaims($student)->isNotEmpty()
+            : false;
 
         if ($request->ajax() || $request->wantsJson()) {
             if (! $student) {
@@ -58,7 +64,7 @@ class ScanController extends Controller
                 ]);
             }
 
-            if ($hasActiveSchedule) {
+            if ($hasActiveSchedule || $hasBacklogClaims) {
                 return response()->json([
                     'found' => true,
                     'redirect' => route('distribution.scan.student', $student->nim),
@@ -76,7 +82,7 @@ class ScanController extends Controller
             return back()->withErrors(['query' => 'Mahasiswa tidak ditemukan. Pastikan NIM valid.']);
         }
 
-        if (! $hasActiveSchedule) {
+        if (! $hasActiveSchedule && ! $hasBacklogClaims) {
             return redirect()->route('distribution.scan.select-schedule', $student->nim);
         }
 
@@ -86,8 +92,8 @@ class ScanController extends Controller
     public function searchByQuery(Request $request): RedirectResponse
     {
         $nim = $request->query('query');
-        if ($nim) {
-            return redirect()->route('distribution.scan.student', $nim);
+        if (is_string($nim) && trim($nim) !== '' && mb_strlen($nim) <= 100 && ! str_contains($nim, '/')) {
+            return redirect()->route('distribution.scan.student', trim($nim));
         }
 
         return redirect()->route('distribution.scan.index');
@@ -117,9 +123,21 @@ class ScanController extends Controller
                 ->with('error', 'Mahasiswa dengan NIM '.$nim.' tidak ditemukan.');
         }
 
+        $backlogClaims = $this->distributionService->getPendingBacklogClaims($student);
+        $backlogScheduleIds = $backlogClaims
+            ->pluck('schedule.id')
+            ->filter()
+            ->unique()
+            ->values();
+
         $expiredSchedules = DistributionSchedule::where('is_active', true)
             ->where('date', '<=', today())
-            ->forStudent($student)
+            ->where(function ($q) use ($student, $backlogScheduleIds) {
+                $q->forStudent($student);
+                if ($backlogScheduleIds->isNotEmpty()) {
+                    $q->orWhereIn('id', $backlogScheduleIds);
+                }
+            })
             ->orderBy('date', 'desc')
             ->get();
 
@@ -136,20 +154,23 @@ class ScanController extends Controller
             $schedule->student_has_taken = $takenScheduleIds->has($schedule->id);
         });
 
-        return view('distribution.select-schedule', compact('student', 'expiredSchedules'));
+        return view('distribution.select-schedule', compact('student', 'expiredSchedules', 'backlogClaims'));
     }
 
     public function process(Request $request): RedirectResponse
     {
+        $rawItems = $request->input('items', []);
         // Filter out items that are not checked (they won't have item_id submitted)
-        $items = array_filter($request->input('items', []), function ($item) {
-            return isset($item['item_id']) && ! empty($item['item_id']);
-        });
+        $items = is_array($rawItems)
+            ? array_filter($rawItems, fn ($item): bool => is_array($item) && ! empty($item['item_id']))
+            : [];
         $request->merge(['items' => $items]);
 
         $request->validate([
             'student_id' => 'required|integer|exists:students,id',
             'schedule_id' => 'required|integer|exists:distribution_schedules,id',
+            'claim_period' => 'nullable|string|max:50',
+            'claim_level' => 'nullable|string|max:20',
             'notes' => 'nullable|string|max:1000',
             'items' => 'required|array|min:1',
             'items.*.item_id' => 'required|integer|exists:items,id',
@@ -175,8 +196,15 @@ class ScanController extends Controller
                 $schedule,
                 $staff,
                 $request->input('items'),
-                $request->input('notes')
+                $request->input('notes'),
+                $request->input('claim_period'),
+                $request->input('claim_level')
             );
+        } catch (QueryException $e) {
+            report($e);
+
+            return redirect()->route('distribution.scan.index')
+                ->with('error', 'Terjadi kesalahan basis data saat mencatat distribusi.');
         } catch (\Exception $e) {
             return redirect()->route('distribution.scan.index')
                 ->with('error', 'Distribusi gagal: '.$e->getMessage());
@@ -191,7 +219,7 @@ class ScanController extends Controller
         if ($scheduleId) {
             $activeSchedule = DistributionSchedule::query()->find($scheduleId);
         } else {
-            $activeSchedule = DistributionSchedule::activeNow()->first();
+            $activeSchedule = DistributionSchedule::activeNow()->forStudent($student)->first();
         }
 
         if (! $activeSchedule instanceof DistributionSchedule) {
@@ -210,17 +238,25 @@ class ScanController extends Controller
                 ->filter(fn ($item) => ! $item->gender || $item->gender === 'U' || ! $student->gender || $student->gender === $item->gender);
         }
 
-        $eligibility = $this->distributionService->getStudentEligibility($student);
+        $eligibility = $this->distributionService->getStudentEligibility($student, $activeSchedule?->period);
+        $backlogClaims = $this->distributionService->getPendingBacklogClaims($student, $activeSchedule?->period);
+
+        $backlogItems = $backlogClaims
+            ->flatMap(fn (array $claim) => $claim['pending_items']->pluck('item'))
+            ->filter()
+            ->unique('id')
+            ->values();
+        $allRelevantItems = $scheduleItems->concat($backlogItems)->unique('id')->values();
 
         $sizeProfile = $student->activeSizeProfile;
         $studentSizes = [];
-        if ($sizeProfile && $scheduleItems->isNotEmpty()) {
+        if ($sizeProfile && $allRelevantItems->isNotEmpty()) {
             $sizeProfile->load('sizeItems');
             $sizeItemsByItemId = $sizeProfile->sizeItems->keyBy('item_id');
-            $categories = ItemCategory::whereIn('id', $scheduleItems->pluck('category_id'))
+            $categories = ItemCategory::whereIn('id', $allRelevantItems->pluck('category_id'))
                 ->pluck('code', 'id');
 
-            foreach ($scheduleItems as $item) {
+            foreach ($allRelevantItems as $item) {
                 $baseCode = $item->base_code ?? $item->code;
                 if (! $baseCode) {
                     continue;
@@ -258,12 +294,35 @@ class ScanController extends Controller
             }
         }
 
+        // Poin 10: Realtime dynamic history check across ALL schedules for the same period/level.
+        $targetPeriod = $activeSchedule?->period;
+        $targetLevel = $activeSchedule?->student_level ?? $student->student_level;
+
         $distributedItems = DB::table('distribution_items')
             ->join('distribution_transactions', 'distribution_items.transaction_id', '=', 'distribution_transactions.id')
             ->join('items', 'distribution_items.item_id', '=', 'items.id')
             ->where('distribution_transactions.student_id', $student->id)
             ->whereIn('distribution_transactions.status', ['completed', 'partial'])
-            ->where('distribution_transactions.schedule_id', $activeSchedule?->id)
+            ->whereNull('distribution_transactions.deleted_at')
+            ->when(filled($targetPeriod) || filled($targetLevel), function ($q) use ($targetPeriod, $targetLevel) {
+                $q->where(function ($scope) use ($targetPeriod, $targetLevel) {
+                    if (filled($targetPeriod)) {
+                        $scope->where('distribution_transactions.entitlement_period', $targetPeriod)
+                            ->orWhere(function ($legacy) use ($targetLevel) {
+                                $legacy->whereNull('distribution_transactions.entitlement_period');
+                                if (filled($targetLevel)) {
+                                    $legacy->where(function ($lv) use ($targetLevel) {
+                                        $lv->where('distribution_transactions.student_level_at_distribution', $targetLevel)
+                                            ->orWhereNull('distribution_transactions.student_level_at_distribution');
+                                    });
+                                }
+                            });
+                    } elseif (filled($targetLevel)) {
+                        $scope->where('distribution_transactions.student_level_at_distribution', $targetLevel)
+                            ->orWhereNull('distribution_transactions.student_level_at_distribution');
+                    }
+                });
+            })
             ->select('items.base_code', DB::raw('SUM(distribution_items.quantity) as total_qty'))
             ->whereNotNull('items.base_code')
             ->groupBy('items.base_code')
@@ -280,10 +339,10 @@ class ScanController extends Controller
         }
 
         $stockInfo = [];
-        if ($activeSchedule) {
-            $baseCodes = $scheduleItems->pluck('base_code')->filter()->unique()->values();
+        if ($allRelevantItems->isNotEmpty()) {
+            $baseCodes = $allRelevantItems->pluck('base_code')->filter()->unique()->values();
             $groupItems = Item::whereIn('base_code', $baseCodes)->with('variants')->get();
-            $noBaseScheduleItems = $scheduleItems->filter(fn ($i) => empty($i->base_code))->values();
+            $noBaseScheduleItems = $allRelevantItems->filter(fn ($i) => empty($i->base_code))->values();
 
             $balanceItems = $groupItems->concat($noBaseScheduleItems);
             $allBalances = StockBalance::whereIn('item_id', $balanceItems->pluck('id'))
@@ -318,8 +377,8 @@ class ScanController extends Controller
 
         // Fallback ukuran harapan untuk item yang belum memiliki ukuran mahasiswa
         // (mis. kategori selain UNF/SHO seperti ALM) agar stok tetap terbaca.
-        if ($scheduleItems->isNotEmpty()) {
-            foreach ($scheduleItems as $item) {
+        if ($allRelevantItems->isNotEmpty()) {
+            foreach ($allRelevantItems as $item) {
                 $baseCode = $item->base_code ?? $item->code;
                 if (! $baseCode || isset($studentSizes[$baseCode])) {
                     continue;
@@ -365,9 +424,9 @@ class ScanController extends Controller
         }
 
         $itemPrices = [];
-        $itemIds = $scheduleItems->pluck('id');
+        $itemIds = $allRelevantItems->pluck('id');
         if ($itemIds->isNotEmpty()) {
-            $effectiveDate = $activeSchedule->date ?? now()->toDateString();
+            $effectiveDate = now()->toDateString();
             $allPrices = ItemPrice::whereIn('item_id', $itemIds)
                 ->where('effective_date', '<=', $effectiveDate)
                 ->orderBy('effective_date', 'desc')
@@ -375,17 +434,17 @@ class ScanController extends Controller
                 ->get()
                 ->groupBy('item_id')
                 ->map(fn ($prices) => $prices->first()->selling_price);
-            foreach ($scheduleItems as $item) {
+            foreach ($allRelevantItems as $item) {
                 $itemPrices[$item->id] = $allPrices[$item->id] ?? $item->selling_price ?? 0;
             }
         }
 
-        $baseCodes = $scheduleItems->pluck('base_code')->filter()->unique();
+        $baseCodes = $allRelevantItems->pluck('base_code')->filter()->unique();
         $preloadedGroupVariants = Item::whereIn('base_code', $baseCodes)
             ->with('variants')
             ->get()
             ->groupBy('base_code');
-        foreach ($scheduleItems as $item) {
+        foreach ($allRelevantItems as $item) {
             $baseCode = $item->base_code ?? $item->code;
             if (isset($variantOptions[$baseCode])) {
                 continue;
@@ -407,6 +466,7 @@ class ScanController extends Controller
             'variantOptions',
             'stockInfo',
             'eligibility',
+            'backlogClaims',
             'distributedItems',
             'entitledQuantities',
             'itemPrices'

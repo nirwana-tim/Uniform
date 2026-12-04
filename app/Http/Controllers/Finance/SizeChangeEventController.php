@@ -8,7 +8,6 @@ use App\Models\Faculty;
 use App\Models\ItemSize;
 use App\Models\SizeChangeEvent;
 use App\Models\StudentGeneration;
-use App\Models\StudentLevel;
 use App\Models\StudyProgram;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -29,12 +28,11 @@ class SizeChangeEventController extends Controller
         $faculties = Faculty::orderBy('name')->get();
         $studyPrograms = StudyProgram::with('faculty')->orderBy('name')->get();
         $generations = StudentGeneration::orderBy('name')->get();
-        $studentLevels = StudentLevel::orderBy('kode')->get();
 
         $bajuMasterSizes = $this->flaggedSizeLabels('is_baju');
         $sepatuMasterSizes = $this->flaggedSizeLabels('is_sepatu');
 
-        return view('finance.size-events.create', compact('faculties', 'studyPrograms', 'generations', 'studentLevels', 'bajuMasterSizes', 'sepatuMasterSizes'));
+        return view('finance.size-events.create', compact('faculties', 'studyPrograms', 'generations', 'bajuMasterSizes', 'sepatuMasterSizes'));
     }
 
     public function store(SizeChangeEventRequest $request): RedirectResponse
@@ -58,7 +56,6 @@ class SizeChangeEventController extends Controller
         $faculties = Faculty::orderBy('name')->get();
         $studyPrograms = StudyProgram::with('faculty')->orderBy('name')->get();
         $generations = StudentGeneration::orderBy('name')->get();
-        $studentLevels = StudentLevel::orderBy('kode')->get();
 
         $bajuMasterSizes = $this->flaggedSizeLabels('is_baju');
         $sepatuMasterSizes = $this->flaggedSizeLabels('is_sepatu');
@@ -70,7 +67,7 @@ class SizeChangeEventController extends Controller
         $sepatuCustomText = implode(', ', array_values(array_diff($sepatuSelected, $sepatuMasterSizes)));
 
         return view('finance.size-events.edit', compact(
-            'sizeEvent', 'faculties', 'studyPrograms', 'generations', 'studentLevels',
+            'sizeEvent', 'faculties', 'studyPrograms', 'generations',
             'bajuMasterSizes', 'sepatuMasterSizes', 'bajuSelected', 'sepatuSelected', 'bajuCustomText', 'sepatuCustomText'
         ));
     }

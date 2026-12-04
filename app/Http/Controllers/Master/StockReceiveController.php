@@ -131,7 +131,19 @@ class StockReceiveController extends Controller
             return back()->with('error', 'Hanya penerimaan dengan status "received" yang bisa dihapus.');
         }
 
-        $this->stockService->reverseStockReceive($stockReceive);
+        try {
+            $this->stockService->reverseStockReceive($stockReceive);
+        } catch (\DomainException|\RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        } catch (\Exception $e) {
+            if (str_contains($e->getMessage(), 'Stock Opname') || str_contains($e->getMessage(), 'Saldo stok')) {
+                return back()->with('error', $e->getMessage());
+            }
+
+            report($e);
+
+            return back()->with('error', 'Gagal membatalkan penerimaan barang.');
+        }
 
         return redirect()
             ->route('inventory.stock-receive.index')

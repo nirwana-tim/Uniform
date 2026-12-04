@@ -1,6 +1,6 @@
 <x-app-layout>
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8 space-y-6">
+    <div>
+        <div class="space-y-6">
             <x-page-header title="Event Ganti / Pengisian Ukuran Baju">
                 <x-slot name="actions">
                     <a href="{{ route('distribution.size-events.create') }}" class="bg-primary-700 text-white hover:bg-primary-800 rounded-lg px-4 py-2 text-sm font-medium transition">

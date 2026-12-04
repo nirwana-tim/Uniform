@@ -10,10 +10,10 @@
 @props(['title', 'subtitle' => null])
 
 <div class="mb-6">
-    <div class="flex items-start justify-between gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div class="min-w-0">
             @isset($breadcrumb)
-                <nav class="flex items-center gap-1.5 text-xs text-gray-400 mb-1">
+                <nav class="flex flex-wrap items-center gap-1.5 text-xs text-gray-400 mb-1">
                     {{ $breadcrumb }}
                 </nav>
             @endisset
@@ -26,7 +26,7 @@
         </div>
 
         @isset($actions)
-            <div class="flex items-center gap-2 flex-shrink-0 mt-1">
+            <div class="flex flex-wrap items-center gap-2 sm:flex-shrink-0 sm:mt-1">
                 {{ $actions }}
             </div>
         @endisset

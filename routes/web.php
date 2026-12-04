@@ -20,6 +20,7 @@ use App\Http\Controllers\Master\ItemPriceController;
 use App\Http\Controllers\Master\ItemSizeController;
 use App\Http\Controllers\Master\ItemTypeController;
 use App\Http\Controllers\Master\ItemVariantController;
+use App\Http\Controllers\Master\PickupReminderController;
 use App\Http\Controllers\Master\SizeMonitorController;
 use App\Http\Controllers\Master\StockReceiveController;
 use App\Http\Controllers\Master\StudentController;
@@ -30,6 +31,7 @@ use App\Http\Controllers\Master\VendorController;
 use App\Http\Controllers\Profile\EmailController as ProfileEmailController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\Retail\PosController;
 use App\Http\Controllers\Staff\ScanController;
 use App\Http\Controllers\Student\SizeController;
 use App\Http\Controllers\System\SmtpSettingController;
@@ -48,7 +50,7 @@ Route::middleware(['auth', 'password.changed'])->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->middleware('throttle:auth-sensitive')->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->middleware('throttle:auth-sensitive')->name('profile.destroy');
 
-    Route::prefix('profile/email')->name('profile.email.')->group(function () {
+    Route::middleware('role:student')->prefix('profile/email')->name('profile.email.')->group(function () {
         Route::get('/change', [ProfileEmailController::class, 'showChangeForm'])->name('change');
         Route::post('/verify-password', [ProfileEmailController::class, 'verifyPassword'])->middleware('throttle:auth-sensitive')->name('verify-password');
         Route::get('/input-email', [ProfileEmailController::class, 'showEmailForm'])->name('input-email');
@@ -87,6 +89,9 @@ Route::middleware(['auth', 'password.changed'])->prefix('distribution')->name('d
         Route::resource('distribution-schedule', DistributionScheduleController::class);
         Route::get('size-monitor', [SizeMonitorController::class, 'index'])->name('size-monitor.index');
         Route::resource('size-events', SizeChangeEventController::class)->except('show');
+        Route::get('pickup-reminder', [PickupReminderController::class, 'index'])->name('pickup-reminder.index');
+        Route::post('pickup-reminder/blast', [PickupReminderController::class, 'blast'])->middleware('throttle:mail-bulk')->name('pickup-reminder.blast');
+        Route::post('pickup-reminder/{student}/send', [PickupReminderController::class, 'sendSingle'])->middleware('throttle:mail-resend')->name('pickup-reminder.send');
     });
 
     Route::middleware('role:super_admin|admin|staff')->group(function () {
@@ -94,9 +99,17 @@ Route::middleware(['auth', 'password.changed'])->prefix('distribution')->name('d
         Route::get('/student/{nim}', [ScanController::class, 'showByNim'])->name('scan.student');
         Route::get('/student/{nim}/select-schedule', [ScanController::class, 'selectSchedule'])->name('scan.select-schedule');
         Route::post('/search', [ScanController::class, 'search'])->middleware('throttle:operational')->name('search');
-        Route::get('/search', [ScanController::class, 'searchByQuery'])->name('search.get');
+        Route::get('/search', [ScanController::class, 'searchByQuery'])->middleware('throttle:operational')->name('search.get');
         Route::post('/process', [ScanController::class, 'process'])->middleware('throttle:operational')->name('process');
     });
+});
+
+Route::middleware(['auth', 'password.changed', 'role:super_admin|admin|staff'])->prefix('retail/pos')->name('retail.pos.')->group(function () {
+    Route::get('/', [PosController::class, 'index'])->name('index');
+    Route::get('/search-items', [PosController::class, 'searchItems'])->middleware('throttle:operational')->name('search-items');
+    Route::post('/checkout', [PosController::class, 'checkout'])->middleware('throttle:operational')->name('checkout');
+    Route::get('/history', [PosController::class, 'history'])->name('history');
+    Route::get('/receipt/{retailSale}', [PosController::class, 'receipt'])->name('receipt');
 });
 
 Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->prefix('inventory')->name('inventory.')->group(function () {
@@ -115,7 +128,7 @@ Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->prefi
     Route::get('/', [ReportController::class, 'index'])->name('index');
     Route::permanentRedirect('sales-dashboard', '/dashboard');
     Route::get('distribution', [ReportController::class, 'distribution'])->middleware('throttle:export')->name('distribution');
-    Route::get('distribution-recap', [ReportController::class, 'distributionRecap'])->name('distribution-recap');
+    Route::get('distribution-recap', [ReportController::class, 'distributionRecap'])->middleware('throttle:export')->name('distribution-recap');
     Route::get('inventory', [ReportController::class, 'inventory'])->middleware('throttle:export')->name('inventory');
     Route::get('gpm', [ReportController::class, 'gpm'])->middleware('throttle:export')->name('gpm');
     Route::get('stock', [ReportController::class, 'stock'])->middleware('throttle:export')->name('stock');
@@ -124,10 +137,12 @@ Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->prefi
     Route::get('loss', [ReportController::class, 'loss'])->middleware('throttle:export')->name('loss');
     Route::get('gpm-cost', [GpmController::class, 'index'])->name('gpm-cost');
     Route::get('size-recap', [ReportController::class, 'sizeRecap'])->middleware('throttle:export')->name('size-recap');
+    Route::get('stock-out-by-size', [ReportController::class, 'stockOutBySize'])->middleware('throttle:export')->name('stock-out-by-size');
+    Route::get('student-checklist', [ReportController::class, 'studentChecklist'])->middleware('throttle:export')->name('student-checklist');
 });
 
 Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->group(function () {
-    Route::get('/templates/{type}/download', [TemplateController::class, 'download'])->name('templates.download');
+    Route::get('/templates/{type}/download', [TemplateController::class, 'download'])->middleware('throttle:export')->name('templates.download');
 });
 
 Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->prefix('import')->name('import.')->group(function () {

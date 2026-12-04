@@ -3,16 +3,15 @@
 namespace App\Http\Controllers\Finance;
 
 use App\Http\Controllers\Controller;
-use App\Imports\StockOpnameImport;
 use App\Models\StockOpname;
 use App\Models\User;
 use App\Services\StockOpnameService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException as IlluminateValidationException;
 use Illuminate\View\View;
-use Maatwebsite\Excel\Facades\Excel;
+use Maatwebsite\Excel\Validators\ValidationException as ExcelValidationException;
 
 class StockOpnameController extends Controller
 {
@@ -25,8 +24,11 @@ class StockOpnameController extends Controller
         $batches = StockOpname::with('creator')
             ->when($request->input('q'), function ($query, $search) {
                 $search = $this->escapeLike($search);
-                $query->where('period', 'like', "%{$search}%")
-                    ->orWhere('status', 'like', "%{$search}%");
+                $query->where(function ($sub) use ($search) {
+                    $sub->where('reference_number', 'like', "%{$search}%")
+                        ->orWhere('period', 'like', "%{$search}%")
+                        ->orWhere('status', 'like', "%{$search}%");
+                });
             })
             ->latest()
             ->paginate(20);
@@ -49,6 +51,7 @@ class StockOpnameController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
+            'reference_number' => 'required|string|max:100|unique:stock_opnames,reference_number',
             'opname_date' => 'required|date',
             'period' => 'required|string|max:255',
             'notes' => 'nullable|string',
@@ -81,18 +84,23 @@ class StockOpnameController extends Controller
         $file = $request->file('opname_file');
         abort_if($file === null, 422, 'Berkas opname tidak terbaca.');
 
-        $import = new StockOpnameImport($stockOpname->id);
+        try {
+            $imported = $this->service->uploadImport($stockOpname, $file);
+        } catch (ExcelValidationException|IlluminateValidationException $e) {
+            throw $e;
+        } catch (\RuntimeException $e) {
+            return redirect()->route('inventory.stock-opname.show', $stockOpname)
+                ->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
 
-        DB::transaction(function () use ($stockOpname, $import, $file) {
-            $stockOpname->items()->delete();
-            Excel::import($import, $file);
-
-            $stockOpname->update(['status' => 'counted']);
-        });
+            return redirect()->route('inventory.stock-opname.show', $stockOpname)
+                ->with('error', 'Gagal memproses file stock opname. Periksa format dan isi file.');
+        }
 
         return redirect()->route('inventory.stock-opname.show', $stockOpname)
             ->with('success', 'Data stock opname berhasil diupload.')
-            ->with('total_imported', $import->getImportedCount());
+            ->with('total_imported', $imported);
     }
 
     public function approve(Request $request, StockOpname $stockOpname): RedirectResponse
@@ -100,7 +108,22 @@ class StockOpnameController extends Controller
         $approver = $request->user();
         abort_unless($approver instanceof User, 403);
 
-        $this->service->createAdjustments($stockOpname, $approver);
+        try {
+            $this->service->createAdjustments($stockOpname, $approver);
+        } catch (\DomainException|\RuntimeException $e) {
+            return redirect()->route('inventory.stock-opname.show', $stockOpname)
+                ->with('error', $e->getMessage());
+        } catch (\Exception $e) {
+            if (str_contains($e->getMessage(), 'Stock opname') || str_contains($e->getMessage(), 'Stok tidak mencukupi') || str_contains($e->getMessage(), 'Saldo batch')) {
+                return redirect()->route('inventory.stock-opname.show', $stockOpname)
+                    ->with('error', $e->getMessage());
+            }
+
+            report($e);
+
+            return redirect()->route('inventory.stock-opname.show', $stockOpname)
+                ->with('error', 'Terjadi kesalahan saat menyetujui stock opname.');
+        }
 
         return redirect()->route('inventory.stock-opname.show', $stockOpname)
             ->with('success', 'Stock opname berhasil disetujui dan adjustment telah dibuat.');

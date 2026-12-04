@@ -1,5 +1,5 @@
 <x-app-layout>
-    <div class="max-w-7xl mx-auto">
+    <div>
 
         <x-page-header title="{{ $item->name }}">
             <x-slot name="breadcrumb">
@@ -52,21 +52,12 @@
                 </div>
                 <div>
                     <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Harga Jual</p>
-                    <p class="mt-1 text-sm text-gray-900">Rp {{ number_format($item->selling_price, 2) }}</p>
+                    <p class="mt-1 text-sm text-gray-900">Rp {{ number_format($item->selling_price, 0, ',', '.') }}</p>
                 </div>
                 <div>
                     <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">HPP</p>
-                    <p class="mt-1 text-sm text-gray-900">Rp {{ number_format($item->hpp, 2) }}</p>
+                    <p class="mt-1 text-sm text-gray-900">Rp {{ number_format($item->hpp, 0, ',', '.') }}</p>
                 </div>
-                @php
-                    $demandData = \Illuminate\Support\Facades\DB::table('student_size_items')
-                        ->join('student_size_profiles', 'student_size_items.size_profile_id', '=', 'student_size_profiles.id')
-                        ->where('student_size_items.item_id', $item->id)
-                        ->groupBy('student_size_items.size')
-                        ->select('student_size_items.size', \Illuminate\Support\Facades\DB::raw('COUNT(*) as total'))
-                        ->get()
-                        ->keyBy('size');
-                @endphp
                 <div>
                     <p class="text-xs font-semibold text-gray-500 uppercase tracking-wider">Total Demand</p>
                     <p class="mt-1 text-sm text-gray-900">{{ $demandData->sum('total') }} pcs</p>

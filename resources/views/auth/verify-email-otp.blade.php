@@ -3,7 +3,15 @@
         Enter the 6-digit OTP code sent to <strong>{{ $email }}</strong>
     </div>
 
-    <x-alert type="success">{{ session('success') }}</x-alert>
+    @if(session('success'))
+        <x-alert type="success" :auto-dismiss="true">{{ session('success') }}</x-alert>
+    @endif
+    @if(session('warning'))
+        <x-alert type="warning">{{ session('warning') }}</x-alert>
+    @endif
+    @if(session('error'))
+        <x-alert type="error">{{ session('error') }}</x-alert>
+    @endif
 
     <form method="POST" action="{{ route('student.email.verify-otp') }}">
         @csrf

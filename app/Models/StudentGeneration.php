@@ -13,11 +13,12 @@ class StudentGeneration extends Model
 
     public function getLabelAttribute(): string
     {
-        if (strlen($this->code) === 4 && ctype_digit($this->code)) {
-            return 'SY '.substr($this->code, 0, 2).'/'.substr($this->code, 2, 2);
+        $code = (string) ($this->code ?? '');
+        if (strlen($code) === 4 && ctype_digit($code)) {
+            return 'SY '.substr($code, 0, 2).'/'.substr($code, 2, 2);
         }
 
-        return $this->name;
+        return (string) ($this->name ?? '');
     }
 
     public function students(): HasMany

@@ -23,19 +23,19 @@
         </x-slot>
     </x-page-header>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+    <div>
+        <div>
             <div x-data="serverTable('{{ route('students.index') }}')">
                     <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                         <div class="p-6 text-gray-900">
                             <div class="mb-4 space-y-3">
-                                <div class="flex items-center gap-3">
+                                <div class="flex flex-wrap items-center gap-3">
                                     <input type="text"
                                            x-model="search"
                                            @input.debounce.300ms="page=1; fetchData()"
                                            placeholder="Search..."
-                                           class="w-72 border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
-                                    <div class="flex items-center gap-2 ml-auto">
+                                           class="w-full sm:w-72 border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                                    <div class="flex flex-wrap items-center gap-2 sm:ml-auto">
                                         <label class="text-xs text-gray-500">Per page:</label>
                                         <select x-model="perPage" @change="page=1; fetchData()"
                                             class="border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
@@ -44,28 +44,27 @@
                                             <option value="50">50</option>
                                             <option value="100">100</option>
                                         </select>
-                                        <a href="{{ route('students.export', request()->only(['q'])) }}"
+                                        <a :href="'{{ route('students.export') }}' + '?' + new URLSearchParams(Object.fromEntries(Object.entries({ q: search, study_program_id: studyProgramId, generation_id: generationId }).filter(([_, v]) => v !== '' && v !== null && v !== undefined))).toString()"
                                             class="inline-flex items-center px-3 py-2 border border-gray-300 rounded-md text-xs font-semibold text-gray-700 uppercase tracking-widest hover:bg-gray-50 transition">
                                             Export
                                         </a>
                                     </div>
                                 </div>
-                                <div class="flex items-center gap-3">
+                                <div class="flex flex-wrap items-center gap-3">
                                     <select x-model="studyProgramId" @change="page=1; fetchData()"
-                                        class="w-56 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                        class="w-full sm:w-56 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                         <option value="">All Study Programs</option>
                                         @foreach($studyPrograms as $program)
-                                            <option value="{{ $program->id }}">{{ $program->faculty->code }} - {{ $program->name }}</option>
+                                            <option value="{{ $program->id }}">{{ $program->faculty?->code ?? '-' }} - {{ $program->name }}</option>
                                         @endforeach
                                     </select>
                                     <select x-model="generationId" @change="page=1; fetchData()"
-                                        class="w-56 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
-                                        <option value="">All Levels</option>
+                                        class="w-full sm:w-56 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                        <option value="">All Generations</option>
                                         @foreach($generations as $level)
                                             <option value="{{ $level->id }}">{{ $level->label }}</option>
                                         @endforeach
                                     </select>
-                            </div>
                                 </div>
                             </div>
                             <div class="overflow-x-auto">
@@ -76,8 +75,8 @@
                                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">NIM</th>
                                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
                                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Study Program</th>
-<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Generation</th>
-<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student Level</th>
+                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Generation</th>
+                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student Level</th>
                                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status Kuliah</th>
                                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Account</th>
                                             <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
@@ -94,6 +93,8 @@
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
 
     <x-import-modal
         name="import-student"

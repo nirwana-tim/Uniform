@@ -22,7 +22,7 @@
                 <div class="mb-4">
                     <label class="block text-sm font-medium text-gray-700 mb-2">Period</label>
                     <select name="period" class="block w-full border-gray-300 rounded-lg shadow-sm focus:ring-primary-500 focus:border-primary-500 sm:text-sm">
-                        <option value="">All</option>
+                        <option value="">{{ blank($periods) ? '-' : 'All' }}</option>
                         @foreach($periods as $p)
                             <option value="{{ $p }}">{{ $p }}</option>
                         @endforeach
@@ -155,7 +155,7 @@
                     <div>
                         <label class="block text-xs font-medium text-gray-700 mb-1">Periode</label>
                         <select name="period" class="block w-full border-gray-300 rounded-lg shadow-sm focus:ring-primary-500 focus:border-yellow-500 text-xs">
-                            <option value="">Semua Periode</option>
+                            <option value="">{{ blank($periods) ? '-' : 'Semua Periode' }}</option>
                             @foreach($periods as $p)
                                 <option value="{{ $p }}">{{ $p }}</option>
                             @endforeach
@@ -208,7 +208,7 @@
         </div>
 
         {{-- Kartu Stok --}}
-        <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
+        <div id="stock-card" class="bg-white rounded-xl border border-gray-200 shadow-sm p-5">
             <div class="flex items-center mb-4">
                 <div class="flex-shrink-0 w-12 h-12 bg-blue-100 rounded-full flex items-center justify-center">
                     <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -260,10 +260,10 @@
             <p class="text-sm text-gray-500 mb-4">Loss/gain recap from stock opname per category.</p>
             <form action="{{ route('report.loss') }}" method="GET">
                 <div class="mb-4">
-                    <label class="block text-sm font-medium text-gray-700 mb-2">Period</label>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Opname Period</label>
                     <select name="period" class="block w-full border-gray-300 rounded-lg shadow-sm focus:ring-red-500 focus:border-red-500 sm:text-sm">
-                        <option value="">All</option>
-                        @foreach($periods as $p)
+                        <option value="">{{ blank($opnamePeriods) ? '-' : 'All' }}</option>
+                        @foreach($opnamePeriods as $p)
                             <option value="{{ $p }}">{{ $p }}</option>
                         @endforeach
                     </select>
@@ -337,6 +337,64 @@
                     Download Excel
                  </button>
             </form>
+        </div>
+
+        {{-- Poin 9: Stock Out by Size Summary --}}
+        <div class="bg-white rounded-xl border border-primary-200 shadow-sm p-5">
+            <div class="flex items-center mb-4">
+                <div class="flex-shrink-0 w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center">
+                    <svg class="w-6 h-6 text-primary-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M3 14h18m-9-4v8m-7 0h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                    </svg>
+                </div>
+                <h3 class="ml-4 text-lg font-semibold text-gray-900">Stock Out per Ukuran</h3>
+            </div>
+            <p class="text-sm text-gray-500 mb-4">Ringkasan matriks pengeluaran stok (Distribusi + POS) mendatar per ukuran (S, M, L, XL, dst).</p>
+            <form action="{{ route('report.stock-out-by-size') }}" method="GET" class="space-y-2">
+                <div>
+                    <label class="block text-xs font-medium text-gray-700">Kategori</label>
+                    <select name="category" class="block w-full border-gray-300 rounded-lg shadow-sm sm:text-sm">
+                        <option value="">Semua Kategori</option>
+                        @foreach($categories as $cat)
+                            <option value="{{ $cat->code }}">{{ $cat->label }} ({{ $cat->code }})</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="grid grid-cols-2 gap-2 mb-3">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700">Dari</label>
+                        <input type="date" name="start_date" class="block w-full border-gray-300 rounded-lg shadow-sm text-xs">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700">Sampai</label>
+                        <input type="date" name="end_date" class="block w-full border-gray-300 rounded-lg shadow-sm text-xs">
+                    </div>
+                </div>
+                <button type="submit" class="w-full bg-primary-700 text-white hover:bg-primary-800 rounded-lg px-4 py-2 text-sm font-medium inline-flex items-center justify-center">
+                    Download Excel
+                </button>
+            </form>
+        </div>
+
+        {{-- Poin 13: Matriks Checklist Seragam Mahasiswa --}}
+        <div class="bg-white rounded-xl border border-primary-200 shadow-sm p-5">
+            <div class="flex items-center mb-4">
+                <div class="flex-shrink-0 w-12 h-12 bg-green-100 rounded-full flex items-center justify-center">
+                    <svg class="w-6 h-6 text-green-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                </div>
+                <h3 class="ml-4 text-lg font-semibold text-gray-900">Matriks Checklist Mahasiswa</h3>
+            </div>
+            <p class="text-sm text-gray-500 mb-4">Ceklis kelengkapan pengambilan seragam per mahasiswa (✓ / — / Lengkap / Sebagian / Belum Ambil).</p>
+            <div class="flex gap-2">
+                <a href="{{ route('report.student-checklist') }}" class="flex-1 bg-primary-700 text-white hover:bg-primary-800 rounded-lg px-4 py-2 text-sm font-medium text-center transition">
+                    Lihat Matriks
+                </a>
+                <a href="{{ route('report.student-checklist', ['export' => 1]) }}" class="px-4 py-2 border border-primary-500 text-primary-700 hover:bg-primary-50 rounded-lg text-sm font-medium transition">
+                    Excel
+                </a>
+            </div>
         </div>
 
     </div>

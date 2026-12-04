@@ -1,31 +1,43 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('Add Entitlement') }}</h2>
             <a href="{{ route('distribution.entitlement.index') }}" class="inline-flex items-center px-4 py-2 bg-gray-200 border border-transparent rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest hover:bg-gray-300 transition">{{ __('← Back') }}</a>
         </div>
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+    <div>
+        <div>
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 text-gray-900">
-                    <form action="{{ route('distribution.entitlement.store') }}" method="POST">
+                    <form id="entitlement-form" action="{{ route('distribution.entitlement.store') }}" method="POST">
                         @csrf
 
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <div>
+                                <x-input-label for="generation_id" :value="__('Angkatan (Generation)')" :required="true" />
+                                <select id="generation_id" name="generation_id" required class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                                    <option value="">-- Pilih Angkatan --</option>
+                                    @foreach($generations ?? [] as $gen)
+                                        <option value="{{ $gen->id }}" {{ old('generation_id') == $gen->id ? 'selected' : '' }}>
+                                            {{ $gen->label }} — {{ $gen->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                                <x-input-error :messages="$errors->get('generation_id')" class="mt-2" />
+                            </div>
+                            <div>
                                 <x-input-label for="prodi_select" :value="__('Study Program')" />
-                                <select id="prodi_select" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                                <select id="prodi_select" name="prodi_code" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                     <option value="">-- Select Study Program --</option>
                                     @foreach($studyPrograms as $prodi)
-                                        <option value="{{ $prodi->code }}" data-faculty="{{ $prodi->faculty?->code ?? '' }}">
+                                        <option value="{{ $prodi->code }}" data-faculty="{{ $prodi->faculty?->code ?? '' }}" {{ old('prodi_code') === $prodi->code ? 'selected' : '' }}>
                                             {{ $prodi->name }} (Faculty: {{ $prodi->faculty?->code ?? '-' }})
                                         </option>
                                     @endforeach
                                 </select>
                             </div>
-                            <input type="hidden" name="code" id="code">
+                            <input type="hidden" name="code" id="code" value="{{ old('code') }}">
                             <div>
                                 <x-input-label for="student_level" :value="__('Student Level')" />
                                 <select id="student_level" name="student_level" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
@@ -72,7 +84,8 @@
         const studentLevelSelect = document.getElementById('student_level');
         const prodiSelect = document.getElementById('prodi_select');
         const codeInput = document.getElementById('code');
-        const form = document.querySelector('form');
+        const form = document.getElementById('entitlement-form');
+        if (!form) return;
 
         function updateCode() {
             const levelCode = studentLevelSelect.value;
@@ -89,6 +102,9 @@
 
         studentLevelSelect.addEventListener('change', updateCode);
         prodiSelect.addEventListener('change', updateCode);
+        if (studentLevelSelect.value && prodiSelect.value) {
+            updateCode();
+        }
 
         form.addEventListener('submit', function (e) {
             if (!codeInput.value) {

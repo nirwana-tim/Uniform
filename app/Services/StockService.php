@@ -38,6 +38,10 @@ class StockService
                     continue;
                 }
 
+                if ((int) $variant->item_id !== (int) $item->id) {
+                    throw new \RuntimeException("Varian {$variant->sku} tidak sesuai dengan barang {$item->code}.");
+                }
+
                 $unitPrice = max(0.0, (float) ($itemData['unit_price'] ?? 0));
                 $rawHpp = isset($itemData['hpp']) && $itemData['hpp'] !== ''
                     ? (float) $itemData['hpp']
@@ -51,7 +55,7 @@ class StockService
                     'item_id' => $item->id,
                     'variant_id' => $variant->id,
                     'quantity' => $itemData['quantity'],
-                    'unit_price' => $unitPrice,
+                    'unit_price' => $unitPrice > 0 ? $unitPrice : $resolvedHpp,
                     'hpp' => $resolvedHpp,
                 ]);
 
@@ -82,8 +86,6 @@ class StockService
                     $receiveItem->hpp
                 );
             }
-
-            $this->forgetDashboardStockCache();
 
             return $receive->fresh(['items.item', 'items.variant', 'vendor']);
         }, attempts: 5);
@@ -154,8 +156,6 @@ class StockService
         DB::transaction(function () use ($itemId, $variantId, $quantity, $unitHpp) {
             $this->increaseBalanceLocked($itemId, $variantId, $quantity, $unitHpp);
         });
-
-        $this->forgetDashboardStockCache();
     }
 
     private function increaseBalanceLocked(int $itemId, ?int $variantId, int $quantity, float $unitHpp = 0): void
@@ -200,12 +200,6 @@ class StockService
         }
 
         return 'CASE '.$column.' '.$cases.'END';
-    }
-
-    private function forgetDashboardStockCache(): void
-    {
-        cache()->forget('dashboard-shortage-items');
-        cache()->forget('dashboard-out-of-stock-items');
     }
 
     public function getBalance(int $itemId, ?int $variantId = null): ?StockBalance
@@ -298,7 +292,7 @@ class StockService
      * stays constant regardless of how many pairs are deducted.
      *
      * @param  array<int, array{item_id: int, variant_id: int, quantity: int}>  $requests
-     * @return array<int, array{blended_hpp: float, total_cost: float, consumed_batches: array<int, array{batch_id: int, quantity: int, unit_hpp: mixed}>, movement_ids: array<int, int>}>
+     * @return array<int, array{blended_hpp: float, total_cost: float, consumed_batches: array<int, array{batch_id: int|null, quantity: int, unit_hpp: mixed}>, movement_ids: array<int, int>}>
      */
     public function deductStockFifos(
         array $requests,
@@ -306,7 +300,8 @@ class StockService
         int $referenceId,
         ?string $notes = null,
         ?Collection $preloadedBalances = null,
-        bool $loadMovementIds = true
+        bool $loadMovementIds = true,
+        bool $reconcileDrift = false
     ): array {
         $requests = array_values(array_filter(
             $requests,
@@ -317,7 +312,7 @@ class StockService
             return [];
         }
 
-        return DB::transaction(function () use ($requests, $referenceType, $referenceId, $notes, $preloadedBalances, $loadMovementIds) {
+        return DB::transaction(function () use ($requests, $referenceType, $referenceId, $notes, $preloadedBalances, $loadMovementIds, $reconcileDrift) {
             $itemIds = array_values(array_unique(array_map(fn (array $r) => (int) $r['item_id'], $requests)));
             $variantIds = array_values(array_unique(array_map(fn (array $r) => (int) $r['variant_id'], $requests)));
 
@@ -335,6 +330,10 @@ class StockService
                 ->lockForUpdate()
                 ->get()
                 ->groupBy(fn (StockBatch $batch) => $batch->item_id.'-'.$batch->variant_id);
+
+            $fallbackItemHpps = $reconcileDrift
+                ? Item::whereIn('id', $itemIds)->pluck('hpp', 'id')
+                : collect();
 
             $batchQuantities = [];
             $balanceQuantities = [];
@@ -361,7 +360,7 @@ class StockService
                     fn (StockBatch $batch) => $batchQuantities[$batch->id] ?? (int) $batch->quantity_remaining
                 );
 
-                if ($availableInBatches < $quantity) {
+                if ($availableInBatches < $quantity && ! $reconcileDrift) {
                     throw new \Exception(
                         "Saldo batch tidak mencukupi untuk item #{$itemId} varian #{$variantId} (batch: {$availableInBatches}, diminta: {$quantity}). Lakukan Stock Opname untuk menyelaraskan saldo."
                     );
@@ -407,6 +406,31 @@ class StockService
                     $remaining -= $consume;
                 }
 
+                if ($remaining > 0 && $reconcileDrift) {
+                    $fallbackHpp = (float) ($balance->last_hpp > 0
+                        ? $balance->last_hpp
+                        : ($fallbackItemHpps[$itemId] ?? 0));
+
+                    $movementRows[] = [
+                        'item_id' => $itemId,
+                        'variant_id' => $variantId,
+                        'type' => 'OUT',
+                        'quantity' => $remaining,
+                        'hpp' => $fallbackHpp,
+                        'stock_batch_id' => null,
+                        'reference_type' => $referenceType,
+                        'reference_id' => $referenceId,
+                        'notes' => $notes ?? 'Penyesuaian stok opname (reconcile drift saldo-batch)',
+                    ];
+
+                    $totalCost += $remaining * $fallbackHpp;
+                    $consumedBatches[] = [
+                        'batch_id' => null,
+                        'quantity' => $remaining,
+                        'unit_hpp' => $fallbackHpp,
+                    ];
+                }
+
                 $balanceQuantities[$balance->id] = $availableBalance - $quantity;
 
                 $results[] = [
@@ -437,8 +461,6 @@ class StockService
                     $movementIds = array_slice($movementIds, -$insertedCount);
                 }
             }
-
-            $this->forgetDashboardStockCache();
 
             $offset = 0;
             foreach ($results as $position => $result) {
@@ -757,10 +779,19 @@ class StockService
                 return $names[$item->item_id] ?? 'Barang';
             };
 
-            $remainingByItem = StockBatch::whereIn('stock_receive_item_id', $itemIds)
-                ->selectRaw('stock_receive_item_id, SUM(quantity_remaining) as qty')
+            $balances = StockBalance::whereIn('item_id', $items->pluck('item_id')->unique()->all())
+                ->whereIn('variant_id', $items->pluck('variant_id')->unique()->all())
+                ->lockForUpdate()
+                ->get()
+                ->keyBy(fn (StockBalance $balance) => $balance->item_id.'-'.$balance->variant_id);
+
+            $lockedBatches = StockBatch::whereIn('stock_receive_item_id', $itemIds)
+                ->lockForUpdate()
+                ->get();
+
+            $remainingByItem = $lockedBatches
                 ->groupBy('stock_receive_item_id')
-                ->pluck('qty', 'stock_receive_item_id');
+                ->map(fn (Collection $rows): int => (int) $rows->sum('quantity_remaining'));
 
             foreach ($items as $item) {
                 if ((int) ($remainingByItem[$item->id] ?? 0) < (int) $item->quantity) {
@@ -771,12 +802,6 @@ class StockService
                 }
             }
 
-            $balances = StockBalance::whereIn('item_id', $items->pluck('item_id')->unique()->all())
-                ->whereIn('variant_id', $items->pluck('variant_id')->unique()->all())
-                ->lockForUpdate()
-                ->get()
-                ->keyBy(fn (StockBalance $balance) => $balance->item_id.'-'.$balance->variant_id);
-
             $newQuantities = [];
             foreach ($items as $item) {
                 $balance = $balances[$item->item_id.'-'.$item->variant_id] ?? null;
@@ -785,15 +810,17 @@ class StockService
                     continue;
                 }
 
-                if ($balance->quantity < $item->quantity) {
+                $currentQty = $newQuantities[$balance->id] ?? (int) $balance->quantity;
+
+                if ($currentQty < $item->quantity) {
                     throw new \Exception(
                         "Saldo stok tidak mencukupi untuk membatalkan penerimaan {$itemName($item)} "
-                        ."(stok saat ini {$balance->quantity}, dibutuhkan {$item->quantity}). "
+                        ."(stok saat ini {$currentQty}, dibutuhkan {$item->quantity}). "
                         .'Gunakan Stock Opname untuk koreksi stok.'
                     );
                 }
 
-                $newQuantities[$balance->id] = (int) $balance->quantity - (int) $item->quantity;
+                $newQuantities[$balance->id] = $currentQty - (int) $item->quantity;
             }
 
             StockMovement::where('reference_type', StockReceive::class)
@@ -811,8 +838,6 @@ class StockService
 
             $receive->items()->delete();
             $receive->forceDelete();
-
-            $this->forgetDashboardStockCache();
         }, attempts: 5);
     }
 
@@ -850,7 +875,9 @@ class StockService
                     break;
                 }
 
-                $availableToReturn = max(0, (int) $movement->quantity - ($alreadyReturned[$movement->stock_batch_id] ?? 0));
+                $priorReturned = $alreadyReturned[$movement->stock_batch_id] ?? 0;
+                $availableToReturn = max(0, (int) $movement->quantity - $priorReturned);
+                $alreadyReturned[$movement->stock_batch_id] = max(0, $priorReturned - (int) $movement->quantity);
 
                 if ($availableToReturn <= 0) {
                     continue;
@@ -906,8 +933,6 @@ class StockService
 
             $this->increaseBalanceLocked($itemId, $variantId, $quantity, $returnedHpp);
         }, attempts: 5);
-
-        $this->forgetDashboardStockCache();
     }
 
     public function getVendorReceivedItems(int $vendorId): Collection

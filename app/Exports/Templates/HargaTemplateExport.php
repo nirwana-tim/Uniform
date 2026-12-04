@@ -3,6 +3,7 @@
 namespace App\Exports\Templates;
 
 use App\Exports\BaseExport;
+use App\Services\Master\ItemPriceService;
 use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithCustomStartCell;
 use Maatwebsite\Excel\Concerns\WithHeadings;
@@ -21,11 +22,11 @@ class HargaTemplateExport extends BaseExport implements FromArray, WithCustomSta
     public function array(): array
     {
         return [
-            ['UNF-L-SCB-02', '', '25/26', 190000, 150000],
-            ['UNF-P-SCB-02', '', '25/26', 190000, 150000],
-            ['SHO-L-CLG-02', '', '25/26', 350000, 280000],
-            ['KTM-U-KTM-01', '', '25/26', 0, 0],
-            ['KIT-U-NUR-06', '', '25/26', 500000, 400000],
+            ['UNF-L-SCB-02', '', '2026/2027', '2026-07-01', 190000],
+            ['UNF-P-SCB-02', '', '2026/2027', '2026-07-01', 190000],
+            ['SHO-L-CLG-02', '', '2026/2027', '2026-07-01', 350000],
+            ['KTM-U-KTM-01', '', '2026/2027', '2026-07-01', 0],
+            ['KIT-U-NUR-06', '', '2026/2027', '2026-07-01', 500000],
         ];
     }
 
@@ -35,8 +36,8 @@ class HargaTemplateExport extends BaseExport implements FromArray, WithCustomSta
             'Kode Barang *',
             'Nama Barang',
             'Tahun Akademik *',
+            'Tanggal Efektif *',
             'Harga Jual (Rp) *',
-            'HPP (Rp) *',
         ];
     }
 
@@ -44,12 +45,11 @@ class HargaTemplateExport extends BaseExport implements FromArray, WithCustomSta
     {
         $colCount = 5;
 
-        $this->setTitle($sheet, 'TEMPLATE IMPORT HARGA BARANG', $colCount);
-        $this->setSubtitle($sheet, 'Tahun Akademik: 22/23 / 23/24 / 24/25 / 25/26. Nama Barang akan terisi otomatis jika kode valid.', $colCount);
+        $this->setTitle($sheet, 'TEMPLATE IMPORT HARGA JUAL BARANG', $colCount);
+        $this->setSubtitle($sheet, 'Tahun Akademik: 2025/2026, 2026/2027, dst. Tanggal Efektif: YYYY-MM-DD. HPP dihitung otomatis dari FIFO gudang.', $colCount);
 
-        // Write Contoh Format in Row 3
         $sheet->mergeCells('A3:E3');
-        $sheet->setCellValue('A3', 'Contoh Format: UNF-L-SCB-02 | (Nama Kosong) | 24/25 | 190000 | 150000');
+        $sheet->setCellValue('A3', 'Contoh Format: UNF-L-SCB-02 | (Nama Kosong) | 2026/2027 | 2026-07-01 | 190000');
         $sheet->getStyle('A3')->applyFromArray([
             'font' => ['italic' => true, 'color' => ['rgb' => '888888'], 'size' => 10],
             'alignment' => [
@@ -66,16 +66,18 @@ class HargaTemplateExport extends BaseExport implements FromArray, WithCustomSta
         $dataEnd = 1000;
 
         $this->setColumnWidths($sheet, [
-            'A' => 22, 'B' => 40, 'C' => 18, 'D' => 20, 'E' => 20,
+            'A' => 22, 'B' => 38, 'C' => 20, 'D' => 20, 'E' => 22,
         ]);
 
-        $this->setFormatRupiah($sheet, 'D', $dataStart, $dataEnd);
         $this->setFormatRupiah($sheet, 'E', $dataStart, $dataEnd);
 
         $sheet->freezePane('A'.($headerRow + 1));
         $sheet->setAutoFilter('A'.$headerRow.':E'.$headerRow);
 
-        $this->setDropdown($sheet, 'C5:C500', ['22/23', '23/24', '24/25', '25/26', '26/27']);
+        $academicYears = app(ItemPriceService::class)->academicYearOptions();
+        if ($academicYears !== []) {
+            $this->setDropdown($sheet, 'C5:C500', $academicYears);
+        }
 
         return null;
     }

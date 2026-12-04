@@ -3,12 +3,14 @@
 namespace App\Services\Master;
 
 use App\Models\ItemCategory;
+use App\Services\CacheKeyRegistry;
 
 class ItemCategoryService
 {
     public function store(array $data): ItemCategory
     {
         $category = ItemCategory::create($data);
+        CacheKeyRegistry::forgetReportLookup();
 
         return $category;
     }
@@ -17,6 +19,7 @@ class ItemCategoryService
     {
         unset($data['code']);
         $category->update($data);
+        CacheKeyRegistry::forgetReportLookup();
 
         return $category;
     }
@@ -24,5 +27,6 @@ class ItemCategoryService
     public function destroy(ItemCategory $category): void
     {
         $category->delete();
+        CacheKeyRegistry::forgetReportLookup();
     }
 }

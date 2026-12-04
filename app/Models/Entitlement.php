@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Entitlement extends Model
 {
     protected $fillable = [
+        'generation_id',
         'code',
         'student_level',
         'description',
@@ -35,5 +36,10 @@ class Entitlement extends Model
     public function studentLevel(): BelongsTo
     {
         return $this->belongsTo(StudentLevel::class, 'student_level', 'kode');
+    }
+
+    public function generation(): BelongsTo
+    {
+        return $this->belongsTo(StudentGeneration::class, 'generation_id');
     }
 }

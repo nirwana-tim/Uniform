@@ -15,20 +15,48 @@ use Maatwebsite\Excel\Concerns\WithValidation;
 
 class EntitlementImport implements ToCollection, WithHeadingRow, WithValidation
 {
+    private int $importedCount = 0;
+
+    private int $totalRows = 0;
+
     public function headingRow(): int
     {
         return 4;
     }
 
+    public function getTotalRows(): int
+    {
+        return $this->totalRows;
+    }
+
+    public function getImportedCount(): int
+    {
+        return $this->importedCount;
+    }
+
+    public function countRows(Collection $rows): int
+    {
+        return $rows->filter(fn ($row): bool => ! empty($row['prodi_level']) && ! empty($row['tipe']))->count();
+    }
+
     public function collection(Collection $rows): void
     {
+        $this->totalRows = $this->countRows($rows);
+        $this->importedCount = 0;
+
         if ($rows->isEmpty()) {
             return;
         }
 
         DB::transaction(function () use ($rows) {
-            $generations = StudentGeneration::query()->get()->keyBy('name');
-            $fallbackGeneration = $generations->first();
+            $allGenerations = StudentGeneration::query()->get();
+            $generationLookup = [];
+            foreach ($allGenerations as $gen) {
+                $generationLookup[strtolower(trim((string) $gen->name))] = $gen;
+                $generationLookup[strtolower(trim((string) $gen->code))] = $gen;
+                $generationLookup[strtolower(trim((string) $gen->label))] = $gen;
+            }
+            $fallbackGeneration = $allGenerations->first();
 
             $itemIndex = $this->buildItemIndex();
 
@@ -42,7 +70,13 @@ class EntitlementImport implements ToCollection, WithHeadingRow, WithValidation
             $entitlementItems = [];
 
             foreach ($rows as $row) {
-                $generation = $generations->get($row['prodi_level'] ?? null) ?? $fallbackGeneration;
+                $rawAngkatan = strtolower(trim((string) ($row['angkatan'] ?? '')));
+                $rawProdiLevel = strtolower(trim((string) ($row['prodi_level'] ?? '')));
+
+                $generation = ($rawAngkatan !== '' ? ($generationLookup[$rawAngkatan] ?? null) : null)
+                    ?? ($rawProdiLevel !== '' ? ($generationLookup[$rawProdiLevel] ?? null) : null)
+                    ?? $fallbackGeneration;
+
                 if (! $generation) {
                     continue;
                 }
@@ -58,13 +92,15 @@ class EntitlementImport implements ToCollection, WithHeadingRow, WithValidation
                     continue;
                 }
 
-                $description = "Hak barang {$studentLevel} {$row['prodi_level']}";
-                $itemColumns = collect($row)->except(['prodi_level', 'tipe']);
+                $this->importedCount++;
+                $description = "Hak barang {$studentLevel} {$row['prodi_level']} ({$generation->label})";
+                $itemColumns = collect($row)->except(['angkatan', 'prodi_level', 'tipe']);
 
                 foreach ($codes as $code) {
-                    $key = $code.'|'.$studentLevel;
+                    $key = $generation->id.'|'.$code.'|'.$studentLevel;
 
                     $entitlements[$key] = [
+                        'generation_id' => $generation->id,
                         'code' => $code,
                         'student_level' => $studentLevel,
                         'description' => $description,
@@ -84,6 +120,7 @@ class EntitlementImport implements ToCollection, WithHeadingRow, WithValidation
                         }
 
                         $entitlementItems[$key.'|'.$item->id] = [
+                            'generation_id' => $generation->id,
                             'code' => $code,
                             'student_level' => $studentLevel,
                             'item_id' => $item->id,
@@ -101,7 +138,7 @@ class EntitlementImport implements ToCollection, WithHeadingRow, WithValidation
 
             Entitlement::upsert(
                 array_values($entitlements),
-                ['code', 'student_level'],
+                ['generation_id', 'code', 'student_level'],
                 ['description', 'is_active', 'updated_at']
             );
 
@@ -109,13 +146,13 @@ class EntitlementImport implements ToCollection, WithHeadingRow, WithValidation
 
             $entitlementIds = Entitlement::query()
                 ->whereIn('code', $codes)
-                ->get(['id', 'code', 'student_level'])
-                ->keyBy(fn (Entitlement $entitlement): string => $entitlement->code.'|'.$entitlement->student_level);
+                ->get(['id', 'generation_id', 'code', 'student_level'])
+                ->keyBy(fn (Entitlement $entitlement): string => $entitlement->generation_id.'|'.$entitlement->code.'|'.$entitlement->student_level);
 
             $rowsToUpsert = [];
 
             foreach ($entitlementItems as $row) {
-                $entitlement = $entitlementIds->get($row['code'].'|'.$row['student_level']);
+                $entitlement = $entitlementIds->get($row['generation_id'].'|'.$row['code'].'|'.$row['student_level']);
 
                 if (! $entitlement) {
                     continue;

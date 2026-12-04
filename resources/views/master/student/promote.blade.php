@@ -1,6 +1,6 @@
 <x-app-layout>
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+    <div>
+        <div>
             <div x-data="serverTable('{{ route('students.promote.form') }}')">
                 <x-page-header title="Promote Students" />
 
@@ -9,7 +9,7 @@
                         <form action="{{ route('students.promote') }}" method="POST" id="promote-form">
                             @csrf
 
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
                                 <div>
                                     <x-input-label value="Target Generation (Opsional)" />
                                     <select name="target_generation_id"
@@ -27,19 +27,33 @@
                                         class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                         <option value="">-- Tetap di Prodi Saat Ini --</option>
                                         @foreach($studyPrograms as $program)
-                                            <option value="{{ $program->id }}">{{ $program->faculty->code }} - {{ $program->name }}</option>
+                                            <option value="{{ $program->id }}">{{ $program->faculty?->code ?? '-' }} - {{ $program->name }}</option>
                                         @endforeach
                                     </select>
                                     <x-input-error :messages="$errors->get('target_study_program_id')" class="mt-1" />
                                 </div>
+                                <div>
+                                    <x-input-label value="Periode SY Baru (Reset Eligibility)" />
+                                    <input type="text" name="new_period" list="promote-periods"
+                                           value="{{ old('new_period', $defaultPeriod ?? '') }}"
+                                           placeholder="Contoh: 2025/2026 Genap"
+                                           class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                                    <datalist id="promote-periods">
+                                        @foreach($periods ?? [] as $p)
+                                            <option value="{{ $p }}">
+                                        @endforeach
+                                    </datalist>
+                                    <p class="mt-1 text-xs text-gray-500">Membuat record Unpaid baru tanpa menghapus riwayat SY lama.</p>
+                                    <x-input-error :messages="$errors->get('new_period')" class="mt-1" />
+                                </div>
                             </div>
 
-                            <div class="mb-4 flex items-center gap-4">
+                            <div class="mb-4 flex flex-wrap items-center gap-4">
                                 <input type="text"
                                     x-model="search"
                                     @input.debounce.300ms="page=1; fetchData()"
                                     placeholder="Cari berdasarkan nama atau NIM..."
-                                    class="w-72 border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                                    class="w-full sm:w-72 border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                 <span class="text-sm text-gray-500" id="selected-count">0 mahasiswa dipilih</span>
                             </div>
 
@@ -53,37 +67,18 @@
                                             <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase">NIM</th>
                                             <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase">Nama Lengkap</th>
                                             <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase">Program Studi</th>
-<th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase">Generation</th>
-<th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase">Student Level</th>
+                                            <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase">Generation</th>
+                                            <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase">Student Level</th>
                                         </tr>
                                     </thead>
-                                    <tbody class="bg-white divide-y divide-gray-200">
-                                        @forelse($students as $student)
-                                        <tr class="hover:bg-gray-50">
-                                            <td class="px-3 py-4 whitespace-nowrap">
-                                                <input type="checkbox" name="student_ids[]" value="{{ $student->id }}" class="student-checkbox rounded border-gray-300">
-                                            </td>
-                                            <td class="px-3 py-4 whitespace-nowrap text-sm font-mono text-gray-900">{{ $student->nim }}</td>
-                                            <td class="px-3 py-4 whitespace-nowrap text-sm text-gray-700">{{ $student->name }}</td>
-                                            <td class="px-3 py-4 whitespace-nowrap text-sm text-gray-500">{{ $student->studyProgram?->name ?? '-' }}</td>
-                                            <td class="px-3 py-4 whitespace-nowrap text-sm text-gray-500">{{ $student->generation?->label ?? '-' }}</td>
-                                            <td class="px-3 py-4 whitespace-nowrap">
-                                                <x-badge type="info">{{ $student->student_level_label }}</x-badge>
-                                            </td>
-                                        </tr>
-                                        @empty
-                                        <tr>
-                                            <td colspan="6" class="px-3 py-8 text-center text-sm text-gray-500">
-                                                Tidak ada mahasiswa ditemukan.
-                                            </td>
-                                        </tr>
-                                        @endforelse
+                                    <tbody id="promote-tbody" x-html="tableHtml" class="bg-white divide-y divide-gray-200">
+                                        @include('master.student._promote-table')
                                     </tbody>
                                 </table>
                             </div>
 
-                            <div class="mt-4">
-                                {{ $students->links() }}
+                            <div x-html="paginationHtml" class="mt-4">
+                                @component('components.alpine-pagination', ['paginator' => $students])@endcomponent
                             </div>
 
                             <div class="mt-6 flex items-center gap-3">
@@ -106,19 +101,42 @@
 
     @push('scripts')
     <script>
-        document.getElementById('select-all')?.addEventListener('change', function() {
-            document.querySelectorAll('.student-checkbox').forEach(cb => cb.checked = this.checked);
-            updateCount();
-        });
+        (function () {
+            const selectAll = document.getElementById('select-all');
+            const tbody = document.getElementById('promote-tbody');
+            const counter = document.getElementById('selected-count');
 
-        document.querySelectorAll('.student-checkbox').forEach(cb => {
-            cb.addEventListener('change', updateCount);
-        });
+            function updateCount() {
+                const all = document.querySelectorAll('#promote-tbody .student-checkbox');
+                const checked = document.querySelectorAll('#promote-tbody .student-checkbox:checked');
+                if (counter) {
+                    counter.textContent = `${checked.length} mahasiswa dipilih`;
+                }
+                if (selectAll) {
+                    selectAll.checked = all.length > 0 && checked.length === all.length;
+                }
+            }
 
-        function updateCount() {
-            const count = document.querySelectorAll('.student-checkbox:checked').length;
-            document.getElementById('selected-count').textContent = count + ' students selected';
-        }
+            selectAll?.addEventListener('change', function () {
+                document.querySelectorAll('#promote-tbody .student-checkbox').forEach(cb => {
+                    cb.checked = this.checked;
+                });
+                updateCount();
+            });
+
+            tbody?.addEventListener('change', function (e) {
+                if (e.target.classList.contains('student-checkbox')) {
+                    updateCount();
+                }
+            });
+
+            if (tbody) {
+                new MutationObserver(() => {
+                    if (selectAll) selectAll.checked = false;
+                    updateCount();
+                }).observe(tbody, { childList: true });
+            }
+        })();
     </script>
     @endpush
 </x-app-layout>

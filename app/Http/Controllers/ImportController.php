@@ -42,11 +42,12 @@ class ImportController extends Controller
         $rules = [
             'import_type' => ['required', 'string', 'in:student,eligibility,item,stock_opname,item_price,entitlement,stock_receive'],
             'stock_opname_id' => ['nullable', 'integer', 'exists:stock_opnames,id'],
+            'file_path' => ['nullable', 'string', 'max:500'],
         ];
 
         if ($request->has('file_path') && $request->filled('file_path')) {
             $validated = $request->validate($rules);
-            $filePath = $request->input('file_path');
+            $filePath = $validated['file_path'];
 
             if (! str_starts_with($filePath, 'imports/') || str_contains($filePath, '..') || str_contains($filePath, '\\')) {
                 return back()->with('error', 'Invalid file path.');
@@ -63,16 +64,18 @@ class ImportController extends Controller
             $filePath = $file->storeAs('imports', $fileName, 'local');
         }
 
-        $batch = $this->importService->processImport(
-            $request->input('import_type'),
-            Storage::disk('local')->path($filePath),
-            $request->user()->id,
-            $request->integer('stock_opname_id') ?: null
-        );
-
-        // Clean up temporary import file after processing
-        if (Storage::disk('local')->exists($filePath)) {
-            Storage::disk('local')->delete($filePath);
+        try {
+            $batch = $this->importService->processImport(
+                $validated['import_type'],
+                Storage::disk('local')->path($filePath),
+                $request->user()->id,
+                $request->integer('stock_opname_id') ?: null
+            );
+        } finally {
+            // Clean up temporary import file after processing even when processImport fails
+            if ($filePath && Storage::disk('local')->exists($filePath)) {
+                Storage::disk('local')->delete($filePath);
+            }
         }
 
         if ($batch->status === 'completed') {
@@ -110,7 +113,7 @@ class ImportController extends Controller
         $data = Excel::toCollection(
             null,
             Storage::disk('local')->path($filePath)
-        )->first();
+        )->first() ?? collect();
 
         $headingRow = $this->headingRowFor($validated['import_type']);
         $headers = $data->isNotEmpty() && $data->has($headingRow - 1)

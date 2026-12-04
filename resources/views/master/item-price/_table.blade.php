@@ -3,8 +3,10 @@
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $itemPrices->firstItem() + $index }}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $itemPrice->item->name ?? '-' }}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-500">{{ $itemPrice->item->code ?? '-' }}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">Rp {{ number_format($itemPrice->selling_price, 0, ',', '.') }}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-right text-gray-900">Rp {{ number_format($itemPrice->hpp, 0, ',', '.') }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                            <x-badge type="primary">{{ $itemPrice->academic_year ?? '-' }}</x-badge>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-right font-medium text-gray-900">Rp {{ number_format($itemPrice->selling_price, 0, ',', '.') }}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $itemPrice->effective_date?->format('d/m/Y') ?? '-' }}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-right space-x-1">
                             <a href="{{ route('master-data.item-price.show', $itemPrice) }}" class="inline-flex items-center justify-center p-1.5 text-primary-600 hover:text-primary-800 hover:bg-primary-50 rounded-lg transition-colors" title="Lihat Detail">

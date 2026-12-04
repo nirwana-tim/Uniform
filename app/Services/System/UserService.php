@@ -5,6 +5,7 @@ namespace App\Services\System;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class UserService
 {
@@ -84,7 +85,14 @@ class UserService
         }
 
         $user->is_active = $active;
+        if (! $active) {
+            $user->remember_token = null;
+        }
         $user->save();
+
+        if (! $active) {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
 
         return $user;
     }

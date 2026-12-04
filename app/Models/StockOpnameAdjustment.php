@@ -32,7 +32,7 @@ class StockOpnameAdjustment extends Model
 
     public function stockMovement(): BelongsTo
     {
-        return $this->belongsTo(StockMovement::class, 'stock_movement_id');
+        return $this->belongsTo(StockMovement::class, 'stock_movement_id')->withTrashed();
     }
 
     public function approver(): BelongsTo

@@ -42,7 +42,7 @@
     @endrole
 
     @role('staff')
-    {{-- Staff Tabs: Beranda | Scan QR | Profil --}}
+    {{-- Staff Tabs: Beranda | Scan QR | Kasir | Profil --}}
     <a href="{{ route('dashboard') }}"
        class="flex-1 flex flex-col items-center justify-center gap-0.5 active:scale-90 transition-colors duration-200 {{ request()->routeIs('dashboard') ? 'text-primary active-nav' : 'text-black/30' }}"
        {{ request()->routeIs('dashboard') ? 'aria-current="page"' : '' }}>
@@ -55,6 +55,13 @@
        {{ request()->routeIs('distribution.scan.*') ? 'aria-current="page"' : '' }}>
         <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' {{ request()->routeIs('distribution.scan.*') ? '1' : '0' }}, 'wght' 400, 'GRAD' 0, 'opsz' 24;">qr_code_scanner</span>
         <span class="text-[10px] font-semibold tracking-wide">Scan</span>
+    </a>
+
+    <a href="{{ route('retail.pos.index') }}"
+       class="flex-1 flex flex-col items-center justify-center gap-0.5 active:scale-90 transition-colors duration-200 {{ request()->routeIs('retail.pos.*') ? 'text-primary active-nav' : 'text-black/30' }}"
+       {{ request()->routeIs('retail.pos.*') ? 'aria-current="page"' : '' }}>
+        <span class="material-symbols-outlined" style="font-variation-settings: 'FILL' {{ request()->routeIs('retail.pos.*') ? '1' : '0' }}, 'wght' 400, 'GRAD' 0, 'opsz' 24;">point_of_sale</span>
+        <span class="text-[10px] font-semibold tracking-wide">Kasir</span>
     </a>
 
     <a href="{{ route('profile.edit') }}"

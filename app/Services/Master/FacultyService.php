@@ -3,12 +3,14 @@
 namespace App\Services\Master;
 
 use App\Models\Faculty;
+use App\Services\CacheKeyRegistry;
 
 class FacultyService
 {
     public function store(array $data): Faculty
     {
         $faculty = Faculty::create($data);
+        CacheKeyRegistry::forgetAcademicStructure();
 
         return $faculty;
     }
@@ -16,6 +18,7 @@ class FacultyService
     public function update(Faculty $faculty, array $data): Faculty
     {
         $faculty->update($data);
+        CacheKeyRegistry::forgetAcademicStructure();
 
         return $faculty;
     }
@@ -29,5 +32,6 @@ class FacultyService
         }
 
         $faculty->delete();
+        CacheKeyRegistry::forgetAcademicStructure();
     }
 }

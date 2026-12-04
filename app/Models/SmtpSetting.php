@@ -2,12 +2,18 @@
 
 namespace App\Models;
 
+use App\Services\CacheKeyRegistry;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Crypt;
 
 class SmtpSetting extends Model
 {
+    protected $hidden = [
+        'password',
+        'api_key',
+    ];
+
     protected $fillable = [
         'mailer',
         'scheme',
@@ -40,7 +46,7 @@ class SmtpSetting extends Model
 
     public function getPasswordAttribute(?string $value): ?string
     {
-        if (!$value) {
+        if (! $value) {
             return null;
         }
         try {
@@ -58,7 +64,7 @@ class SmtpSetting extends Model
 
     public function getApiKeyAttribute(?string $value): ?string
     {
-        if (!$value) {
+        if (! $value) {
             return null;
         }
         try {
@@ -73,11 +79,57 @@ class SmtpSetting extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    /**
+     * Build a full config array including decrypted secrets for runtime mailer configuration.
+     *
+     * @return array<string, mixed>
+     */
+    public function toMailConfigArray(): array
+    {
+        return [
+            'id' => $this->id,
+            'mailer' => $this->mailer,
+            'scheme' => $this->scheme,
+            'host' => $this->host,
+            'port' => $this->port,
+            'username' => $this->username,
+            'password' => $this->password,
+            'verify_peer' => (bool) $this->verify_peer,
+            'api_key' => $this->api_key,
+            'from_address' => $this->from_address,
+            'from_name' => $this->from_name,
+            'is_active' => (bool) $this->is_active,
+            'created_by' => $this->created_by,
+        ];
+    }
+
+    /**
+     * Retrieve active mailer config as a plain array (serializable_classes=false safe).
+     *
+     * @return array<string, mixed>|null
+     */
+    public static function getActiveConfigArray(): ?array
+    {
+        return cache()->remember(CacheKeyRegistry::SMTP_ACTIVE, 60, function (): ?array {
+            $active = static::where('is_active', true)->first();
+
+            return $active?->toMailConfigArray();
+        });
+    }
+
     public static function getActive(): ?self
     {
-        return cache()->remember('smtp_setting.active', 60, function () {
-            return static::where('is_active', true)->first();
-        });
+        $attrs = static::getActiveConfigArray();
+
+        if (! is_array($attrs)) {
+            return null;
+        }
+
+        $setting = new static;
+        $setting->forceFill($attrs);
+        $setting->exists = true;
+
+        return $setting;
     }
 
     /**
@@ -86,7 +138,7 @@ class SmtpSetting extends Model
      */
     public static function isActiveConfigured(): bool
     {
-        return static::getActive() !== null;
+        return static::getActiveConfigArray() !== null;
     }
 
     public static function current(): ?self
@@ -101,13 +153,15 @@ class SmtpSetting extends Model
     {
         static::query()->update(['is_active' => false]);
 
-        $s = static::firstOrCreate(['id' => 1]);
+        $s = static::find(1) ?? new static;
+        $s->id = 1;
         $s->fill($attrs);
-        $s->is_active  = true;
+        $s->scheme = $s->scheme ?: 'tls';
+        $s->is_active = true;
         $s->created_by = $createdBy ?? $s->created_by ?? auth()->id();
         $s->save();
 
-        cache()->forget('smtp_setting.active');
+        CacheKeyRegistry::forgetSmtpSetting();
 
         return $s;
     }

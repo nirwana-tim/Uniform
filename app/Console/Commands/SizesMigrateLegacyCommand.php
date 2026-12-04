@@ -3,7 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Models\ItemCategory;
-use App\Models\StudentSizeItem;
 use App\Models\StudentSizeProfile;
 use Illuminate\Console\Command;
 
@@ -24,46 +23,49 @@ class SizesMigrateLegacyCommand extends Command
             return Command::FAILURE;
         }
 
-        $profiles = StudentSizeProfile::with(['student', 'sizeItems.item.category'])->get();
         $migrated = 0;
         $skipped = 0;
 
-        foreach ($profiles as $profile) {
-            if (! $profile->sizeItems->count()) {
-                $skipped++;
-                continue;
-            }
+        StudentSizeProfile::with(['student', 'sizeItems.item.category'])
+            ->chunkById(200, function ($profiles) use ($bajuCategoryId, $sepatuCategoryId, &$migrated, &$skipped) {
+                foreach ($profiles as $profile) {
+                    if (! $profile->sizeItems->count()) {
+                        $skipped++;
 
-            $bajuSize = null;
-            $sepatuSize = null;
+                        continue;
+                    }
 
-            foreach ($profile->sizeItems as $sizeItem) {
-                $item = $sizeItem->item;
-                if (! $item || ! $item->category_id) {
-                    continue;
+                    $bajuSize = null;
+                    $sepatuSize = null;
+
+                    foreach ($profile->sizeItems as $sizeItem) {
+                        $item = $sizeItem->item;
+                        if (! $item || ! $item->category_id) {
+                            continue;
+                        }
+
+                        if ($item->category_id === $bajuCategoryId && ! $bajuSize) {
+                            $bajuSize = $sizeItem->size;
+                        }
+
+                        if ($item->category_id === $sepatuCategoryId && ! $sepatuSize) {
+                            $sepatuSize = $sizeItem->size;
+                        }
+                    }
+
+                    if ($bajuSize || $sepatuSize) {
+                        $profile->update([
+                            'baju_size' => $profile->baju_size ?? $bajuSize,
+                            'sepatu_size' => $profile->sepatu_size ?? $sepatuSize,
+                        ]);
+                        $migrated++;
+                        $studentLabel = $profile->student?->name ?: ('ID:'.$profile->student_id);
+                        $this->info("Migrated: {$studentLabel} — Baju: {$bajuSize}, Sepatu: {$sepatuSize}");
+                    } else {
+                        $skipped++;
+                    }
                 }
-
-                if ($item->category_id === $bajuCategoryId && ! $bajuSize) {
-                    $bajuSize = $sizeItem->size;
-                }
-
-                if ($item->category_id === $sepatuCategoryId && ! $sepatuSize) {
-                    $sepatuSize = $sizeItem->size;
-                }
-            }
-
-            if ($bajuSize || $sepatuSize) {
-                $profile->update([
-                    'baju_size' => $profile->baju_size ?? $bajuSize,
-                    'sepatu_size' => $profile->sepatu_size ?? $sepatuSize,
-                ]);
-                $migrated++;
-                $studentLabel = $profile->student?->name ?: ('ID:' . $profile->student_id);
-                $this->info("Migrated: {$studentLabel} — Baju: {$bajuSize}, Sepatu: {$sepatuSize}");
-            } else {
-                $skipped++;
-            }
-        }
+            });
 
         $this->info("Migration complete: {$migrated} migrated, {$skipped} skipped.");
 

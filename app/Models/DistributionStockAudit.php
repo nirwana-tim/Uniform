@@ -6,7 +6,15 @@ use Illuminate\Database\Eloquent\Model;
 
 class DistributionStockAudit extends Model
 {
-    public $timestamps = false;
+    protected function casts(): array
+    {
+        return [
+            'quantity_change' => 'integer',
+            'old_stock' => 'integer',
+            'new_stock' => 'integer',
+            'created_at' => 'datetime',
+        ];
+    }
 
     protected $fillable = [
         'event_type',

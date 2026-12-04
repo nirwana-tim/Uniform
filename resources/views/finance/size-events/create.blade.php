@@ -1,6 +1,6 @@
 <x-app-layout>
-    <div class="py-12">
-        <div class="max-w-3xl mx-auto sm:px-6 lg:px-8 space-y-6">
+    <div>
+        <div class="max-w-3xl mx-auto space-y-6">
             <x-page-header title="Buat Event Ganti / Pengisian Ukuran Baju" />
 
             <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
@@ -41,7 +41,7 @@
 
                     <h4 class="text-sm font-semibold text-gray-800">Target Filter Mahasiswa (Kosongkan jika untuk semua):</h4>
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div>
                             <x-input-label value="Target Tipe Mahasiswa / Semester" />
                             <select name="student_level" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
@@ -57,7 +57,7 @@
                             <select name="faculty_id" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                 <option value="">-- Semua Fakultas --</option>
                                 @foreach($faculties as $faculty)
-                                    <option value="{{ $faculty->id }}">{{ $faculty->name }} ({{ $faculty->code }})</option>
+                                    <option value="{{ $faculty->id }}" {{ old('faculty_id') == $faculty->id ? 'selected' : '' }}>{{ $faculty->name }} ({{ $faculty->code }})</option>
                                 @endforeach
                             </select>
                         </div>
@@ -67,7 +67,7 @@
                             <select name="study_program_id" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                 <option value="">-- Semua Prodi --</option>
                                 @foreach($studyPrograms as $program)
-                                    <option value="{{ $program->id }}">{{ $program->faculty->code }} - {{ $program->name }}</option>
+                                    <option value="{{ $program->id }}" {{ old('study_program_id') == $program->id ? 'selected' : '' }}>{{ $program->faculty?->code ?? '-' }} - {{ $program->name }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -82,14 +82,26 @@
                         <x-input-error :messages="$errors->get('max_changes')" class="mt-1" />
                     </div>
 
-                    <label class="flex items-start gap-3 p-4 bg-gray-50 rounded-lg border border-gray-200 cursor-pointer">
-                        <input type="checkbox" name="allow_reedit" value="1" {{ old('allow_reedit') ? 'checked' : '' }}
-                            class="mt-0.5 rounded border-gray-300 text-primary-700 shadow-sm focus:ring-primary-500">
-                        <span>
-                            <span class="block text-sm font-semibold text-gray-800">Izinkan Re-Edit Ukuran</span>
-                            <span class="block text-xs text-gray-500">Jika dicentang, mahasiswa dapat mengubah ukuran ulang sesuai batas "Maksimal Perubahan" di atas. Jika tidak dicentang, ukuran hanya bisa diisi <strong>sekali saja</strong> (re-edit diblokir).</span>
-                        </span>
-                    </label>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <label class="flex items-start gap-3 p-4 bg-gray-50 rounded-lg border border-gray-200 cursor-pointer">
+                            <input type="hidden" name="is_active" value="0">
+                            <input type="checkbox" name="is_active" value="1" {{ old('is_active', true) ? 'checked' : '' }}
+                                class="mt-0.5 rounded border-gray-300 text-primary-700 shadow-sm focus:ring-primary-500">
+                            <span>
+                                <span class="block text-sm font-semibold text-gray-800">Event Aktif</span>
+                                <span class="block text-xs text-gray-500">Nonaktifkan jika event tidak lagi dibuka untuk pengisian ukuran.</span>
+                            </span>
+                        </label>
+
+                        <label class="flex items-start gap-3 p-4 bg-gray-50 rounded-lg border border-gray-200 cursor-pointer">
+                            <input type="checkbox" name="allow_reedit" value="1" {{ old('allow_reedit') ? 'checked' : '' }}
+                                class="mt-0.5 rounded border-gray-300 text-primary-700 shadow-sm focus:ring-primary-500">
+                            <span>
+                                <span class="block text-sm font-semibold text-gray-800">Izinkan Re-Edit Ukuran</span>
+                                <span class="block text-xs text-gray-500">Jika dicentang, mahasiswa dapat mengubah ukuran ulang sesuai batas "Maksimal Perubahan" di atas. Jika tidak dicentang, ukuran hanya bisa diisi <strong>sekali saja</strong> (re-edit diblokir).</span>
+                            </span>
+                        </label>
+                    </div>
 
                     <hr class="my-4 border-gray-200">
 
@@ -105,11 +117,12 @@
                             <span class="text-xs text-gray-400">Kelola di Master Data → Item Size</span>
                         </div>
                         @if($bajuMasterSizes)
+                            @php $oldBaju = old('baju_size_options', []); @endphp
                             <div class="flex flex-wrap gap-2 mb-3">
                                 @foreach($bajuMasterSizes as $index => $size)
-                                    <input type="checkbox" id="baju-chip-{{ $index }}" name="baju_size_options[]" value="{{ $size }}" class="peer sr-only">
                                     <label for="baju-chip-{{ $index }}"
-                                           class="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-600 hover:border-primary-500 peer-checked:bg-primary-700 peer-checked:text-white peer-checked:border-primary-700 transition-colors select-none">
+                                           class="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-600 hover:border-primary-500 has-[:checked]:bg-primary-700 has-[:checked]:text-white has-[:checked]:border-primary-700 transition-colors select-none">
+                                        <input type="checkbox" id="baju-chip-{{ $index }}" name="baju_size_options[]" value="{{ $size }}" class="sr-only" {{ in_array($size, $oldBaju, true) ? 'checked' : '' }}>
                                         {{ $size }}
                                     </label>
                                 @endforeach
@@ -130,11 +143,12 @@
                             <span class="text-xs text-gray-400">Kelola di Master Data → Item Size</span>
                         </div>
                         @if($sepatuMasterSizes)
+                            @php $oldSepatu = old('sepatu_size_options', []); @endphp
                             <div class="flex flex-wrap gap-2 mb-3">
                                 @foreach($sepatuMasterSizes as $index => $size)
-                                    <input type="checkbox" id="sepatu-chip-{{ $index }}" name="sepatu_size_options[]" value="{{ $size }}" class="peer sr-only">
                                     <label for="sepatu-chip-{{ $index }}"
-                                           class="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-600 hover:border-primary-500 peer-checked:bg-primary-700 peer-checked:text-white peer-checked:border-primary-700 transition-colors select-none">
+                                           class="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-600 hover:border-primary-500 has-[:checked]:bg-primary-700 has-[:checked]:text-white has-[:checked]:border-primary-700 transition-colors select-none">
+                                        <input type="checkbox" id="sepatu-chip-{{ $index }}" name="sepatu_size_options[]" value="{{ $size }}" class="sr-only" {{ in_array($size, $oldSepatu, true) ? 'checked' : '' }}>
                                         {{ $size }}
                                     </label>
                                 @endforeach

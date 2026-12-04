@@ -3,12 +3,14 @@
 namespace App\Services\Master;
 
 use App\Models\StudyProgram;
+use App\Services\CacheKeyRegistry;
 
 class StudyProgramService
 {
     public function store(array $data): StudyProgram
     {
         $program = StudyProgram::create($data);
+        CacheKeyRegistry::forgetAcademicStructure();
 
         return $program;
     }
@@ -16,6 +18,7 @@ class StudyProgramService
     public function update(StudyProgram $program, array $data): StudyProgram
     {
         $program->update($data);
+        CacheKeyRegistry::forgetAcademicStructure();
 
         return $program;
     }
@@ -29,5 +32,6 @@ class StudyProgramService
         }
 
         $program->delete();
+        CacheKeyRegistry::forgetAcademicStructure();
     }
 }

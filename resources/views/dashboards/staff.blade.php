@@ -1,6 +1,6 @@
 <x-app-layout>
 
-    <h2 class="text-lg font-bold text-gray-800 mb-4">Uniform Distribution</h2>
+    <x-page-header title="Uniform Distribution" subtitle="Scan QR, distribusi seragam mahasiswa, dan layanan kasir toko eceran." />
 
     {{-- Today's Activity Bar --}}
     <div class="bg-white rounded-xl border border-gray-200 shadow-sm p-4 mb-4 flex items-center justify-between">
@@ -39,8 +39,25 @@
             </svg>
         </a>
 
+        {{-- Kasir Toko (Retail POS) --}}
+        <a href="{{ route('retail.pos.index') }}"
+           class="flex items-center gap-4 p-5 bg-white border-2 border-primary-200 rounded-2xl hover:border-primary-500 hover:bg-primary-50/40 transition-all group">
+            <div class="w-14 h-14 bg-primary-50 group-hover:bg-primary-100 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors">
+                <svg class="w-7 h-7 text-primary-700" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+                </svg>
+            </div>
+            <div class="flex-1">
+                <h3 class="text-base font-bold text-gray-800">Kasir Toko (Retail POS)</h3>
+                <p class="text-sm text-gray-500 mt-0.5">Penjualan eceran langsung tanpa NIM / jadwal</p>
+            </div>
+            <svg class="w-5 h-5 text-gray-400 group-hover:text-primary-700 group-hover:translate-x-1 transition-all" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+            </svg>
+        </a>
+
         {{-- Cari Manual NIM --}}
-        <div x-data="{ open: false }">
+        <div x-data="{ open: {{ $errors->has('query') ? 'true' : 'false' }} }">
             <button @click="open = !open"
                     class="w-full flex items-center gap-4 p-5 bg-white border-2 border-gray-200 rounded-2xl hover:border-primary-300 hover:bg-primary-50 transition-all group">
                 <div class="w-14 h-14 bg-gray-100 group-hover:bg-primary-100 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors">
@@ -69,6 +86,7 @@
                     <div class="flex gap-2">
                         <input type="text"
                                name="query"
+                               value="{{ old('query') }}"
                                placeholder="Type student NIM..."
                                required
                                class="flex-1 px-3 py-2.5 h-11 text-sm bg-white border border-gray-200 rounded-lg
@@ -81,6 +99,7 @@
                             Search
                         </button>
                     </div>
+                    <x-input-error :messages="$errors->get('query')" class="mt-2" />
                 </form>
             </div>
         </div>
@@ -95,10 +114,10 @@
             @foreach($recentTransactions as $tx)
             <div class="flex items-center gap-3 py-2 border-b border-gray-50 last:border-0">
                 <div class="w-8 h-8 bg-gray-100 rounded-full flex items-center justify-center flex-shrink-0">
-                    <span class="text-xs font-bold text-gray-500">{{ strtoupper(substr($tx->student?->nim ?? '?', -2)) }}</span>
+                    <span class="text-xs font-bold text-gray-500">{{ strtoupper(substr($tx->display_student_nim, -2)) }}</span>
                 </div>
                 <div class="flex-1 min-w-0">
-                    <p class="text-sm font-medium text-gray-800 truncate">{{ $tx->student?->user?->name ?? 'Unknown' }}</p>
+                    <p class="text-sm font-medium text-gray-800 truncate">{{ $tx->display_student_name }}</p>
                     <p class="text-xs text-gray-400">{{ $tx->items_count ?? 0 }} item · {{ $tx->status }}</p>
                 </div>
                 <span class="text-[10px] text-gray-400 flex-shrink-0">{{ $tx->created_at->diffForHumans() }}</span>

@@ -7,13 +7,15 @@ use App\Exports\StudentExport;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StudentRequest;
 use App\Models\DistributionItem;
-use App\Models\Entitlement;
 use App\Models\Student;
 use App\Models\StudentGeneration;
 use App\Models\StudentLevel;
 use App\Models\StudyProgram;
+use App\Services\EntitlementService;
+use App\Services\Finance\EligibilityService;
 use App\Services\Master\StudentService;
 use App\Services\NotificationService;
+use App\Services\StudentSizeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -107,9 +109,9 @@ class StudentController extends Controller
     public function create(): View
     {
         $studyPrograms = StudyProgram::with('faculty')->orderBy('name')->get();
-        $studentLevels = StudentLevel::orderBy('kode')->get();
+        $sizeOptions = app(StudentSizeService::class)->getAvailableSizeOptions();
 
-        return view('master.student.create', compact('studyPrograms', 'studentLevels'));
+        return view('master.student.create', compact('studyPrograms', 'sizeOptions'));
     }
 
     public function store(StudentRequest $request): RedirectResponse
@@ -128,16 +130,7 @@ class StudentController extends Controller
 
     public function entitlement(Student $student): View
     {
-        $entitlement = $student->entitlement_code
-            ? Entitlement::where('code', $student->entitlement_code)
-                ->where('is_active', true)
-                ->where(function ($q) use ($student) {
-                    $q->where('student_level', $student->student_level)
-                        ->orWhereNull('student_level');
-                })
-                ->with('items.item')
-                ->first()
-            : null;
+        $entitlement = app(EntitlementService::class)->getEntitlement($student, null, true);
 
         $receivedItems = DistributionItem::whereHas('transaction', fn ($q) => $q
             ->where('student_id', $student->id)
@@ -189,10 +182,12 @@ class StudentController extends Controller
 
     public function edit(Student $student): View
     {
+        $student->load('activeSizeProfile');
         $studyPrograms = StudyProgram::with('faculty')->orderBy('name')->get();
         $studentLevels = StudentLevel::orderBy('kode')->get();
+        $sizeOptions = app(StudentSizeService::class)->getAvailableSizeOptions();
 
-        return view('master.student.edit', compact('student', 'studyPrograms', 'studentLevels'));
+        return view('master.student.edit', compact('student', 'studyPrograms', 'studentLevels', 'sizeOptions'));
     }
 
     public function update(StudentRequest $request, Student $student): RedirectResponse
@@ -265,7 +260,7 @@ class StudentController extends Controller
         ))->download('students-'.now()->format('Ymd').'.xlsx');
     }
 
-    public function promoteForm(Request $request): View
+    public function promoteForm(Request $request): View|JsonResponse
     {
         $query = Student::with(['studyProgram.faculty', 'generation', 'studentLevel']);
 
@@ -278,10 +273,20 @@ class StudentController extends Controller
         }
 
         $students = $query->latest()->paginate(20);
+
+        if ($request->ajax()) {
+            $html = view('master.student._promote-table', compact('students'))->render();
+            $pagination = view('components.alpine-pagination', ['paginator' => $students])->render();
+
+            return response()->json(compact('html', 'pagination'));
+        }
+
         $generations = StudentGeneration::orderBy('name')->get();
         $studyPrograms = StudyProgram::with('faculty')->orderBy('name')->get();
+        $periods = app(EligibilityService::class)->availablePeriods();
+        $defaultPeriod = app(EligibilityService::class)->defaultPeriod();
 
-        return view('master.student.promote', compact('students', 'generations', 'studyPrograms'));
+        return view('master.student.promote', compact('students', 'generations', 'studyPrograms', 'periods', 'defaultPeriod'));
     }
 
     public function promote(Request $request): RedirectResponse
@@ -291,16 +296,18 @@ class StudentController extends Controller
             'student_ids.*' => ['required', 'integer', 'exists:students,id'],
             'target_generation_id' => ['nullable', 'integer', 'exists:student_generations,id'],
             'target_study_program_id' => ['nullable', 'integer', 'exists:study_programs,id'],
+            'new_period' => ['nullable', 'string', 'max:50'],
         ]);
 
         $count = $this->studentService->promoteStudents(
             $validated['student_ids'],
             $validated['target_generation_id'] ?? null,
             $validated['target_study_program_id'] ?? null,
+            $validated['new_period'] ?? null,
         );
 
         return redirect()->route('students.index')
-            ->with('success', "{$count} mahasiswa berhasil dipromosikan ke semester/level berikutnya.");
+            ->with('success', "{$count} mahasiswa berhasil dipromosikan ke semester/level berikutnya dan status kelayakan baru di-set Unpaid.");
     }
 
     public function generateAll(Request $request): RedirectResponse
@@ -434,6 +441,7 @@ class StudentController extends Controller
     {
         $students = Student::whereNotNull('user_id')
             ->whereHas('user', fn ($q) => $q->where('must_change_password', true))
+            ->with('user')
             ->get();
 
         if ($students->isEmpty()) {
@@ -481,7 +489,7 @@ class StudentController extends Controller
             default => 'active',
         };
 
-        $student->update(['status' => $newStatus]);
+        $this->studentService->update($student, ['status' => $newStatus]);
 
         $label = $newStatus === 'leave' ? 'Cuti' : 'Aktif';
 

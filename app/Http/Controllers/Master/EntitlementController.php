@@ -7,12 +7,14 @@ use App\Http\Requests\EntitlementRequest;
 use App\Models\Entitlement;
 use App\Models\Faculty;
 use App\Models\Item;
+use App\Models\StudentGeneration;
 use App\Models\StudyProgram;
 use App\Services\EntitlementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class EntitlementController extends Controller
@@ -27,7 +29,7 @@ class EntitlementController extends Controller
         $faculty = $facultyId ? Faculty::find($facultyId) : null;
         $facultyCode = $faculty?->code;
 
-        $entitlements = Entitlement::with(['items.item', 'studentLevel'])
+        $entitlements = Entitlement::with(['items.item', 'studentLevel', 'generation'])
             ->when($request->input('q'), function ($query, $search) {
                 $search = $this->escapeLike($search);
                 $query->where(function ($q) use ($search) {
@@ -36,7 +38,8 @@ class EntitlementController extends Controller
                 });
             })
             ->when($facultyCode, fn ($q) => $q->where('code', 'like', "%{$facultyCode}%"))
-            ->when($request->filled('is_active'), fn ($q, $v) => $q->where('is_active', $v === '1'))
+            ->when($request->integer('generation_id') ?: null, fn ($q, $genId) => $q->where('generation_id', $genId))
+            ->when($request->filled('is_active'), fn ($q) => $q->where('is_active', $request->input('is_active') === '1'))
             ->latest()
             ->paginate(20);
 
@@ -48,20 +51,26 @@ class EntitlementController extends Controller
         }
 
         $faculties = Faculty::orderBy('name')->get();
+        $generations = StudentGeneration::orderByDesc('code')->get();
 
-        return view('distribution.entitlement.index', compact('entitlements', 'faculties'));
+        return view('distribution.entitlement.index', compact('entitlements', 'faculties', 'generations'));
     }
 
     public function create(): View
     {
+        Gate::authorize('create', Entitlement::class);
+
         $studyPrograms = StudyProgram::with(['faculty'])->orderBy('name', 'asc')->get(['*']);
+        $generations = StudentGeneration::orderByDesc('code')->get();
         $items = $this->getGroupedItems();
 
-        return view('distribution.entitlement.create', compact('studyPrograms', 'items'));
+        return view('distribution.entitlement.create', compact('studyPrograms', 'generations', 'items'));
     }
 
     public function store(EntitlementRequest $request): RedirectResponse
     {
+        Gate::authorize('create', Entitlement::class);
+
         $this->entitlementService->createEntitlement($request->validated());
 
         return redirect()->route('distribution.entitlement.index')->with('success', 'Entitlement berhasil ditambahkan.');
@@ -69,6 +78,8 @@ class EntitlementController extends Controller
 
     public function show(Entitlement $entitlement): View
     {
+        Gate::authorize('view', $entitlement);
+
         $entitlement->load(['items.item', 'studentLevel']);
 
         $baseCodes = $entitlement->items
@@ -94,8 +105,11 @@ class EntitlementController extends Controller
 
     public function edit(Entitlement $entitlement): View
     {
-        $entitlement->load('items');
+        Gate::authorize('update', $entitlement);
+
+        $entitlement->load('items.item');
         $studyPrograms = StudyProgram::with(['faculty'])->orderBy('name', 'asc')->get(['*']);
+        $generations = StudentGeneration::orderByDesc('code')->get();
         $items = $this->getGroupedItems();
 
         $matchedStudyProgramId = null;
@@ -108,11 +122,13 @@ class EntitlementController extends Controller
             )?->id;
         }
 
-        return view('distribution.entitlement.edit', compact('entitlement', 'studyPrograms', 'matchedStudyProgramId', 'items'));
+        return view('distribution.entitlement.edit', compact('entitlement', 'studyPrograms', 'generations', 'matchedStudyProgramId', 'items'));
     }
 
     public function update(EntitlementRequest $request, Entitlement $entitlement): RedirectResponse
     {
+        Gate::authorize('update', $entitlement);
+
         $this->entitlementService->updateEntitlement($entitlement, $request->validated());
 
         return redirect()->route('distribution.entitlement.index')->with('success', 'Entitlement berhasil diperbarui.');
@@ -120,6 +136,8 @@ class EntitlementController extends Controller
 
     public function destroy(Entitlement $entitlement): RedirectResponse
     {
+        Gate::authorize('delete', $entitlement);
+
         $this->entitlementService->deleteEntitlement($entitlement);
 
         return redirect()->route('distribution.entitlement.index')->with('success', 'Entitlement berhasil dihapus.');

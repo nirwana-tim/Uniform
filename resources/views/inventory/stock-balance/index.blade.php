@@ -1,7 +1,7 @@
 <x-app-layout>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+    <div>
+        <div>
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 text-gray-900">
 
@@ -21,18 +21,18 @@
                                        x-model="search"
                                        @input.debounce.300ms="page=1; fetchData()"
                                        placeholder="Search item name or code..."
-                                       class="w-72 border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                                       class="w-full sm:w-72 border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             </div>
-                            <div class="flex items-center gap-3">
+                            <div class="flex flex-wrap items-center gap-3">
                                 <select x-model="category" @change="page=1; fetchData()"
-                                    class="w-48 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                    class="w-full sm:w-48 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                     <option value="">All Categories</option>
                                     @foreach($categories as $cat)
                                         <option value="{{ $cat->id }}">{{ $cat->label }}</option>
                                     @endforeach
                                 </select>
                                 <select x-model="gender" @change="page=1; fetchData()"
-                                    class="w-32 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                    class="w-full sm:w-36 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                     <option value="">All Genders</option>
                                     <option value="L">Male (L)</option>
                                     <option value="P">Female (P)</option>

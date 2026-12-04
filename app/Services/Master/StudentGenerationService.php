@@ -3,12 +3,14 @@
 namespace App\Services\Master;
 
 use App\Models\StudentGeneration;
+use App\Services\CacheKeyRegistry;
 
 class StudentGenerationService
 {
     public function store(array $data): StudentGeneration
     {
         $generation = StudentGeneration::create($data);
+        CacheKeyRegistry::forgetAcademicStructure();
 
         return $generation;
     }
@@ -16,6 +18,7 @@ class StudentGenerationService
     public function update(StudentGeneration $generation, array $data): StudentGeneration
     {
         $generation->update($data);
+        CacheKeyRegistry::forgetAcademicStructure();
 
         return $generation;
     }
@@ -29,5 +32,6 @@ class StudentGenerationService
         }
 
         $generation->delete();
+        CacheKeyRegistry::forgetAcademicStructure();
     }
 }

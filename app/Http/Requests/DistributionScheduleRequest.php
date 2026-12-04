@@ -24,8 +24,9 @@ class DistributionScheduleRequest extends FormRequest
     {
         return [
             'name' => 'required|string|max:255',
-            'period' => 'nullable|string|max:7',
+            'period' => 'nullable|string|max:50',
             'student_level' => 'nullable|string|exists:student_levels,kode',
+            'generation_id' => 'nullable|integer|exists:student_generations,id',
             'date' => 'required|date',
             'location' => 'required|string|max:255',
             'session' => 'nullable|string|max:100',

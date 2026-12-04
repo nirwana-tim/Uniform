@@ -7,10 +7,14 @@ use Illuminate\Database\Eloquent\Builder;
 use Maatwebsite\Excel\Concerns\Exportable;
 use Maatwebsite\Excel\Concerns\FromQuery;
 use Maatwebsite\Excel\Concerns\WithChunkReading;
+use Maatwebsite\Excel\Concerns\WithCustomStartCell;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
+use Maatwebsite\Excel\Concerns\WithStyles;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class StudentExport implements FromQuery, WithChunkReading, WithHeadings, WithMapping
+class StudentExport extends BaseExport implements FromQuery, WithChunkReading, WithCustomStartCell, WithHeadings, WithMapping, WithStyles
 {
     use Exportable;
 
@@ -22,9 +26,14 @@ class StudentExport implements FromQuery, WithChunkReading, WithHeadings, WithMa
         private ?int $generationId = null,
     ) {}
 
+    public function startCell(): string
+    {
+        return 'A4';
+    }
+
     public function query(): Builder
     {
-        $query = Student::with(['studyProgram.faculty', 'generation', 'studentLevel']);
+        $query = Student::with(['studyProgram.faculty', 'generation', 'studentLevel', 'activeSizeProfile']);
 
         if ($this->search) {
             $search = str_replace(['%', '_'], ['\%', '\_'], $this->search);
@@ -55,14 +64,18 @@ class StudentExport implements FromQuery, WithChunkReading, WithHeadings, WithMa
         return [
             'No',
             'NIM',
-            'Name',
-            'Study Program',
-            'Faculty',
-            'Level',
-            'Type',
-            'Campus Email',
-            'Personal Email',
-            'Account Status',
+            'Nama Mahasiswa',
+            'Gender',
+            'Program Studi',
+            'Fakultas',
+            'Angkatan',
+            'Tingkat / Level',
+            'Ukuran Baju',
+            'Ukuran Sepatu',
+            'Status Kuliah',
+            'Email Kampus',
+            'Email Pribadi',
+            'Status Akun',
         ];
     }
 
@@ -72,15 +85,48 @@ class StudentExport implements FromQuery, WithChunkReading, WithHeadings, WithMa
 
         return [
             $this->row,
-            $student->nim,
-            $student->name,
-            $student->studyProgram?->name ?? '-',
-            $student->studyProgram?->faculty?->name ?? '-',
-            $student->generation?->name ?? '-',
-            $student->student_level_label,
-            $student->email_kampus ?? '-',
-            $student->email_pribadi ?? '-',
-            $student->user_id ? 'Active' : 'Inactive',
+            $this->sanitizeCell($student->nim),
+            $this->sanitizeCell($student->name),
+            $this->sanitizeCell($student->gender_label),
+            $this->sanitizeCell($student->studyProgram?->name ?? '-'),
+            $this->sanitizeCell($student->studyProgram?->faculty?->name ?? '-'),
+            $this->sanitizeCell($student->generation?->label ?? '-'),
+            $this->sanitizeCell($student->student_level_label),
+            $this->sanitizeCell($student->activeSizeProfile?->baju_size ?? '-'),
+            $this->sanitizeCell($student->activeSizeProfile?->sepatu_size ?? '-'),
+            $this->sanitizeCell($student->status_label),
+            $this->sanitizeCell($student->email_kampus ?? '-'),
+            $this->sanitizeCell($student->email_pribadi ?? '-'),
+            $student->user_id ? 'Aktif' : 'Belum Dibuat',
         ];
+    }
+
+    public function styles(Worksheet $sheet): ?array
+    {
+        $colCount = 14;
+        $headerRow = $this->headerRow();
+        $dataStart = $this->dataStartRow();
+        $lastRow = $dataStart + $this->row - 1;
+
+        $this->setTitle($sheet, 'DATA MASTER MAHASISWA', $colCount);
+        $this->setSubtitle($sheet, 'Diekspor pada: '.now()->format('d/m/Y H:i'), $colCount);
+
+        $this->applyHeaderStyle($sheet, $headerRow, $colCount);
+        if ($lastRow >= $dataStart) {
+            $this->applyDataStyle($sheet, $dataStart, $lastRow, $colCount);
+            $sheet->getStyle('B'.$dataStart.':B'.$lastRow)
+                ->getNumberFormat()
+                ->setFormatCode(NumberFormat::FORMAT_TEXT);
+        }
+
+        $this->setColumnWidths($sheet, [
+            'A' => 6, 'B' => 20, 'C' => 28, 'D' => 14, 'E' => 24,
+            'F' => 22, 'G' => 16, 'H' => 18, 'I' => 14, 'J' => 14,
+            'K' => 16, 'L' => 28, 'M' => 26, 'N' => 14,
+        ]);
+
+        $sheet->freezePane('A'.($headerRow + 1));
+
+        return null;
     }
 }

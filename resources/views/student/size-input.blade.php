@@ -122,8 +122,8 @@
     @push('scripts')
     <script>
       let currentPickerType = 'uniform';
-      const uniformSizes = {!! json_encode(array_values($sizeOptions['baju'] ?? [])) !!};
-      const shoeSizes = {!! json_encode(array_values($sizeOptions['sepatu'] ?? [])) !!};
+      const uniformSizes = @js(array_values($sizeOptions['baju'] ?? []));
+      const shoeSizes = @js(array_values($sizeOptions['sepatu'] ?? []));
 
       function openSizePicker(type) {
         currentPickerType = type;
@@ -150,14 +150,21 @@
       function renderChips(sizes, currentVal) {
         const container = document.getElementById('sizeChipsContainer');
         if (!sizes || sizes.length === 0) {
-          container.innerHTML = '<p style="color: var(--muted); font-size: 14px; text-align: center; padding: 16px 0; grid-column: 1 / -1;">Tidak ada ukuran tersedia pada event ini.</p>';
+          const emptyP = document.createElement('p');
+          emptyP.style.cssText = 'color: var(--muted); font-size: 14px; text-align: center; padding: 16px 0; grid-column: 1 / -1;';
+          emptyP.textContent = 'Tidak ada ukuran tersedia pada event ini.';
+          container.replaceChildren(emptyP);
           return;
         }
-        container.innerHTML = sizes.map(size => `
-          <button type="button" onclick="selectSize('${size}')" class="size-chip-btn ${size === currentVal ? 'active' : ''}">
-            ${size}
-          </button>
-        `).join('');
+        const buttons = sizes.map(size => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'size-chip-btn' + (size === currentVal ? ' active' : '');
+          btn.textContent = size;
+          btn.addEventListener('click', () => selectSize(size));
+          return btn;
+        });
+        container.replaceChildren(...buttons);
       }
 
       function selectSize(size) {

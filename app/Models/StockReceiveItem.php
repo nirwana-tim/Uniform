@@ -27,7 +27,7 @@ class StockReceiveItem extends Model
 
     public function stockReceive(): BelongsTo
     {
-        return $this->belongsTo(StockReceive::class, 'stock_receive_id');
+        return $this->belongsTo(StockReceive::class, 'stock_receive_id')->withTrashed();
     }
 
     public function item(): BelongsTo

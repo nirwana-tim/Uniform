@@ -53,11 +53,15 @@ class ProfileController extends Controller
      */
     public function destroy(Request $request): RedirectResponse
     {
+        $user = $request->user();
+
+        if ($user->hasRole(Role::Student->value)) {
+            abort(403, 'Mahasiswa tidak diizinkan menghapus akun.');
+        }
+
         $request->validateWithBag('userDeletion', [
             'password' => ['required', 'current_password'],
         ]);
-
-        $user = $request->user();
 
         if ($user->hasRole('super_admin') && User::role('super_admin')->count() <= 1) {
             return back()->with('error', 'Tidak dapat menghapus satu-satunya akun super admin.');

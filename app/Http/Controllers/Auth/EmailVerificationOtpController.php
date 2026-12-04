@@ -3,20 +3,22 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\OtpCode;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Master\StudentService;
+use App\Services\OtpService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 
 class EmailVerificationOtpController extends Controller
 {
     public function __construct(
-        protected StudentService $studentService
+        protected StudentService $studentService,
+        protected OtpService $otpService,
     ) {}
 
     public function sendOtp(Request $request): RedirectResponse
@@ -27,37 +29,36 @@ class EmailVerificationOtpController extends Controller
 
         $student = Student::where('user_id', Auth::id())->firstOrFail();
 
-        $emailTaken = User::where('email', $validated['email_kampus'])
+        $emailTakenByUser = User::where('email', $validated['email_kampus'])
             ->where('id', '!=', Auth::id())
             ->exists();
+        $emailTakenByStudent = Student::withTrashed()
+            ->where('email_kampus', $validated['email_kampus'])
+            ->where('id', '!=', $student->id)
+            ->exists();
 
-        if ($emailTaken) {
+        if ($emailTakenByUser || $emailTakenByStudent) {
             return back()->withErrors([
                 'email_kampus' => 'Email kampus ini sudah digunakan oleh akun lain.',
             ]);
         }
 
-        OtpCode::where('user_id', Auth::id())->whereNull('used_at')->where('expires_at', '>', now())->update(['used_at' => now()]);
-
         session()->forget(['pending_email', 'otp_attempts']);
 
-        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-
-        OtpCode::create([
-            'user_id' => Auth::id(),
-            'nim' => $student->nim,
-            'email' => $validated['email_kampus'],
-            'code' => hash_hmac('sha256', $code, (string) config('app.key')),
-            'type' => 'email_verification',
-            'expires_at' => now()->addMinutes(10),
-        ]);
+        $code = $this->otpService->issue(Auth::user(), $student->nim, $validated['email_kampus'], 'email_verification');
 
         try {
             Mail::raw("Kode verifikasi email kampus Anda: $code\n\nKode berlaku 10 menit.", function ($message) use ($validated) {
                 $message->to($validated['email_kampus'])
                     ->subject('Verifikasi Email Kampus - UniStock');
             });
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengirim email verifikasi kampus', [
+                'user_id' => Auth::id(),
+                'student_id' => $student->id,
+                'error' => $e->getMessage(),
+            ]);
+
             return redirect()->route('dashboard')
                 ->with('warning', 'Gagal mengirim email verifikasi. Coba lagi nanti.');
         }
@@ -91,47 +92,26 @@ class EmailVerificationOtpController extends Controller
                 ->withErrors(['error' => 'Session tidak valid. Silakan mulai ulang.']);
         }
 
-        $attempts = (int) session('otp_attempts', 0);
-        $recentOtp = OtpCode::where('user_id', Auth::id())
-            ->where('email', $pendingEmail)
-            ->where('type', 'email_verification')
-            ->whereNull('used_at')
-            ->latest()
-            ->first();
+        $result = $this->otpService->verify(Auth::user(), $pendingEmail, 'email_verification', $validated['code']);
 
-        if ($recentOtp && $recentOtp->attempts >= 5) {
+        if ($result === 'locked') {
             session()->forget(['pending_email', 'otp_attempts']);
-            OtpCode::where('user_id', Auth::id())->whereNull('used_at')->update(['used_at' => now()]);
 
             return redirect()->route('dashboard')
                 ->withErrors(['error' => 'Terlalu banyak percobaan. Silakan kirim ulang OTP.']);
         }
 
-        $otp = OtpCode::where('user_id', Auth::id())
-            ->where('email', $pendingEmail)
-            ->where('code', hash_hmac('sha256', $validated['code'], (string) config('app.key')))
-            ->where('type', 'email_verification')
-            ->whereNull('used_at')
-            ->where('expires_at', '>', now())
-            ->latest()
-            ->first();
-
-        if (! $otp) {
-            if ($recentOtp) {
-                $recentOtp->increment('attempts');
-            }
-            session(['otp_attempts' => $attempts + 1]);
+        if ($result !== 'verified') {
+            session(['otp_attempts' => (int) session('otp_attempts', 0) + 1]);
 
             return back()->withErrors(['code' => 'Kode OTP tidak valid atau sudah kedaluwarsa.']);
         }
 
         session()->forget(['pending_email', 'otp_attempts']);
 
-        $otp->update(['used_at' => now()]);
-
         $this->studentService->verifyEmailKampus($student, $pendingEmail);
 
         return redirect()->route('dashboard')
-            ->with('email_success', 'Email kampus berhasil diverifikasi!');
+            ->with('success', 'Email kampus berhasil diverifikasi!');
     }
 }

@@ -87,8 +87,8 @@ class GpmService
             ->orderBy('items.name');
 
         if ($period !== null && $period !== '') {
-            $query->join('distribution_schedules', 'distribution_transactions.schedule_id', '=', 'distribution_schedules.id')
-                ->where('distribution_schedules.period', $period);
+            $query->leftJoin('distribution_schedules', 'distribution_transactions.schedule_id', '=', 'distribution_schedules.id')
+                ->whereRaw('COALESCE(distribution_transactions.period, distribution_schedules.period) = ?', [$period]);
         }
 
         if ($category !== null && $category !== '') {
@@ -119,20 +119,103 @@ class GpmService
             });
         }
 
-        return $query->get()->map(function (object $row): array {
-            $qtySold = (int) $row->qty_sold;
-            $totalHpp = round((float) $row->total_hpp, 2);
-            $totalSelling = round((float) $row->total_selling_price, 2);
+        $distRows = $query->get();
+
+        // Poin 14: Consolidate Retail POS sales (only when not filtering by a student distribution schedule period).
+        $mergedByItem = [];
+
+        foreach ($distRows as $row) {
+            $id = (int) $row->item_id;
+            $mergedByItem[$id] = [
+                'item_id' => $id,
+                'item_code' => (string) ($row->item_code ?? ''),
+                'item_name' => (string) ($row->item_name_raw ?? '-'),
+                'category_code' => (string) ($row->category_code ?? ''),
+                'category_name' => (string) ($row->category_name ?? '-'),
+                'qty_sold' => (int) $row->qty_sold,
+                'total_hpp' => (float) $row->total_hpp,
+                'total_selling_price' => (float) $row->total_selling_price,
+            ];
+        }
+
+        if ($period === null || $period === '') {
+            $retailQuery = DB::table('retail_sale_items')
+                ->join('retail_sales', 'retail_sale_items.retail_sale_id', '=', 'retail_sales.id')
+                ->join('items', 'retail_sale_items.item_id', '=', 'items.id')
+                ->leftJoin('item_categories', 'items.category_id', '=', 'item_categories.id')
+                ->select(
+                    'retail_sale_items.item_id',
+                    'items.code as item_code',
+                    'items.name as item_name_raw',
+                    'item_categories.code as category_code',
+                    'item_categories.label as category_name',
+                    DB::raw('SUM(retail_sale_items.quantity) as qty_sold'),
+                    DB::raw('SUM(retail_sale_items.line_hpp) as total_hpp'),
+                    DB::raw('SUM(retail_sale_items.line_total) as total_selling_price')
+                )
+                ->where('retail_sales.status', 'completed')
+                ->whereNull('retail_sales.deleted_at')
+                ->where('retail_sale_items.quantity', '>', 0)
+                ->groupBy(
+                    'retail_sale_items.item_id',
+                    'items.code',
+                    'items.name',
+                    'item_categories.code',
+                    'item_categories.label'
+                );
+
+            if ($category !== null && $category !== '') {
+                $retailQuery->where('item_categories.code', $category);
+            }
+
+            if ($itemId !== null && $itemId > 0) {
+                $retailQuery->where('retail_sale_items.item_id', $itemId);
+            }
+
+            if ($startDate !== null && $startDate !== '') {
+                $retailQuery->where('retail_sales.sold_at', '>=', $startDate.' 00:00:00');
+            }
+
+            if ($endDate !== null && $endDate !== '') {
+                $retailQuery->where('retail_sales.sold_at', '<=', $endDate.' 23:59:59');
+            }
+
+            foreach ($retailQuery->get() as $row) {
+                $id = (int) $row->item_id;
+                if (! isset($mergedByItem[$id])) {
+                    $mergedByItem[$id] = [
+                        'item_id' => $id,
+                        'item_code' => (string) ($row->item_code ?? ''),
+                        'item_name' => (string) ($row->item_name_raw ?? '-'),
+                        'category_code' => (string) ($row->category_code ?? ''),
+                        'category_name' => (string) ($row->category_name ?? '-'),
+                        'qty_sold' => 0,
+                        'total_hpp' => 0.0,
+                        'total_selling_price' => 0.0,
+                    ];
+                }
+                $mergedByItem[$id]['qty_sold'] += (int) $row->qty_sold;
+                $mergedByItem[$id]['total_hpp'] += (float) $row->total_hpp;
+                $mergedByItem[$id]['total_selling_price'] += (float) $row->total_selling_price;
+            }
+        }
+
+        usort($mergedByItem, fn (array $a, array $b): int => [$a['category_code'], $a['item_name']] <=> [$b['category_code'], $b['item_name']]);
+
+        return collect($mergedByItem)->map(function (array $row): array {
+            $qtySold = (int) $row['qty_sold'];
+            $totalHpp = round((float) $row['total_hpp'], 2);
+            $totalSelling = round((float) $row['total_selling_price'], 2);
             $labaRugi = round($totalSelling - $totalHpp, 2);
             $avgHpp = $qtySold > 0 ? round($totalHpp / $qtySold, 2) : 0.0;
             $avgSellingPrice = $qtySold > 0 ? round($totalSelling / $qtySold, 2) : 0.0;
             $gpmRatio = self::calculateGpmRatio($totalHpp, $totalSelling);
 
             return [
-                'item_id' => (int) $row->item_id,
-                'item_code' => (string) ($row->item_code ?? ''),
-                'item_name' => (string) ($row->item_name_raw ?? '-'),
-                'category_name' => (string) ($row->category_name ?? '-'),
+                'item_id' => $row['item_id'],
+                'item_code' => $row['item_code'],
+                'item_name' => $row['item_name'],
+                'category_name' => $row['category_name'],
                 'qty_sold' => $qtySold,
                 'hpp' => $avgHpp,
                 'selling_price' => $avgSellingPrice,
@@ -142,7 +225,7 @@ class GpmService
                 'gpm_ratio' => $gpmRatio,
                 'gpm_percentage' => round($gpmRatio * 100, 2),
             ];
-        });
+        })->values();
     }
 
     /**
@@ -199,12 +282,14 @@ class GpmService
      */
     public function getGpmByPeriod(): Collection
     {
+        $periodExpr = 'COALESCE(distribution_transactions.period, distribution_schedules.period)';
+
         $results = DB::table('distribution_items')
             ->join('distribution_transactions', 'distribution_items.transaction_id', '=', 'distribution_transactions.id')
-            ->join('distribution_schedules', 'distribution_transactions.schedule_id', '=', 'distribution_schedules.id')
+            ->leftJoin('distribution_schedules', 'distribution_transactions.schedule_id', '=', 'distribution_schedules.id')
             ->join('items', 'distribution_items.item_id', '=', 'items.id')
             ->select(
-                'distribution_schedules.period',
+                DB::raw("{$periodExpr} as period"),
                 DB::raw('SUM(distribution_items.quantity) as qty_sold'),
                 DB::raw('SUM(distribution_items.quantity * distribution_items.hpp) as total_hpp'),
                 DB::raw('SUM(distribution_items.quantity * distribution_items.selling_price_at_distribution) as total_selling_price')
@@ -212,12 +297,12 @@ class GpmService
             ->whereIn('distribution_transactions.status', ['completed', 'partial'])
             ->whereNull('distribution_transactions.deleted_at')
             ->where('distribution_items.quantity', '>', 0)
-            ->whereNotNull('distribution_schedules.period')
-            ->groupBy('distribution_schedules.period')
-            ->orderBy('distribution_schedules.period')
+            ->whereRaw("{$periodExpr} IS NOT NULL")
+            ->groupBy(DB::raw($periodExpr))
+            ->orderBy(DB::raw($periodExpr))
             ->get();
 
-        return $results->map(function (object $row): array {
+        $mapped = $results->map(function (object $row): array {
             $totalHpp = round((float) $row->total_hpp, 2);
             $totalSelling = round((float) $row->total_selling_price, 2);
             $labaRugi = round($totalSelling - $totalHpp, 2);
@@ -233,5 +318,32 @@ class GpmService
                 'gpm_percentage' => round($gpmRatio * 100, 2),
             ];
         });
+
+        $retail = DB::table('retail_sale_items')
+            ->join('retail_sales', 'retail_sale_items.retail_sale_id', '=', 'retail_sales.id')
+            ->where('retail_sales.status', 'completed')
+            ->whereNull('retail_sales.deleted_at')
+            ->where('retail_sale_items.quantity', '>', 0)
+            ->selectRaw('SUM(retail_sale_items.quantity) as qty_sold, SUM(retail_sale_items.line_hpp) as total_hpp, SUM(retail_sale_items.line_total) as total_selling_price')
+            ->first();
+
+        if ($retail && (int) ($retail->qty_sold ?? 0) > 0) {
+            $totalHpp = round((float) $retail->total_hpp, 2);
+            $totalSelling = round((float) $retail->total_selling_price, 2);
+            $labaRugi = round($totalSelling - $totalHpp, 2);
+            $gpmRatio = self::calculateGpmRatio($totalHpp, $totalSelling);
+
+            $mapped->push([
+                'period' => 'Penjualan Eceran (POS)',
+                'qty_sold' => (int) $retail->qty_sold,
+                'total_hpp' => $totalHpp,
+                'total_selling_price' => $totalSelling,
+                'laba_rugi' => $labaRugi,
+                'gpm_ratio' => $gpmRatio,
+                'gpm_percentage' => round($gpmRatio * 100, 2),
+            ]);
+        }
+
+        return $mapped;
     }
 }

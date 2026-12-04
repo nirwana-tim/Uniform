@@ -14,7 +14,7 @@
                     <div>
                         <label for="period" class="block text-xs font-medium text-gray-700 mb-1">Periode</label>
                         <select id="period" name="period" class="block w-full border-gray-300 rounded-lg shadow-sm focus:ring-primary-500 focus:border-primary-500 text-sm">
-                            <option value="">Semua Periode</option>
+                            <option value="">{{ blank($periods) ? '-' : 'Semua Periode' }}</option>
                             @foreach($periods as $p)
                                 <option value="{{ $p }}" {{ $period === $p ? 'selected' : '' }}>{{ $p }}</option>
                             @endforeach
@@ -233,11 +233,11 @@
                     return 'bg-red-100 text-red-800';
                 },
             }">
-                <div class="mb-4 flex items-center gap-3">
+                <div class="mb-4 flex flex-wrap items-center gap-3">
                     <input type="text"
                            x-model="search"
                            placeholder="Search items..."
-                           class="w-72 border-gray-300 rounded-lg shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                           class="w-full sm:w-72 border-gray-300 rounded-lg shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                     <span class="text-xs text-gray-400" x-text="`${filtered.length} items`"></span>
                 </div>
 

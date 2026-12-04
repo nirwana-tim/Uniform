@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('Pilih Jadwal Distribusi') }}</h2>
             <a href="{{ route('distribution.scan.index') }}" class="inline-flex items-center px-4 py-2 border border-primary-500 text-primary-700 hover:bg-primary-50 rounded-lg text-sm font-medium transition ease-in-out duration-150">
                 {{ __('Kembali') }}
@@ -8,8 +8,8 @@
         </div>
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
+    <div>
+        <div>
 
             <div class="mb-6 bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6">
@@ -34,6 +34,29 @@
                     </div>
                 </div>
             </div>
+
+            @if(isset($backlogClaims) && $backlogClaims->isNotEmpty())
+                <div class="mb-6 bg-amber-50 border border-amber-300 rounded-xl shadow-sm p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <x-badge type="warning">Klaim Hak Tertunda (Backlog)</x-badge>
+                                <x-badge type="success">Bebas Biaya Selisih (Rp 0)</x-badge>
+                            </div>
+                            <h3 class="text-base font-bold text-amber-900 mt-1.5">
+                                Mahasiswa Memiliki {{ $backlogClaims->count() }} Periode Hak Tertunda yang Belum Diambil
+                            </h3>
+                            <p class="text-xs text-amber-800 mt-0.5">
+                                Anda dapat langsung membuka halaman klaim hak tertunda tanpa harus menunggu jadwal distribusi aktif hari ini.
+                            </p>
+                        </div>
+                        <a href="{{ route('distribution.scan.student', $student->nim) }}"
+                           class="inline-flex items-center px-4 py-2 bg-primary-700 hover:bg-primary-800 text-white rounded-lg text-sm font-medium transition">
+                            Buka Klaim Hak Tertunda (Backlog)
+                        </a>
+                    </div>
+                </div>
+            @endif
 
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6">

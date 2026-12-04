@@ -78,8 +78,12 @@ class FacultyController extends Controller
             $this->facultyService->destroy($faculty);
 
             return redirect()->route('master-data.faculty.index')->with('success', 'Fakultas berhasil dihapus.');
-        } catch (\Throwable $e) {
+        } catch (\DomainException|\RuntimeException $e) {
             return redirect()->route('master-data.faculty.index')->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('master-data.faculty.index')->with('error', 'Gagal menghapus fakultas.');
         }
     }
 }

@@ -48,7 +48,9 @@ class DistributionScheduleController extends Controller
         return view('distribution.distribution-schedule.create', [
             'faculties' => $options['faculties'],
             'studyPrograms' => $options['studyPrograms'],
+            'generations' => $options['generations'],
             'studentLevels' => $options['studentLevels'],
+            'periods' => $options['periods'],
         ]);
     }
 
@@ -114,7 +116,9 @@ class DistributionScheduleController extends Controller
             'distributionSchedule' => $distributionSchedule,
             'faculties' => $options['faculties'],
             'studyPrograms' => $options['studyPrograms'],
+            'generations' => $options['generations'],
             'studentLevels' => $options['studentLevels'],
+            'periods' => $options['periods'],
         ]);
     }
 
@@ -131,8 +135,12 @@ class DistributionScheduleController extends Controller
             $this->scheduleService->destroy($distributionSchedule);
 
             return redirect()->route('distribution.distribution-schedule.index')->with('success', 'Jadwal distribusi berhasil dihapus.');
-        } catch (\Throwable $e) {
+        } catch (\DomainException|\RuntimeException $e) {
             return redirect()->route('distribution.distribution-schedule.index')->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('distribution.distribution-schedule.index')->with('error', 'Gagal menghapus jadwal distribusi.');
         }
     }
 }

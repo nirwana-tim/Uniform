@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class StockMovement extends Model
 {
     use SoftDeletes;
+
     protected $fillable = [
         'item_id',
         'variant_id',
@@ -42,11 +43,11 @@ class StockMovement extends Model
 
     public function stockBatch(): BelongsTo
     {
-        return $this->belongsTo(StockBatch::class, 'stock_batch_id');
+        return $this->belongsTo(StockBatch::class, 'stock_batch_id')->withTrashed();
     }
 
     public function reference(): MorphTo
     {
-        return $this->morphTo();
+        return $this->morphTo()->withTrashed();
     }
 }

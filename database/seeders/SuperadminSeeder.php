@@ -17,7 +17,7 @@ class SuperadminSeeder extends Seeder
 
         if (! $password) {
             $password = Str::password(20);
-            $this->command->warn('SUPERADMIN_PASSWORD tidak di-set. Password acak dibuat dan WAJIB diganti.');
+            $this->command?->warn('SUPERADMIN_PASSWORD tidak di-set. Password acak dibuat dan WAJIB diganti.');
         }
 
         $superAdmin = Role::firstOrCreate(['name' => 'super_admin']);
@@ -37,11 +37,11 @@ class SuperadminSeeder extends Seeder
             $user->assignRole('super_admin');
         }
 
-        $this->command->info('Super admin siap digunakan!');
-        $this->command->info('Email    : '.$email);
+        $this->command?->info('Super admin siap digunakan!');
+        $this->command?->info('Email    : '.$email);
 
         if (! config('superadmin.password')) {
-            $this->command->warn('Password sementara: '.$password.' — ganti segera setelah login.');
+            $this->command?->warn('Password sementara: '.$password.' — ganti segera setelah login.');
         }
     }
 }

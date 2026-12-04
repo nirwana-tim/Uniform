@@ -187,15 +187,36 @@ abstract class BaseExport
             return;
         }
 
+        $joined = implode(',', array_map(fn ($opt) => str_replace('"', '', (string) $opt), $options));
+        if (strlen($joined) > 250) {
+            return;
+        }
+
         $validation = new DataValidation;
         $validation->setType(DataValidation::TYPE_LIST);
         $validation->setAllowBlank(true);
         $validation->setShowDropDown(true);
         $validation->setShowInputMessage(true);
         $validation->setShowErrorMessage(true);
-        $validation->setFormula1('"'.implode(',', $options).'"');
+        $validation->setFormula1('"'.$joined.'"');
 
         $sheet->setDataValidation($range, $validation);
+    }
+
+    /**
+     * Neutralize potential spreadsheet formula injection (CWE-1236) on user-supplied text cells.
+     */
+    protected function sanitizeCell(mixed $value): mixed
+    {
+        if (! is_string($value) || $value === '' || $value === '-' || $value === '—') {
+            return $value;
+        }
+
+        if (preg_match('/^[=+@\t\r]|^-(?!\s*$)/', $value) === 1) {
+            return "'".$value;
+        }
+
+        return $value;
     }
 
     private function resolveColCount(int|string|null $colCount, Worksheet $sheet): string

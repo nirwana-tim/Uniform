@@ -1,13 +1,13 @@
 <x-app-layout>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+    <div>
+        <div>
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 text-gray-900">
 
                     <div class="flex items-center justify-between mb-6">
                         <h3 class="text-lg font-semibold text-gray-800">Stock Movement History</h3>
-                        <a href="{{ route('report.stock-card') }}"
+                        <a href="{{ route('report.index') }}#stock-card"
                             class="inline-flex items-center px-4 py-2 border border-primary-500 text-primary-700 rounded-md font-semibold text-xs uppercase tracking-widest hover:bg-primary-50 transition">
                             Export Stock Card
                         </a>
@@ -16,22 +16,22 @@
                     <div x-data="serverTable('{{ route('inventory.stock-movement.index') }}')">
 
                         <div class="mb-4 space-y-3">
-                            <div class="flex items-center gap-3">
+                            <div class="flex flex-wrap items-center gap-3">
                                 <input type="text"
                                        x-model="search"
                                        @input.debounce.300ms="page=1; fetchData()"
                                        placeholder="Search item..."
-                                       class="w-56 border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                                       class="w-full sm:w-56 border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                                 <select x-model="type" @change="page=1; fetchData()"
-                                    class="w-32 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                    class="w-full sm:w-32 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                     <option value="">All Types</option>
                                     <option value="IN">IN</option>
                                     <option value="OUT">OUT</option>
                                 </select>
                                 <input type="date" x-model="startDate" @change="page=1; fetchData()"
-                                    class="w-40 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                    class="w-full sm:w-40 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                 <input type="date" x-model="endDate" @change="page=1; fetchData()"
-                                    class="w-40 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                    class="w-full sm:w-40 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                             </div>
                         </div>
 

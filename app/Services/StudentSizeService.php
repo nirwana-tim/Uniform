@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Entitlement;
 use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Models\ItemSize;
@@ -32,26 +31,27 @@ class StudentSizeService
      */
     public function getEntitlementItems(Student $student): \Illuminate\Database\Eloquent\Collection
     {
-        if (! $student->entitlement_code) {
-            return new \Illuminate\Database\Eloquent\Collection;
-        }
-
-        $entitlement = Entitlement::where('code', $student->entitlement_code)
-            ->where('is_active', true)
-            ->where(function ($q) use ($student) {
-                $q->where('student_level', $student->student_level)
-                    ->orWhereNull('student_level');
-            })
-            ->with(['items.item.category'])
-            ->first();
+        $entitlement = app(EntitlementService::class)->getEntitlement($student, null, true);
 
         if (! $entitlement) {
             return new \Illuminate\Database\Eloquent\Collection;
         }
 
+        $entitlement->loadMissing('items.item.category');
+
         $items = $entitlement->items
             ->pluck('item')
-            ->filter(fn ($i) => $i && $i->base_code);
+            ->filter(function ($i) use ($student) {
+                if (! $i || ! $i->base_code) {
+                    return false;
+                }
+
+                if ($student->gender && $i->gender && $i->gender !== 'U' && $student->gender !== $i->gender) {
+                    return false;
+                }
+
+                return true;
+            });
 
         if ($items->isEmpty()) {
             return new \Illuminate\Database\Eloquent\Collection;
@@ -100,10 +100,61 @@ class StudentSizeService
      */
     public function getSizeOptions(SizeChangeEvent $event): array
     {
+        return $this->getAvailableSizeOptions();
+    }
+
+    /**
+     * @return array{baju: array<int, string>, sepatu: array<int, string>}
+     */
+    public function getAvailableSizeOptions(): array
+    {
         return [
             'baju' => $this->resolveAllFlaggedSizes('is_baju'),
             'sepatu' => $this->resolveAllFlaggedSizes('is_sepatu'),
         ];
+    }
+
+    /**
+     * Save initial student sizes directly from admin form (Poin 8 — without requiring a SizeChangeEvent).
+     */
+    public function saveInitialSizes(Student $student, ?string $bajuSize, ?string $sepatuSize): void
+    {
+        $baju = filled($bajuSize) ? trim((string) $bajuSize) : null;
+        $sepatu = filled($sepatuSize) ? trim((string) $sepatuSize) : null;
+
+        if ($baju === null && $sepatu === null) {
+            return;
+        }
+
+        DB::transaction(function () use ($student, $baju, $sepatu) {
+            $profile = StudentSizeProfile::firstOrCreate(
+                ['student_id' => $student->id],
+                ['is_filled' => true, 'filled_at' => now()]
+            );
+
+            $updates = [
+                'is_filled' => true,
+                'filled_at' => $profile->filled_at ?? now(),
+            ];
+
+            if ($baju !== null) {
+                $updates['baju_size'] = $baju;
+            }
+
+            if ($sepatu !== null) {
+                $updates['sepatu_size'] = $sepatu;
+            }
+
+            $profile->update($updates);
+
+            if ($baju !== null) {
+                $this->syncGenericSizeItems($profile, 'UNF', $baju);
+            }
+
+            if ($sepatu !== null) {
+                $this->syncGenericSizeItems($profile, 'SHO', $sepatu);
+            }
+        });
     }
 
     /**
@@ -365,23 +416,33 @@ class StudentSizeService
         }
 
         DB::transaction(function () use ($student, $baju, $sepatu, $event) {
+            $now = now();
+
+            StudentSizeProfile::insertOrIgnore([
+                'student_id' => $student->id,
+                'is_filled' => false,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
             $profile = StudentSizeProfile::where('student_id', $student->id)
                 ->lockForUpdate()
-                ->first();
+                ->firstOrFail();
 
-            if (! $profile) {
-                $profile = StudentSizeProfile::create([
-                    'student_id' => $student->id,
-                    'is_filled' => false,
-                ]);
-            }
+            SizeEventSubmission::insertOrIgnore([
+                'student_id' => $student->id,
+                'event_id' => $event->id,
+                'submission_count' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
 
             $submission = SizeEventSubmission::where('student_id', $student->id)
                 ->where('event_id', $event->id)
                 ->lockForUpdate()
-                ->first();
+                ->firstOrFail();
 
-            $submissionCount = $submission?->submission_count ?? 0;
+            $submissionCount = (int) $submission->submission_count;
 
             if (! $event->allow_reedit && $submissionCount > 0) {
                 throw new \RuntimeException(
@@ -405,13 +466,6 @@ class StudentSizeService
                 $this->syncGenericSizeItems($profile, 'SHO', $sepatu);
             }
 
-            if (! $submission) {
-                $submission = SizeEventSubmission::create([
-                    'student_id' => $student->id,
-                    'event_id' => $event->id,
-                    'submission_count' => 0,
-                ]);
-            }
             $submission->increment('submission_count');
 
             $profile->update([

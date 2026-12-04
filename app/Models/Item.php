@@ -108,6 +108,13 @@ class Item extends Model
 
     public function currentPrice(): ?ItemPrice
     {
-        return $this->prices()->latest('id')->first();
+        return $this->prices()
+            ->where(function ($query) {
+                $query->whereNull('effective_date')
+                    ->orWhereDate('effective_date', '<=', now()->toDateString());
+            })
+            ->orderByDesc('effective_date')
+            ->orderByDesc('id')
+            ->first();
     }
 }

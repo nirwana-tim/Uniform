@@ -10,12 +10,12 @@
 <div x-data="{
     open: false,
     search: '',
-    selectedValue: '{{ $value }}',
+    selectedValue: @js((string) ($value ?? '')),
     selectedLabel: '',
     highlightedIndex: -1,
     get filteredOptions() {
         const q = this.search.toLowerCase();
-        const items = {{ json_encode($options) }}.filter(opt => {
+        const items = @js($options).filter(opt => {
             return opt.label.toLowerCase().includes(q) || (opt.group && opt.group.toLowerCase().includes(q));
         });
         return items;
@@ -30,7 +30,7 @@
         this.$refs.hiddenInput.dispatchEvent(new Event('change', { bubbles: true }));
     },
     init() {
-        const items = {{ json_encode($options) }};
+        const items = @js($options);
         const found = items.find(o => o.value == this.selectedValue);
         if (found) this.selectedLabel = found.label;
     },
@@ -50,14 +50,14 @@
             }
         }
     }
-}" x-init="init()" class="relative" {{ $attributes->merge(['class' => '']) }}>
+}" x-init="init()" {{ $attributes->merge(['class' => 'relative']) }}>
 
     <input type="hidden" name="{{ $name }}" x-ref="hiddenInput" :value="selectedValue" @if($required) required @endif>
 
     <div @click="open = !open; if(open) $nextTick(() => $refs.searchInput.focus())"
          class="mt-1 block w-full border-gray-300 rounded-md shadow-sm text-sm cursor-pointer bg-white flex items-center justify-between px-3 py-2"
          :class="open ? 'ring-2 ring-primary-500 border-primary-500' : ''">
-        <span x-text="selectedLabel || '{{ addslashes($placeholder) }}'" :class="selectedLabel ? 'text-gray-900' : 'text-gray-400'"></span>
+        <span x-text="selectedLabel || @js($placeholder)" :class="selectedLabel ? 'text-gray-900' : 'text-gray-400'"></span>
         <svg class="w-4 h-4 text-gray-400 transition-transform" :class="open ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
     </div>
 
@@ -65,7 +65,7 @@
          class="absolute z-50 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg max-h-60 overflow-hidden">
         <div class="sticky top-0 bg-white p-2 border-b border-gray-100">
             <input x-ref="searchInput" x-model="search" @keydown="handleKeydown($event)"
-                   type="text" placeholder="{{ addslashes($searchPlaceholder) }}"
+                   type="text" placeholder="{{ $searchPlaceholder }}"
                    class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-md focus:border-primary-500 focus:ring-primary-500 outline-none" />
         </div>
         <ul class="overflow-y-auto max-h-48 py-1">

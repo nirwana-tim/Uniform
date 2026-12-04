@@ -9,6 +9,7 @@ use App\Models\ItemPrice;
 use App\Models\ItemSize;
 use App\Models\ItemType;
 use App\Models\ItemVariant;
+use App\Services\CacheKeyRegistry;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -56,12 +57,12 @@ class ItemImport implements ToCollection, WithHeadingRow, WithMultipleSheets
         }
 
         DB::transaction(function () use ($records) {
-            $categoryByLabel = ItemCategory::query()->get()->keyBy('label')->all();
-            $categoryByCode = ItemCategory::query()->get()->keyBy('code')->all();
+            $categoryByLabel = ItemCategory::query()->get()->keyBy(fn (ItemCategory $cat): string => strtolower(trim((string) $cat->label)))->all();
+            $categoryByCode = ItemCategory::query()->get()->keyBy(fn (ItemCategory $cat): string => strtolower(trim((string) $cat->code)))->all();
             $typeByCode = ItemType::query()->get()->keyBy(fn (ItemType $type): string => strtoupper((string) $type->code))->all();
             $typeByLabel = ItemType::query()->get()->keyBy('label')->all();
-            $departmentByLabel = ItemDepartment::query()->get()->keyBy('label')->all();
-            $departmentByCode = ItemDepartment::query()->get()->keyBy('code')->all();
+            $departmentByLabel = ItemDepartment::query()->get()->keyBy(fn (ItemDepartment $dept): string => strtolower(trim((string) $dept->label)))->all();
+            $departmentByCode = ItemDepartment::query()->get()->keyBy(fn (ItemDepartment $dept): string => strtolower(trim((string) $dept->code)))->all();
 
             $now = now();
             $pending = [];
@@ -213,13 +214,15 @@ class ItemImport implements ToCollection, WithHeadingRow, WithMultipleSheets
 
             $this->importedCount = count($records);
         });
+
+        CacheKeyRegistry::forgetReportLookup();
     }
 
     public function sheets(): array
     {
         $parent = $this;
 
-        return ['Data' => new class($parent) implements ToCollection, WithHeadingRow
+        return [0 => new class($parent) implements ToCollection, WithHeadingRow
         {
             private ItemImport $parent;
 
@@ -336,8 +339,6 @@ class ItemImport implements ToCollection, WithHeadingRow, WithMultipleSheets
             if ($record['kode']) {
                 $seenCodes[$record['kode']] = true;
             }
-
-            $record['kategori'] = strtoupper($record['kategori']);
         }
 
         return $failures;
@@ -372,26 +373,28 @@ class ItemImport implements ToCollection, WithHeadingRow, WithMultipleSheets
      */
     private function resolveCategory(string $name, array &$byLabel, array &$byCode): ?ItemCategory
     {
+        $normalized = strtolower(trim($name));
         $code = strtoupper(substr(preg_replace('/[^a-zA-Z0-9]/', '', $name) ?? '', 0, 3));
+        $lowerCode = strtolower($code);
 
-        if (isset($byLabel[$name])) {
-            return $byLabel[$name];
+        if (isset($byLabel[$normalized])) {
+            return $byLabel[$normalized];
         }
 
-        if (isset($byCode[$code])) {
-            return $byCode[$code];
+        if (isset($byCode[$lowerCode])) {
+            return $byCode[$lowerCode];
         }
 
         $baseCode = $code;
         $suffix = 1;
-        while (isset($byCode[$baseCode])) {
+        while (isset($byCode[strtolower($baseCode)])) {
             $baseCode = $code.$suffix++;
         }
 
-        $category = ItemCategory::create(['label' => $name, 'code' => $baseCode]);
+        $category = ItemCategory::create(['label' => trim($name), 'code' => $baseCode]);
 
-        $byLabel[$name] = $category;
-        $byCode[$baseCode] = $category;
+        $byLabel[$normalized] = $category;
+        $byCode[strtolower($baseCode)] = $category;
 
         return $category;
     }
@@ -406,7 +409,9 @@ class ItemImport implements ToCollection, WithHeadingRow, WithMultipleSheets
             return null;
         }
 
-        return $byLabel[$name] ?? $byCode[$name] ?? null;
+        $normalized = strtolower(trim($name));
+
+        return $byLabel[$normalized] ?? $byCode[$normalized] ?? null;
     }
 
     private function shouldSkipRow(array $values): bool

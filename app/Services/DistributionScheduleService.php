@@ -7,8 +7,10 @@ use App\Models\Entitlement;
 use App\Models\Faculty;
 use App\Models\Item;
 use App\Models\Student;
+use App\Models\StudentGeneration;
 use App\Models\StudentLevel;
 use App\Models\StudyProgram;
+use App\Services\Finance\EligibilityService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -174,20 +176,39 @@ class DistributionScheduleService
 
     public function getFormOptions(): array
     {
+        $faculties = Faculty::hydrate(
+            cache()->remember('faculties-all', 3600, fn () => Faculty::orderBy('name')->get()->toArray())
+        );
+
+        $rawPrograms = cache()->remember('study-programs-faculty', 3600, fn () => StudyProgram::with('faculty')
+            ->orderBy('name')
+            ->get()
+            ->map(function (StudyProgram $sp): array {
+                $attrs = $sp->getAttributes();
+                $attrs['_faculty'] = $sp->faculty?->getAttributes();
+
+                return $attrs;
+            })
+            ->all()
+        );
+
+        $studyPrograms = collect($rawPrograms)->map(function (array $row): StudyProgram {
+            $facultyAttrs = $row['_faculty'] ?? null;
+            unset($row['_faculty']);
+            $program = (new StudyProgram)->newFromBuilder($row);
+            if (is_array($facultyAttrs)) {
+                $program->setRelation('faculty', (new Faculty)->newFromBuilder($facultyAttrs));
+            }
+
+            return $program;
+        });
+
         return [
-            'faculties' => cache()->remember('faculties-all', 3600, fn () => Faculty::orderBy('name')->get()
-            ),
-            'studyPrograms' => cache()->remember('study-programs-faculty', 3600, fn () => StudyProgram::with('faculty')->orderBy('name')->get()
-            ),
+            'faculties' => $faculties,
+            'studyPrograms' => $studyPrograms,
+            'generations' => StudentGeneration::orderByDesc('code')->get(),
             'studentLevels' => StudentLevel::orderBy('kode')->get(),
-            'periods' => cache()->remember('schedule-periods', 3600, fn () => DistributionSchedule::whereNotNull('period')
-                ->distinct()
-                ->orderBy('period', 'desc')
-                ->pluck('period')
-                ->map(fn ($p) => (string) $p)
-                ->values()
-                ->toArray()
-            ),
+            'periods' => app(EligibilityService::class)->availablePeriods(),
         ];
     }
 }

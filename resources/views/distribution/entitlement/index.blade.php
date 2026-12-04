@@ -1,13 +1,13 @@
 <x-app-layout>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+    <div>
+        <div>
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 text-gray-900">
 
-                    <div class="flex items-center justify-between mb-6">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
                         <h3 class="text-lg font-semibold text-gray-800">Entitlements</h3>
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             <a href="{{ route('templates.download', 'hak_barang') }}" class="inline-flex items-center gap-1.5 px-3 py-2 border border-gray-300 rounded-md text-xs font-semibold text-gray-700 uppercase tracking-widest hover:bg-gray-50 transition">
                                 <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
@@ -26,21 +26,28 @@
 
                     <div x-data="serverTable('{{ route('distribution.entitlement.index') }}')">
 
-                        <div class="mb-4 flex items-center gap-3">
+                        <div class="mb-4 flex flex-wrap items-center gap-3">
                             <input type="text"
                                    x-model="search"
                                    @input.debounce.300ms="page=1; fetchData()"
                                    placeholder="Search..."
-                                   class="w-72 border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                                   class="w-full sm:w-72 border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             <select x-model="facultyId" @change="page=1; fetchData()"
-                                class="w-56 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                class="w-full sm:w-56 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                 <option value="">All Faculties</option>
                                 @foreach($faculties as $faculty)
                                     <option value="{{ $faculty->id }}">{{ $faculty->name }} ({{ $faculty->code }})</option>
                                 @endforeach
                             </select>
+                            <select x-model="generationId" @change="page=1; fetchData()"
+                                class="w-full sm:w-48 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                <option value="">Semua Angkatan</option>
+                                @foreach($generations as $gen)
+                                    <option value="{{ $gen->id }}">{{ $gen->label }} ({{ $gen->name }})</option>
+                                @endforeach
+                            </select>
                             <select x-model="isActive" @change="page=1; fetchData()"
-                                class="w-40 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                class="w-full sm:w-40 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                 <option value="">All Status</option>
                                 <option value="1">Active</option>
                                 <option value="0">Inactive</option>
@@ -52,6 +59,7 @@
                                 <thead class="bg-gray-50">
                                     <tr>
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">No</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Angkatan</th>
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Code</th>
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Description</th>
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>

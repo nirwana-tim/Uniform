@@ -49,11 +49,16 @@
     @endif
   </div>
 
-  @if(session('success') || session('error') || session('info'))
+  @if(session('success') || session('error') || session('warning') || session('info'))
+    @php
+      $flashType = session('success') ? 'success' : (session('error') ? 'danger' : (session('warning') ? 'warning' : 'info'));
+      $flashTitle = session('success') ? 'Berhasil' : (session('error') ? 'Gagal' : (session('warning') ? 'Perhatian' : 'Informasi'));
+      $flashMessage = session('success') ?? session('error') ?? session('warning') ?? session('info');
+    @endphp
     <div id="flash-message-data"
-         data-type="{{ session('success') ? 'success' : (session('error') ? 'warning' : 'info') }}"
-         data-title="{{ session('success') ? 'Berhasil' : (session('error') ? 'Perhatian' : 'Informasi') }}"
-         data-message="{{ session('success') ?? session('error') ?? session('info') }}"
+         data-type="{{ $flashType }}"
+         data-title="{{ $flashTitle }}"
+         data-message="{{ $flashMessage }}"
          style="display: none;"></div>
   @endif
 

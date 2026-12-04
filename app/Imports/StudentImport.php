@@ -10,6 +10,7 @@ use App\Models\StudentSizeItem;
 use App\Models\StudentSizeProfile;
 use App\Models\StudyProgram;
 use App\Models\User;
+use App\Services\CacheKeyRegistry;
 use App\Services\Master\GenerationResolverService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -73,6 +74,9 @@ class StudentImport implements ToCollection, WithMultipleSheets
             $this->persistSizes($records, $shirtItem, $shoeItem);
             $this->importedCount = count($records);
         });
+
+        CacheKeyRegistry::forgetStudentCounts();
+        CacheKeyRegistry::forgetAcademicStructure();
     }
 
     /**
@@ -240,7 +244,7 @@ class StudentImport implements ToCollection, WithMultipleSheets
     public function sheets(): array
     {
         return [
-            'Data' => new class($this) implements ToCollection
+            0 => new class($this) implements ToCollection
             {
                 public function __construct(private StudentImport $parent) {}
 
@@ -313,9 +317,13 @@ class StudentImport implements ToCollection, WithMultipleSheets
             $validator = Validator::make($record, [
                 'nim' => ['required', 'string', 'max:20'],
                 'name' => ['required', 'string', 'max:255'],
+                'gender' => ['required', 'in:L,P'],
                 'program' => ['required', 'string'],
                 'email_kampus' => ['nullable', 'email', 'max:255'],
                 'email_pribadi' => ['nullable', 'email', 'max:255'],
+            ], [
+                'gender.required' => 'Gender wajib diisi (L/P atau Laki-laki/Perempuan).',
+                'gender.in' => 'Gender harus Laki-laki (L) atau Perempuan (P).',
             ]);
 
             foreach ($validator->errors()->messages() as $attribute => $messages) {

@@ -7,9 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Foundation\Auth\User as Authenticatable;
 
-class Student extends Authenticatable
+class Student extends Model
 {
     use SoftDeletes;
 
@@ -84,9 +83,13 @@ class Student extends Authenticatable
         if (! $this->current_semester) {
             return '-';
         }
-        $sem = strtoupper($this->current_semester);
+        $sem = strtoupper(trim((string) $this->current_semester));
 
-        return 'Year '.substr($sem, 1, 1).' Sem '.substr($sem, 2, 1);
+        if (preg_match('/^Y(\d+)S(\d+)$/', $sem, $matches)) {
+            return 'Year '.$matches[1].' Sem '.$matches[2];
+        }
+
+        return $sem === 'GRADUATED' ? 'Graduated' : (string) $this->current_semester;
     }
 
     public static function generateEntitlementCode(Model $student): ?string
@@ -117,7 +120,32 @@ class Student extends Authenticatable
 
     public function eligibilityRecords(): HasOne
     {
-        return $this->hasOne(EligibilityRecord::class);
+        return $this->hasOne(EligibilityRecord::class)->latestOfMany('id');
+    }
+
+    public function eligibilities(): HasMany
+    {
+        return $this->hasMany(EligibilityRecord::class);
+    }
+
+    public function eligibilityForPeriod(?string $period): ?EligibilityRecord
+    {
+        if (! filled($period)) {
+            return $this->eligibilityRecords()->first();
+        }
+
+        if ($this->relationLoaded('eligibilities')) {
+            return $this->eligibilities->firstWhere('period', $period);
+        }
+
+        return $this->eligibilities()->where('period', $period)->first();
+    }
+
+    public function isEligibleForPeriod(?string $period): bool
+    {
+        $record = $this->eligibilityForPeriod($period);
+
+        return (bool) ($record?->is_eligible ?? false);
     }
 
     public function sizeProfile(): HasOne

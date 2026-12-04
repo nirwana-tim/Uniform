@@ -1,12 +1,12 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('Scan QR / Search Student') }}</h2>
         </div>
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-4xl mx-auto sm:px-6 lg:px-8">
+    <div>
+        <div>
 
             <div class="mb-4 flex items-center gap-4">
                 <div class="flex items-center gap-2 text-sm text-gray-600">
@@ -20,24 +20,20 @@
             </div>
 
             @if($activeSchedule)
-                <div class="mb-4 p-4 bg-blue-50 border border-blue-200 rounded-md">
-                    <p class="text-sm text-blue-700">
-                        <strong>Active Schedule:</strong> {{ $activeSchedule->name }}<br>
-                        <strong>Location:</strong> {{ $activeSchedule->location }}<br>
-                        @if($activeSchedule->start_time && $activeSchedule->end_time)
-                            <strong>Time:</strong> {{ $activeSchedule->start_time->format('H:i') }} - {{ $activeSchedule->end_time->format('H:i') }}<br>
-                        @endif
-                        @if($activeSchedule->session)
-                            <strong>Session:</strong> {{ $activeSchedule->session }}<br>
-                        @endif
-                    </p>
-                </div>
+                <x-alert type="info" :dismissible="false">
+                    <strong>Active Schedule:</strong> {{ $activeSchedule->name }}<br>
+                    <strong>Location:</strong> {{ $activeSchedule->location }}<br>
+                    @if($activeSchedule->start_time && $activeSchedule->end_time)
+                        <strong>Time:</strong> {{ $activeSchedule->start_time->format('H:i') }} - {{ $activeSchedule->end_time->format('H:i') }}<br>
+                    @endif
+                    @if($activeSchedule->session)
+                        <strong>Session:</strong> {{ $activeSchedule->session }}
+                    @endif
+                </x-alert>
             @else
-                <div class="mb-4 p-4 bg-yellow-50 border border-yellow-200 rounded-md">
-                    <p class="text-sm text-yellow-700">
-                        <strong>Warning:</strong> No active distribution schedule for today. Search a NIM below to select an expired schedule.
-                    </p>
-                </div>
+                <x-alert type="warning" :dismissible="false">
+                    <strong>Warning:</strong> No active distribution schedule for today. Search a NIM below to select an expired schedule.
+                </x-alert>
             @endif
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -144,11 +140,26 @@
                     aspectRatio: 1.0
                 },
                 function onScanSuccess(decodedText) {
-                    document.getElementById('scan-result').innerHTML =
-                        `<div class="p-4 bg-green-50 border border-green-200 rounded-md">
-<p class="text-sm text-green-700">QR detected: <strong>${decodedText}</strong></p>
-                             <p class="text-xs text-green-600 mt-1">Searching for student data...</p>
-                        </div>`;
+                    const scanResult = document.getElementById('scan-result');
+                    if (scanResult) {
+                        const box = document.createElement('div');
+                        box.className = 'p-4 bg-green-50 border border-green-200 rounded-md';
+
+                        const p1 = document.createElement('p');
+                        p1.className = 'text-sm text-green-700';
+                        p1.textContent = 'QR detected: ';
+                        const strong = document.createElement('strong');
+                        strong.textContent = decodedText;
+                        p1.appendChild(strong);
+
+                        const p2 = document.createElement('p');
+                        p2.className = 'text-xs text-green-600 mt-1';
+                        p2.textContent = 'Searching for student data...';
+
+                        box.appendChild(p1);
+                        box.appendChild(p2);
+                        scanResult.replaceChildren(box);
+                    }
 
                     html5QrCode.stop().then(() => {
                         const form = document.createElement('form');

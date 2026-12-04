@@ -25,11 +25,11 @@ class EmailNotification extends Model
 
     public function student(): BelongsTo
     {
-        return $this->belongsTo(Student::class);
+        return $this->belongsTo(Student::class)->withTrashed();
     }
 
     public function schedule(): BelongsTo
     {
-        return $this->belongsTo(DistributionSchedule::class, 'schedule_id');
+        return $this->belongsTo(DistributionSchedule::class, 'schedule_id')->withTrashed();
     }
 }

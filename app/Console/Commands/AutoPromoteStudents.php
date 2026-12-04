@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Student;
 use App\Models\StudentGeneration;
+use App\Services\CacheKeyRegistry;
 use App\Services\Master\StudentService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Cache;
@@ -74,7 +75,8 @@ class AutoPromoteStudents extends Command
             return self::SUCCESS;
         }
 
-        $studentIds = [];
+        $groupedStudentIds = [];
+        $totalEligible = 0;
         $previewRows = [];
 
         Student::with('generation')
@@ -88,7 +90,7 @@ class AutoPromoteStudents extends Command
                 }
             })
             ->whereIn('status', ['active', 'leave'])
-            ->chunk(100, function ($chunk) use ($targetLevelId, $dryRun, &$studentIds, &$previewRows) {
+            ->chunkById(100, function ($chunk) use ($targetLevelId, $dryRun, &$groupedStudentIds, &$totalEligible, &$previewRows) {
                 foreach ($chunk as $student) {
                     $next = $this->resolveNextSemester($student);
                     $genId = $this->resolveGenerationId($student, $targetLevelId, ! $dryRun);
@@ -105,7 +107,9 @@ class AutoPromoteStudents extends Command
                             $genId ?? 'auto',
                         );
                     } else {
-                        $studentIds[] = $student->id;
+                        $groupKey = (int) ($genId ?? 0);
+                        $groupedStudentIds[$groupKey][] = $student->id;
+                        $totalEligible++;
                     }
                 }
             });
@@ -119,19 +123,36 @@ class AutoPromoteStudents extends Command
             return self::SUCCESS;
         }
 
-        if (empty($studentIds)) {
+        if ($groupedStudentIds === []) {
+            if ($this->option('due')) {
+                Cache::forget($lockKey);
+            }
+
             $this->warn('No eligible students found for promotion.');
 
             return self::SUCCESS;
         }
 
         try {
-            DB::transaction(function () use ($studentIds, $targetLevelId) {
-                foreach (array_chunk($studentIds, 100) as $chunkIds) {
-                    $count = app(StudentService::class)->promoteStudents($chunkIds, $targetLevelId);
-                    $this->line(sprintf('  ✓ %d students promoted.', $count));
+            $promotedTotal = 0;
+
+            DB::transaction(function () use ($groupedStudentIds, &$promotedTotal) {
+                foreach ($groupedStudentIds as $genId => $ids) {
+                    $resolvedGenId = $genId > 0 ? $genId : null;
+
+                    foreach (array_chunk($ids, 100) as $chunkIds) {
+                        $count = app(StudentService::class)->promoteStudents($chunkIds, $resolvedGenId);
+                        $promotedTotal += $count;
+                        $this->line(sprintf('  ✓ %d students promoted.', $count));
+                    }
                 }
             });
+
+            if ($promotedTotal === 0 && $this->option('due')) {
+                Cache::forget($lockKey);
+            } else {
+                CacheKeyRegistry::forgetStudentCounts();
+            }
         } catch (\Throwable $e) {
             if ($this->option('due')) {
                 Cache::forget($lockKey);
@@ -140,7 +161,7 @@ class AutoPromoteStudents extends Command
             throw $e;
         }
 
-        $this->info(sprintf("\n%d students promoted successfully.", count($studentIds)));
+        $this->info(sprintf("\n%d students promoted successfully.", $totalEligible));
 
         return self::SUCCESS;
     }

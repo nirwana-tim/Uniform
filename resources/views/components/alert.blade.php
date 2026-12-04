@@ -8,7 +8,7 @@
     or auto from session:
     @if(session('success')) <x-alert type="success">{{ session('success') }}</x-alert> @endif
 --}}
-@props(['type' => 'success', 'dismissible' => true])
+@props(['type' => 'success', 'dismissible' => true, 'autoDismiss' => false])
 
 @php
 $config = [
@@ -41,11 +41,11 @@ $c = $config[$type] ?? $config['info'];
 @endphp
 
 <div x-data="{ show: true }" x-show="show"
-     x-init="setTimeout(() => show = false, 5000)"
+     @if($autoDismiss) x-init="setTimeout(() => show = false, 5000)" @endif
      x-transition:leave="transition ease-in duration-150"
      x-transition:leave-start="opacity-100"
      x-transition:leave-end="opacity-0"
-     class="flex items-start gap-3 p-4 mb-4 rounded-lg border {{ $c['bg'] }} {{ $c['text'] }}">
+     {{ $attributes->merge(['class' => "flex items-start gap-3 p-4 mb-4 rounded-lg border {$c['bg']} {$c['text']}"]) }}>
 
     {{-- Icon --}}
     <svg class="w-5 h-5 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">

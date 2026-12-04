@@ -12,6 +12,7 @@ use App\Models\ItemVariant;
 use App\Models\StockBalance;
 use App\Models\StockMovement;
 use App\Models\StockReceiveItem;
+use App\Services\CacheKeyRegistry;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -38,18 +39,29 @@ class ItemService
         }
 
         try {
-            $item = Item::create([
-                'base_code' => $code,
-                'code' => $code,
-                'name' => trim($name),
-                'gender' => $data['gender'],
-                'category_id' => $data['category_id'],
-                'type_id' => $data['type_id'] ?? null,
-                'department_id' => $data['department_id'] ?? null,
-                'unit' => $data['unit'] ?? 'pcs',
-                'selling_price' => $data['selling_price'] ?? 0,
-                'hpp' => $data['hpp'] ?? 0,
-            ]);
+            return DB::transaction(function () use ($data, $code, $name, $sizes) {
+                $item = Item::create([
+                    'base_code' => $code,
+                    'code' => $code,
+                    'name' => trim($name),
+                    'gender' => $data['gender'],
+                    'category_id' => $data['category_id'],
+                    'type_id' => $data['type_id'] ?? null,
+                    'department_id' => $data['department_id'] ?? null,
+                    'unit' => $data['unit'] ?? 'pcs',
+                    'selling_price' => $data['selling_price'] ?? 0,
+                    'hpp' => $data['hpp'] ?? 0,
+                ]);
+
+                $skusToCreate = $sizes->map(fn ($size) => $code.'-'.$size->code)->toArray();
+                ItemVariant::whereNull('item_id')->whereIn('sku', $skusToCreate)->delete();
+
+                $this->insertMissingVariants($item, $sizes, $code, false);
+
+                CacheKeyRegistry::forgetReportLookup();
+
+                return $item;
+            });
         } catch (QueryException $e) {
             if (str_contains($e->getMessage(), 'Duplicate entry')) {
                 throw ValidationException::withMessages([
@@ -58,60 +70,52 @@ class ItemService
             }
             throw $e;
         }
-
-        $skusToCreate = $sizes->map(fn ($size) => $code.'-'.$size->code)->toArray();
-        ItemVariant::whereNull('item_id')->whereIn('sku', $skusToCreate)->delete();
-
-        $this->insertMissingVariants($item, $sizes, $code, false);
-
-        return $item;
     }
 
     public function update(Item $item, array $data): Item
     {
-        $old = $item->toArray();
+        return DB::transaction(function () use ($item, $data) {
+            $old = $item->toArray();
 
-        $category = ItemCategory::findOrFail($data['category_id']);
-        $type = ! empty($data['type_id']) ? ItemType::findOrFail($data['type_id']) : null;
-        $department = ! empty($data['department_id']) ? ItemDepartment::findOrFail($data['department_id']) : null;
-        $sizes = ItemSize::whereIn('id', $data['size_ids'])->get();
+            $category = ItemCategory::findOrFail($data['category_id']);
+            $type = ! empty($data['type_id']) ? ItemType::findOrFail($data['type_id']) : null;
+            $department = ! empty($data['department_id']) ? ItemDepartment::findOrFail($data['department_id']) : null;
+            $sizes = ItemSize::whereIn('id', $data['size_ids'])->get();
 
-        $genderLabels = ['L' => 'Laki - Laki', 'P' => 'Perempuan', 'U' => 'Unisex'];
+            $genderLabels = ['L' => 'Laki - Laki', 'P' => 'Perempuan', 'U' => 'Unisex'];
 
-        $newCode = $category->code.'-'.$data['gender'].'-'.($type?->code ?? 'XX').'-'.($department?->code ?? '00');
-        $newName = trim($category->label.' '.($genderLabels[$data['gender']] ?? '').' '.($type?->label ?? '').' '.($department?->label ?? ''));
+            $newCode = $category->code.'-'.$data['gender'].'-'.($type?->code ?? 'XX').'-'.($department?->code ?? '00');
+            $newName = trim($category->label.' '.($genderLabels[$data['gender']] ?? '').' '.($type?->label ?? '').' '.($department?->label ?? ''));
 
-        if ($newCode !== $item->code && Item::where('code', $newCode)->exists()) {
-            throw ValidationException::withMessages([
-                'category_id' => "Item dengan kode {$newCode} sudah ada.",
-            ]);
-        }
-
-        $updateData = $data;
-        $updateData['code'] = $newCode;
-        $updateData['base_code'] = $newCode;
-        $updateData['name'] = $newName;
-        unset($updateData['size_ids']);
-
-        $item->update($updateData);
-
-        if ($newCode !== $old['code']) {
-            $quotedCode = DB::connection()->getPdo()->quote($newCode);
-
-            DB::table('item_variants')
-                ->where('item_id', $item->id)
-                ->update([
-                    'sku' => DB::raw("CONCAT({$quotedCode}, '-', size)"),
-                    'updated_at' => now(),
+            if ($newCode !== $item->code && Item::where('code', $newCode)->exists()) {
+                throw ValidationException::withMessages([
+                    'category_id' => "Item dengan kode {$newCode} sudah ada.",
                 ]);
-        }
+            }
 
-        $skusToCreate = $sizes->map(fn ($size) => $newCode.'-'.$size->code)->toArray();
-        ItemVariant::whereNull('item_id')->whereIn('sku', $skusToCreate)->delete();
+            $updateData = $data;
+            $updateData['code'] = $newCode;
+            $updateData['base_code'] = $newCode;
+            $updateData['name'] = $newName;
+            unset($updateData['size_ids']);
 
-        $this->insertMissingVariants($item, $sizes, $newCode);
+            $item->update($updateData);
 
-        return $item;
+            if ($newCode !== $old['code']) {
+                $item->variants()->get()->each(function (ItemVariant $variant) use ($newCode) {
+                    $variant->update(['sku' => $newCode.'-'.$variant->size]);
+                });
+            }
+
+            $skusToCreate = $sizes->map(fn ($size) => $newCode.'-'.$size->code)->toArray();
+            ItemVariant::whereNull('item_id')->whereIn('sku', $skusToCreate)->delete();
+
+            $this->insertMissingVariants($item, $sizes, $newCode);
+
+            CacheKeyRegistry::forgetReportLookup();
+
+            return $item;
+        });
     }
 
     private function insertMissingVariants(Item $item, Collection $sizes, string $code, bool $checkExisting = true): void
@@ -168,5 +172,7 @@ class ItemService
             $item->variants()->delete();
             $item->delete();
         });
+
+        CacheKeyRegistry::forgetReportLookup();
     }
 }

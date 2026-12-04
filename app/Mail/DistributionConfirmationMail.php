@@ -24,7 +24,7 @@ class DistributionConfirmationMail extends Mailable
         $student = $this->transaction->student;
 
         return new Envelope(
-            subject: 'Konfirmasi Pengambilan Seragam — '.$student->name,
+            subject: 'Konfirmasi Pengambilan Seragam — '.($student?->name ?? 'Mahasiswa'),
         );
     }
 

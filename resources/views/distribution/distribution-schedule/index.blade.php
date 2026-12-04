@@ -1,7 +1,7 @@
 <x-app-layout>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+    <div>
+        <div>
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 text-gray-900">
 
@@ -10,7 +10,7 @@
                         <a href="{{ route('distribution.distribution-schedule.create') }}" class="inline-flex items-center px-4 py-2 bg-primary-700 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-primary-800 focus:bg-primary-800 active:bg-primary-900 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition ease-in-out duration-150">{{ __('+ Add Schedule') }}</a>
                     </div>
 
-                    <div x-data="serverTable('{{ route('distribution.distribution-schedule.index') }}')">
+                    <div x-data="serverTable('{{ route('distribution.distribution-schedule.index') }}', { period: @js(request('period', '')) })">
 
                         <div class="mb-4 space-y-3">
                             <div>
@@ -18,28 +18,28 @@
                                        x-model="search"
                                        @input.debounce.300ms="page=1; fetchData()"
                                        placeholder="Search..."
-                                       class="w-72 border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                                       class="w-full sm:w-72 border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
                             </div>
-                            <div class="flex items-center gap-3">
+                            <div class="flex flex-wrap items-center gap-3">
                                 <select x-model="period" @change="page=1; fetchData()"
-                                    class="w-48 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
-                                    <option value="">All Periods</option>
+                                    class="w-full sm:w-48 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                    <option value="">{{ blank($periods) ? 'Periode SY (-)' : 'All Periods' }}</option>
                                     @foreach($periods as $p)
                                         <option value="{{ $p }}">{{ $p }}</option>
                                     @endforeach
                                 </select>
                                 <select x-model="facultyId" @change="page=1; fetchData()"
-                                    class="w-56 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                    class="w-full sm:w-56 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                     <option value="">All Faculties</option>
                                     @foreach($faculties as $f)
                                         <option value="{{ $f->id }}">{{ $f->name }}</option>
                                     @endforeach
                                 </select>
                                 <select x-model="studyProgramId" @change="page=1; fetchData()"
-                                    class="w-56 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                    class="w-full sm:w-56 border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
                                     <option value="">All Study Programs</option>
                                     @foreach($studyPrograms as $sp)
-                                        <option value="{{ $sp->id }}">{{ $sp->faculty->code }} - {{ $sp->name }}</option>
+                                        <option value="{{ $sp->id }}">{{ $sp->faculty?->code ?? '-' }} - {{ $sp->name }}</option>
                                     @endforeach
                                 </select>
                             </div>

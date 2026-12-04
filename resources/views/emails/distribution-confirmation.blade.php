@@ -47,9 +47,9 @@
             </p>
 
             <div class="info-box">
-                <div class="row"><span class="label">Jadwal</span><span class="value">{{ $schedule->name }}</span></div>
-                <div class="row"><span class="label">Tanggal</span><span class="value">{{ \Carbon\Carbon::parse($transaction->pickup_time)->format('d M Y H:i') }}</span></div>
-                @if($schedule->location)
+                <div class="row"><span class="label">Jadwal</span><span class="value">{{ $schedule?->name ?? '-' }}</span></div>
+                <div class="row"><span class="label">Tanggal</span><span class="value">{{ $transaction->pickup_time ? \Carbon\Carbon::parse($transaction->pickup_time)->format('d M Y H:i') : '-' }}</span></div>
+                @if($schedule?->location)
                 <div class="row"><span class="label">Lokasi</span><span class="value">{{ $schedule->location }}</span></div>
                 @endif
             </div>

@@ -8,9 +8,12 @@ use App\Models\StockOpnameItem;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException as IlluminateValidationException;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\WithValidation;
+use Maatwebsite\Excel\Validators\Failure;
+use Maatwebsite\Excel\Validators\ValidationException;
 
 class StockOpnameImport implements ToCollection, WithHeadingRow, WithValidation
 {
@@ -71,26 +74,37 @@ class StockOpnameImport implements ToCollection, WithHeadingRow, WithValidation
                 ->keyBy(fn (StockBalance $balance): string => $balance->item_id.'-'.$balance->variant_id);
 
             $now = now();
-            $upserts = [];
+            $upsertsByKey = [];
+            $failures = [];
 
-            foreach ($rows as $row) {
+            foreach ($rows as $index => $row) {
                 $item = $items->get($row['kode_barang'] ?? null);
                 if (! $item) {
                     continue;
                 }
 
                 $variantLabel = trim((string) ($row['varian_ukuran'] ?? ''));
+                $variantLabelLower = strtolower($variantLabel);
                 $variant = $item->variants->first(
-                    fn ($candidate) => $candidate->size_label === $variantLabel || $candidate->size === $variantLabel
+                    fn ($candidate) => strtolower((string) $candidate->size_label) === $variantLabelLower
+                        || strtolower((string) $candidate->size) === $variantLabelLower
                 );
 
                 if (! $variant) {
+                    $failures[] = new Failure(
+                        (int) $index + 1,
+                        'varian_ukuran',
+                        ["Varian ukuran '{$variantLabel}' tidak ditemukan pada barang {$item->code}."],
+                        $row instanceof Collection ? $row->toArray() : (array) $row
+                    );
+
                     continue;
                 }
 
                 $balance = $balances->get($item->id.'-'.$variant->id);
+                $dedupeKey = $this->stockOpnameId.'-'.$item->id.'-'.$variant->id;
 
-                $upserts[] = [
+                $upsertsByKey[$dedupeKey] = [
                     'stock_opname_id' => $this->stockOpnameId,
                     'item_id' => $item->id,
                     'variant_id' => $variant->id,
@@ -99,9 +113,17 @@ class StockOpnameImport implements ToCollection, WithHeadingRow, WithValidation
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
-
-                $this->importedCount++;
             }
+
+            if ($failures !== []) {
+                throw new ValidationException(
+                    IlluminateValidationException::withMessages([]),
+                    $failures
+                );
+            }
+
+            $upserts = array_values($upsertsByKey);
+            $this->importedCount = count($upserts);
 
             if ($upserts !== []) {
                 StockOpnameItem::upsert(

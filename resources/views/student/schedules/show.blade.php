@@ -85,7 +85,9 @@
               @endforeach
             @else
               <!-- Default Mock Attachments from Prototype -->
-              <div onclick="showAppModal({ title: 'Informasi Lokasi', message: 'Denah lokasi pengambilan: {{ $schedule->location ?: 'Faculty Lounge' }}. Silakan ikuti arahan petugas di tempat.', type: 'info' });" class="attachment-card" style="cursor: pointer;">
+              <div data-location="{{ $schedule->location ?: 'Faculty Lounge' }}"
+                   onclick="showAppModal({ title: 'Informasi Lokasi', message: 'Denah lokasi pengambilan: ' + this.dataset.location + '. Silakan ikuti arahan petugas di tempat.', type: 'info' });"
+                   class="attachment-card" style="cursor: pointer;">
                 <i class="fa-solid fa-location-dot attachment-icon" style="color: var(--primary);"></i>
                 <div class="attachment-info">
                   <span class="attachment-name">Informasi Ruangan</span>

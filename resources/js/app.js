@@ -20,7 +20,7 @@ window.loadChart = () => import('chart.js/auto').then(m => {
 
 window.activeControllers = [];
 
-Alpine.data('serverTable', (url) => ({
+Alpine.data('serverTable', (url, initial = {}) => ({
     search: '',
     page: 1,
     perPage: 20,
@@ -29,6 +29,7 @@ Alpine.data('serverTable', (url) => ({
     generationId: '',
     isActive: '',
     period: '',
+    academicYear: '',
     category: '',
     gender: '',
     type: '',
@@ -41,6 +42,7 @@ Alpine.data('serverTable', (url) => ({
     loading: false,
     _abortController: null,
     _searchTimeout: null,
+    ...initial,
     init() {
         const tbody = this.$el.querySelector('[x-html="tableHtml"]');
         const pag = this.$el.querySelector('[x-html="paginationHtml"]');
@@ -69,6 +71,7 @@ Alpine.data('serverTable', (url) => ({
         if (this.generationId) params.generation_id = this.generationId;
         if (this.isActive !== '') params.is_active = this.isActive;
         if (this.period !== '') params.period = this.period;
+        if (this.academicYear !== '') params.academic_year = this.academicYear;
         if (this.category !== '') params.category = this.category;
         if (this.gender !== '') params.gender = this.gender;
         if (this.type !== '') params.type = this.type;
@@ -307,7 +310,7 @@ document.addEventListener('alpine:init', () => {
             '<input type="password" name="password" required autocomplete="new-password" class="w-full px-4 h-12 bg-surface-container-low border border-black/[0.08] rounded-xl font-body-md text-body-md text-on-background placeholder-secondary/50 focus:border-primary focus:ring-2 focus:ring-primary/10 transition-colors"></div>' +
             '<div><label class="block font-label-md text-label-md text-secondary mb-2">Konfirmasi Password Baru</label>' +
             '<input type="password" name="password_confirmation" required autocomplete="new-password" class="w-full px-4 h-12 bg-surface-container-low border border-black/[0.08] rounded-xl font-body-md text-body-md text-on-background placeholder-secondary/50 focus:border-primary focus:ring-2 focus:ring-primary/10 transition-colors"></div>' +
-            '<button type="submit" class="close-sheet w-full h-12 rounded-full bg-primary text-white font-headline-sm text-headline-sm shadow-button active:scale-[0.98] transition-transform duration-200">Simpan</button>' +
+            '<button type="submit" class="w-full h-12 rounded-full bg-primary text-white font-headline-sm text-headline-sm shadow-button active:scale-[0.98] transition-transform duration-200">Simpan</button>' +
             '</form></div>';
     };
 

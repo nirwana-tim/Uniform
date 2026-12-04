@@ -3,9 +3,9 @@
 namespace App\Http\Controllers\Profile;
 
 use App\Http\Controllers\Controller;
-use App\Models\OtpCode;
 use App\Models\Student;
 use App\Services\Master\StudentService;
+use App\Services\OtpService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,7 +19,8 @@ class EmailController extends Controller
     private const PASSWORD_VERIFICATION_TTL_MINUTES = 10;
 
     public function __construct(
-        protected StudentService $studentService
+        protected StudentService $studentService,
+        protected OtpService $otpService,
     ) {}
 
     public function showChangeForm(): View
@@ -72,21 +73,7 @@ class EmailController extends Controller
             return back()->withErrors(['email_pribadi' => 'Email sama dengan email yang sudah tersimpan.']);
         }
 
-        OtpCode::where('user_id', $user->id)
-            ->whereNull('used_at')
-            ->where('expires_at', '>', now())
-            ->update(['used_at' => now()]);
-
-        $code = str_pad(random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-
-        OtpCode::create([
-            'user_id' => $user->id,
-            'nim' => $student->nim,
-            'email' => $request->input('email_pribadi'),
-            'code' => hash_hmac('sha256', $code, (string) config('app.key')),
-            'type' => 'email_pribadi_change',
-            'expires_at' => now()->addMinutes(10),
-        ]);
+        $code = $this->otpService->issue($user, $student->nim, $request->input('email_pribadi'), 'email_pribadi_change');
 
         try {
             Mail::raw(
@@ -96,7 +83,13 @@ class EmailController extends Controller
                         ->subject('Verifikasi Email Pribadi - UniStock');
                 }
             );
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            Log::warning('Gagal kirim OTP perubahan email pribadi', [
+                'user_id' => $user->id,
+                'student_id' => $student->id,
+                'error' => $e->getMessage(),
+            ]);
+
             return back()->with('warning', 'Gagal mengirim email verifikasi. Coba lagi nanti.');
         }
 
@@ -107,8 +100,13 @@ class EmailController extends Controller
             ->with('success', 'Kode OTP telah dikirim ke email baru Anda.');
     }
 
-    public function showOtpForm(): View
+    public function showOtpForm(): View|RedirectResponse
     {
+        if (! session('pending_email_pribadi')) {
+            return redirect()->route('profile.email.change')
+                ->withErrors(['error' => 'Sesi verifikasi tidak ditemukan. Silakan mulai ulang.']);
+        }
+
         return view('profile.email.verify-otp', [
             'email' => session('pending_email_pribadi'),
         ]);
@@ -129,61 +127,43 @@ class EmailController extends Controller
                 ->withErrors(['error' => 'Sesi tidak valid. Silakan mulai ulang.']);
         }
 
-        $attempts = (int) session('otp_attempts_change', 0);
-        $recentOtp = OtpCode::where('user_id', $user->id)
-            ->where('email', $pendingEmail)
-            ->where('type', 'email_pribadi_change')
-            ->whereNull('used_at')
-            ->latest()
-            ->first();
+        $result = $this->otpService->verify($user, $pendingEmail, 'email_pribadi_change', $request->input('code'));
 
-        if ($attempts >= 5 || ($recentOtp && $recentOtp->attempts >= 5)) {
+        if ($result === 'locked') {
             session()->forget(['pending_email_pribadi', 'otp_attempts_change', 'email_change_verified_at']);
-            OtpCode::where('user_id', $user->id)->whereNull('used_at')->update(['used_at' => now()]);
 
             return redirect()->route('profile.email.change')
                 ->withErrors(['error' => 'Terlalu banyak percobaan. Silakan kirim ulang OTP.']);
         }
 
-        $otp = OtpCode::where('user_id', $user->id)
-            ->where('email', $pendingEmail)
-            ->where('code', hash_hmac('sha256', $request->input('code'), (string) config('app.key')))
-            ->where('type', 'email_pribadi_change')
-            ->whereNull('used_at')
-            ->where('expires_at', '>', now())
-            ->latest()
-            ->first();
-
-        if (! $otp) {
-            if ($recentOtp) {
-                $recentOtp->increment('attempts');
-            }
-            session(['otp_attempts_change' => $attempts + 1]);
+        if ($result !== 'verified') {
+            session(['otp_attempts_change' => (int) session('otp_attempts_change', 0) + 1]);
 
             return back()->withErrors(['code' => 'Kode OTP tidak valid atau sudah kedaluwarsa.']);
         }
 
-        $otp->update(['used_at' => now()]);
         session()->forget(['pending_email_pribadi', 'otp_attempts_change', 'email_change_verified_at']);
 
         $oldEmail = $student->email_pribadi;
 
         $this->studentService->updateEmailPribadi($student, $pendingEmail);
 
-        try {
-            Mail::raw(
-                "Email pribadi akun UniStock Anda telah diubah dari {$oldEmail} menjadi {$pendingEmail}.\n\nJika ini bukan Anda, segera hubungi admin.",
-                function ($message) use ($oldEmail) {
-                    $message->to($oldEmail)
-                        ->subject('Pemberitahuan Perubahan Email - UniStock');
-                }
-            );
-        } catch (\Exception $e) {
-            Log::warning('Gagal kirim notifikasi perubahan email', [
-                'student_id' => $student->id,
-                'old_email' => $oldEmail,
-                'error' => $e->getMessage(),
-            ]);
+        if (filled($oldEmail)) {
+            try {
+                Mail::raw(
+                    "Email pribadi akun UniStock Anda telah diubah dari {$oldEmail} menjadi {$pendingEmail}.\n\nJika ini bukan Anda, segera hubungi admin.",
+                    function ($message) use ($oldEmail) {
+                        $message->to($oldEmail)
+                            ->subject('Pemberitahuan Perubahan Email - UniStock');
+                    }
+                );
+            } catch (\Throwable $e) {
+                Log::warning('Gagal kirim notifikasi perubahan email', [
+                    'student_id' => $student->id,
+                    'old_email' => $oldEmail,
+                    'error' => $e->getMessage(),
+                ]);
+            }
         }
 
         return redirect()->route('profile.edit')

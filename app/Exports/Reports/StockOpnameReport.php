@@ -70,13 +70,13 @@ class StockOpnameReport extends BaseExport implements FromQuery, WithChunkReadin
 
         return [
             $this->row,
-            $item->item_code,
-            $item->item_name,
-            $item->variant_size ?? '-',
+            $this->sanitizeCell($item->item_code),
+            $this->sanitizeCell($item->item_name),
+            $this->sanitizeCell($item->variant_size ?? '-'),
             $item->system_quantity,
             $item->physical_quantity,
             $item->variance,
-            $item->notes ?? '',
+            $this->sanitizeCell($item->notes ?? ''),
         ];
     }
 
@@ -88,7 +88,7 @@ class StockOpnameReport extends BaseExport implements FromQuery, WithChunkReadin
         $lastRow = $dataStart + $this->row - 1;
 
         $this->setTitle($sheet, 'LAPORAN STOK OPNAME', $colCount);
-        $this->setSubtitle($sheet, 'Periode: '.($this->stockOpname->period ?? $this->stockOpname->opname_date->format('d/m/Y'))
+        $this->setSubtitle($sheet, 'Periode: '.($this->stockOpname->period ?? $this->stockOpname->opname_date?->format('d/m/Y') ?? '-')
             .' | '.$this->stockOpname->reference_number, $colCount);
 
         $this->applyHeaderStyle($sheet, $headerRow, $colCount);

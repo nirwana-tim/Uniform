@@ -5,13 +5,28 @@
  * - Layar Tablet & Desktop (>= 768px): Modal dialog mengambang di tengah layar (Centered Dialog)
  */
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+}
+
 export function showAppModal(options) {
   const opts = typeof options === 'string' ? { message: options } : (options || {});
-  const message = opts.message || 'Operasi berhasil diproses.';
-  const type = opts.type || 'success';
-  const title = opts.title || (type === 'info' ? 'Informasi' : (type === 'warning' ? 'Perhatian' : 'Berhasil!'));
-  const confirmText = opts.confirmText || 'Oke, Mengerti';
-  const cancelText = opts.cancelText || null;
+  const rawType = opts.type || 'success';
+  const type = rawType === 'error' ? 'danger' : rawType;
+  const defaultTitle = type === 'info'
+    ? 'Informasi'
+    : (type === 'warning'
+        ? 'Perhatian'
+        : (type === 'danger' ? 'Gagal' : 'Berhasil!'));
+  const message = escapeHtml(opts.message || 'Operasi berhasil diproses.');
+  const title = escapeHtml(opts.title || defaultTitle);
+  const confirmText = escapeHtml(opts.confirmText || 'Oke, Mengerti');
+  const cancelText = opts.cancelText ? escapeHtml(opts.cancelText) : null;
   const onCancel = opts.onCancel || null;
   const onConfirm = opts.onConfirm || null;
 
@@ -32,15 +47,14 @@ export function showAppModal(options) {
     document.body.appendChild(card);
   }
 
-  const iconHtml = type === 'info' 
-    ? '<i class="fa-solid fa-circle-info"></i>' 
-    : (type === 'warning' 
-        ? '<i class="fa-solid fa-triangle-exclamation"></i>' 
-        : (type === 'question' 
-            ? '<i class="fa-solid fa-shirt"></i>' 
-            : (type === 'danger' 
-                ? '<i class="fa-solid fa-arrow-right-from-bracket"></i>' 
-                : '<i class="fa-solid fa-circle-check"></i>')));
+  const iconSvgMap = {
+    info: '<svg width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+    warning: '<svg width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>',
+    question: '<svg width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+    danger: '<svg width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+    success: '<svg width="28" height="28" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>',
+  };
+  const iconHtml = iconSvgMap[type] || iconSvgMap.success;
 
   const confirmBtnClass = type === 'danger' ? 'alert-modal-btn-danger' : 'alert-modal-btn-confirm';
 
@@ -131,6 +145,10 @@ if (typeof window !== 'undefined') {
   window.showAppModal = showAppModal;
   window.confirmLogout = confirmLogout;
   window.alert = function(message) {
-    showAppModal({ message: String(message) });
+    showAppModal({
+      type: 'warning',
+      title: 'Perhatian',
+      message: String(message),
+    });
   };
 }

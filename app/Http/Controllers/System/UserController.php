@@ -21,7 +21,8 @@ class UserController extends Controller
     {
         $query = $this->userService->manageableQuery()->with('roles');
 
-        if ($role = $request->input('role')) {
+        $role = $request->input('role');
+        if (is_string($role) && in_array($role, $this->userService->allowedRoles(), true)) {
             $query->role($role);
         }
 

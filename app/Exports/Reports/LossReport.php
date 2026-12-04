@@ -3,6 +3,7 @@
 namespace App\Exports\Reports;
 
 use App\Exports\BaseExport;
+use App\Models\StockOpname;
 use App\Models\StockOpnameItem;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -32,26 +33,47 @@ class LossReport extends BaseExport implements FromCollection, WithCustomStartCe
 
     public function collection(): Collection
     {
+        $fifoMovementSub = DB::table('stock_movements')
+            ->select(
+                'reference_id',
+                'item_id',
+                'variant_id',
+                DB::raw('SUM(quantity * hpp) / NULLIF(SUM(quantity), 0) as fifo_hpp')
+            )
+            ->where('reference_type', StockOpname::class)
+            ->where('type', 'OUT')
+            ->whereNull('deleted_at')
+            ->groupBy('reference_id', 'item_id', 'variant_id');
+
         $query = StockOpnameItem::select(
             'items.name as item_name',
             'item_categories.label as category_name',
             'item_categories.code as category_code',
-            'items.hpp',
+            DB::raw('COALESCE(AVG(NULLIF(fifo_mov.fifo_hpp, 0)), AVG(NULLIF(stock_balances.last_hpp, 0)), MAX(items.hpp), 0) as hpp'),
             DB::raw('SUM(CASE WHEN (stock_opname_items.physical_quantity - stock_opname_items.system_quantity) < 0 THEN (stock_opname_items.system_quantity - stock_opname_items.physical_quantity) ELSE 0 END) as qty_loss'),
             DB::raw('SUM(CASE WHEN (stock_opname_items.physical_quantity - stock_opname_items.system_quantity) > 0 THEN (stock_opname_items.physical_quantity - stock_opname_items.system_quantity) ELSE 0 END) as qty_surplus'),
             DB::raw('COUNT(DISTINCT stock_opname_items.stock_opname_id) as opname_count')
         )
             ->join('items', 'stock_opname_items.item_id', '=', 'items.id')
             ->leftJoin('item_categories', 'items.category_id', '=', 'item_categories.id')
-            ->groupBy('items.id', 'items.name', 'item_categories.label', 'item_categories.code', 'items.hpp')
+            ->leftJoinSub($fifoMovementSub, 'fifo_mov', function ($join) {
+                $join->on('fifo_mov.reference_id', '=', 'stock_opname_items.stock_opname_id')
+                    ->on('fifo_mov.item_id', '=', 'stock_opname_items.item_id')
+                    ->on('fifo_mov.variant_id', '=', 'stock_opname_items.variant_id');
+            })
+            ->leftJoin('stock_balances', function ($join) {
+                $join->on('stock_balances.item_id', '=', 'stock_opname_items.item_id')
+                    ->on('stock_balances.variant_id', '=', 'stock_opname_items.variant_id');
+            })
+            ->whereHas('stockOpname', function ($q) {
+                $q->where('status', 'approved');
+                if ($this->period) {
+                    $q->where('period', $this->period);
+                }
+            })
+            ->groupBy('items.id', 'items.name', 'item_categories.label', 'item_categories.code')
             ->orderBy('item_categories.code')
             ->orderBy('items.name');
-
-        if ($this->period) {
-            $query->whereHas('stockOpname', function ($q) {
-                $q->where('period', $this->period);
-            });
-        }
 
         if ($this->category) {
             $query->where('item_categories.code', $this->category);
@@ -66,7 +88,7 @@ class LossReport extends BaseExport implements FromCollection, WithCustomStartCe
             'No',
             'Item / Kategori',
             'QTY Loss',
-            'Harga Satuan (Rp)',
+            'HPP Satuan (Rp)',
             'Total Loss (Rp)',
             'QTY Surplus',
             'Total Surplus (Rp)',
@@ -85,7 +107,7 @@ class LossReport extends BaseExport implements FromCollection, WithCustomStartCe
 
         return [
             $this->row,
-            $item->item_name.' ('.($item->category_name ?? '-').')',
+            $this->sanitizeCell($item->item_name.' ('.($item->category_name ?? '-').')'),
             $item->qty_loss,
             $hpp,
             $totalLoss,

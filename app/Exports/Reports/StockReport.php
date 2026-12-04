@@ -39,6 +39,16 @@ class StockReport extends BaseExport implements FromQuery, WithChunkReading, Wit
             )
             ->groupBy('item_id', 'variant_id');
 
+        $fifoValuation = DB::table('stock_batches')
+            ->select(
+                'item_id',
+                'variant_id',
+                DB::raw('SUM(quantity_remaining * unit_hpp) as fifo_value')
+            )
+            ->where('quantity_remaining', '>', 0)
+            ->whereNull('deleted_at')
+            ->groupBy('item_id', 'variant_id');
+
         $query = StockBalance::with('item.category', 'item.variants', 'variant')
             ->join('items', 'stock_balances.item_id', '=', 'items.id')
             ->leftJoin('item_variants', 'stock_balances.variant_id', '=', 'item_variants.id')
@@ -46,6 +56,10 @@ class StockReport extends BaseExport implements FromQuery, WithChunkReading, Wit
             ->leftJoinSub($movementTotals, 'mv', function ($join) {
                 $join->on('stock_balances.item_id', '=', 'mv.item_id')
                     ->on('stock_balances.variant_id', '=', 'mv.variant_id');
+            })
+            ->leftJoinSub($fifoValuation, 'fb', function ($join) {
+                $join->on('stock_balances.item_id', '=', 'fb.item_id')
+                    ->on('stock_balances.variant_id', '=', 'fb.variant_id');
             })
             ->select(
                 'stock_balances.*',
@@ -58,7 +72,8 @@ class StockReport extends BaseExport implements FromQuery, WithChunkReading, Wit
                 'item_categories.code as category_code',
                 'item_variants.size as variant_size',
                 'mv.total_in',
-                'mv.total_out'
+                'mv.total_out',
+                'fb.fifo_value'
             )
             ->orderBy('item_categories.code')
             ->orderBy('items.name')
@@ -100,21 +115,26 @@ class StockReport extends BaseExport implements FromQuery, WithChunkReading, Wit
     public function map($balance): array
     {
         $this->row++;
-        $totalIn = $balance->total_in ?? 0;
-        $totalOut = $balance->total_out ?? 0;
+        $totalIn = (int) ($balance->total_in ?? 0);
+        $totalOut = (int) ($balance->total_out ?? 0);
+        $endingQty = (int) ($balance->quantity ?? 0);
+        $openingQty = max(0, $endingQty - $totalIn + $totalOut);
+        $stockValue = $balance->fifo_value !== null
+            ? (float) $balance->fifo_value
+            : ($endingQty * (float) ($balance->last_hpp ?? 0));
 
         return [
             $this->row,
-            $balance->item_code,
-            $balance->item_name,
-            $balance->category_name ?? '-',
-            $balance->gender ?? '-',
-            $balance->variant_size ?? '-',
-            $balance->quantity,
+            $this->sanitizeCell($balance->item_code),
+            $this->sanitizeCell($balance->item_name),
+            $this->sanitizeCell($balance->category_name ?? '-'),
+            $this->sanitizeCell($balance->gender ?? '-'),
+            $this->sanitizeCell($balance->variant_size ?? '-'),
+            $openingQty,
             $totalIn,
             $totalOut,
-            $balance->quantity,
-            $balance->quantity * ($balance->last_hpp ?? 0),
+            $endingQty,
+            $stockValue,
         ];
     }
 

@@ -4,6 +4,7 @@ namespace App\Imports;
 
 use App\Models\Item;
 use App\Models\ItemPrice;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -12,6 +13,7 @@ use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Validators\Failure;
 use Maatwebsite\Excel\Validators\ValidationException;
+use PhpOffice\PhpSpreadsheet\Shared\Date;
 
 class ItemPriceImport implements ToCollection, WithHeadingRow
 {
@@ -47,7 +49,8 @@ class ItemPriceImport implements ToCollection, WithHeadingRow
             $itemIds = Item::query()->whereIn('code', $codes)->pluck('id', 'code');
 
             $now = now();
-            $rows = [];
+            $rowsWithHpp = [];
+            $rowsWithoutHpp = [];
 
             foreach ($records as $record) {
                 $itemId = $itemIds[$record['kode_barang']] ?? null;
@@ -55,25 +58,41 @@ class ItemPriceImport implements ToCollection, WithHeadingRow
                     continue;
                 }
 
-                $effectiveDate = $this->resolveEffectiveDate($record['tahun_akademik'] ?? null);
+                $effectiveDate = $record['tanggal_efektif']
+                    ?: $this->resolveEffectiveDate($record['tahun_akademik'] ?? null);
 
-                $rows[] = [
+                $rowData = [
                     'item_id' => $itemId,
+                    'academic_year' => $record['tahun_akademik'],
                     'effective_date' => $effectiveDate,
                     'selling_price' => $record['harga_jual'],
-                    'hpp' => $record['hpp'],
+                    'hpp' => $record['hpp'] ?? 0,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
 
+                if ($record['has_hpp']) {
+                    $rowsWithHpp[] = $rowData;
+                } else {
+                    $rowsWithoutHpp[] = $rowData;
+                }
+
                 $this->importedCount++;
             }
 
-            if ($rows !== []) {
+            if ($rowsWithoutHpp !== []) {
                 ItemPrice::upsert(
-                    $rows,
+                    $rowsWithoutHpp,
                     ['item_id', 'effective_date'],
-                    ['selling_price', 'hpp', 'updated_at']
+                    ['academic_year', 'selling_price', 'updated_at']
+                );
+            }
+
+            if ($rowsWithHpp !== []) {
+                ItemPrice::upsert(
+                    $rowsWithHpp,
+                    ['item_id', 'effective_date'],
+                    ['academic_year', 'selling_price', 'hpp', 'updated_at']
                 );
             }
         });
@@ -85,11 +104,14 @@ class ItemPriceImport implements ToCollection, WithHeadingRow
             return now()->startOfYear()->toDateString();
         }
 
-        if (preg_match('/^(\d{2,4})\s*\/\s*(\d{2})$/', $tahunAkademik, $matches)) {
-            $year = (int) $matches[1];
-            $year = $year < 100 ? 2000 + $year : $year;
+        if (preg_match('/^(\d{2,4})\s*\/\s*(\d{2,4})(?:\s+(ganjil|genap))?$/i', trim($tahunAkademik), $matches)) {
+            $startYear = (int) $matches[1];
+            $startYear = $startYear < 100 ? 2000 + $startYear : $startYear;
+            $endYear = (int) $matches[2];
+            $endYear = $endYear < 100 ? 2000 + $endYear : $endYear;
+            $term = isset($matches[3]) ? strtolower($matches[3]) : null;
 
-            return "{$year}-07-01";
+            return $term === 'genap' ? "{$endYear}-01-01" : "{$startYear}-07-01";
         }
 
         $timestamp = strtotime($tahunAkademik);
@@ -124,19 +146,25 @@ class ItemPriceImport implements ToCollection, WithHeadingRow
             $values = $row instanceof Collection ? $row->toArray() : (array) $row;
 
             $kodeBarang = $this->clean($values['kode_barang'] ?? null);
-            $hargaJual = $this->parseDecimal($values['harga_jual'] ?? $values['harga_jual_rp'] ?? null);
+            $tahunAkademik = $this->clean($values['tahun_akademik'] ?? $values['academic_year'] ?? null);
+            $rawDate = $values['tanggal_efektif'] ?? $values['effective_date'] ?? $values['tgl_efektif'] ?? null;
+            $tanggalEfektif = $this->parseDate($rawDate);
+            $hargaJual = $this->parseDecimal($values['harga_jual'] ?? $values['harga_jual_rp'] ?? $values['selling_price'] ?? null);
             $hpp = $this->parseDecimal($values['hpp'] ?? $values['hpp_rp'] ?? null);
 
-            if ($kodeBarang === null && $hargaJual === null && $hpp === null) {
+            if ($kodeBarang === null && $hargaJual === null && $tahunAkademik === null) {
                 continue;
             }
 
             $records[] = [
                 'row' => $index + 1,
                 'kode_barang' => $kodeBarang,
-                'tahun_akademik' => $this->clean($values['tahun_akademik'] ?? null),
+                'tahun_akademik' => $tahunAkademik,
+                'raw_tanggal_efektif' => $rawDate,
+                'tanggal_efektif' => $tanggalEfektif,
                 'harga_jual' => $hargaJual,
-                'hpp' => $hpp,
+                'has_hpp' => $hpp !== null,
+                'hpp' => $hpp ?? 0,
             ];
         }
 
@@ -152,8 +180,9 @@ class ItemPriceImport implements ToCollection, WithHeadingRow
         foreach ($records as &$record) {
             $rules = [
                 'kode_barang' => ['required', 'string', 'max:100'],
+                'tahun_akademik' => ['required', 'string', 'max:30'],
                 'harga_jual' => ['required', 'numeric', 'min:0'],
-                'hpp' => ['required', 'numeric', 'min:0'],
+                'hpp' => ['nullable', 'numeric', 'min:0'],
             ];
 
             $validator = Validator::make($record, $rules);
@@ -162,12 +191,54 @@ class ItemPriceImport implements ToCollection, WithHeadingRow
                 $validator->errors()->add('kode_barang', 'Kode barang tidak ditemukan di database.');
             }
 
+            if (filled($record['raw_tanggal_efektif']) && $record['tanggal_efektif'] === null) {
+                $validator->errors()->add('tanggal_efektif', 'Format Tanggal Efektif tidak valid. Gunakan format YYYY-MM-DD.');
+            }
+
             foreach ($validator->errors()->messages() as $attribute => $messages) {
                 $failures[] = new Failure($record['row'], $attribute, $messages, $record);
             }
         }
 
         return $failures;
+    }
+
+    private function parseDate(mixed $value): ?string
+    {
+        if (blank($value)) {
+            return null;
+        }
+
+        if ($value instanceof \DateTimeInterface) {
+            return Carbon::instance($value)->toDateString();
+        }
+
+        if (is_numeric($value) && (float) $value > 0) {
+            try {
+                return Carbon::instance(Date::excelToDateTimeObject((float) $value))->toDateString();
+            } catch (\Throwable) {
+                // fallback to string parsing
+            }
+        }
+
+        $text = trim((string) $value);
+
+        foreach (['Y-m-d', 'd/m/Y', 'd-m-Y', 'd/m/y', 'd-m-y'] as $format) {
+            try {
+                $date = Carbon::createFromFormat($format, $text);
+                if ($date !== false) {
+                    return $date->toDateString();
+                }
+            } catch (\Throwable) {
+                // try next format
+            }
+        }
+
+        try {
+            return Carbon::parse($text)->toDateString();
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private function clean(mixed $value): ?string

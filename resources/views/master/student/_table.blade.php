@@ -31,7 +31,8 @@
                 @csrf
                 @method('PATCH')
                 <button type="submit" 
-                    onclick="return confirm('Ubah status keaktifan mahasiswa {{ $student->name }} ({{ $student->status === 'leave' ? 'Aktifkan Kembali' : 'Set Cuti' }})?')"
+                    data-confirm="Ubah status keaktifan mahasiswa {{ $student->name }} ({{ $student->status === 'leave' ? 'Aktifkan Kembali' : 'Set Cuti' }})?"
+                    onclick="return confirm(this.dataset.confirm)"
                     class="inline-flex items-center justify-center p-1.5 {{ $student->status === 'leave' ? 'text-green-600 hover:bg-green-50' : 'text-amber-600 hover:bg-amber-50' }} rounded-lg transition-colors" 
                     title="{{ $student->status === 'leave' ? 'Aktifkan Kembali' : 'Set Cuti' }}">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

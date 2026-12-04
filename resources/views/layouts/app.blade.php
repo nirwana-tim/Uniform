@@ -21,8 +21,6 @@
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
 
     <!-- Scripts & Styles -->
@@ -51,25 +49,30 @@
             <x-topbar />
 
             {{-- Page Content --}}
-            <main class="flex-1 overflow-y-auto overflow-x-hidden custom-scroll p-6 @role('staff') pb-20 lg:pb-6 @endrole">
+            <main class="flex-1 overflow-y-auto overflow-x-hidden custom-scroll p-4 sm:p-6 @role('staff') pb-20 lg:pb-6 @endrole">
+                <div class="max-w-7xl mx-auto w-full">
+                    {{-- Session Flash Messages --}}
+                    @if(session('success'))
+                        <x-alert type="success" :auto-dismiss="true">{{ session('success') }}</x-alert>
+                    @endif
+                    @if(session('error'))
+                        <x-alert type="error">{{ session('error') }}</x-alert>
+                    @endif
+                    @if(session('warning'))
+                        <x-alert type="warning">{{ session('warning') }}</x-alert>
+                    @endif
+                    @if(session('info'))
+                        <x-alert type="info" :auto-dismiss="true">{{ session('info') }}</x-alert>
+                    @endif
 
-                {{-- Session Flash Messages --}}
-                @if(session('success'))
-                    <x-alert type="success">{{ session('success') }}</x-alert>
-                @endif
-                @if(session('error'))
-                    <x-alert type="error">{{ session('error') }}</x-alert>
-                @endif
-                @if(session('warning'))
-                    <x-alert type="warning">{{ session('warning') }}</x-alert>
-                @endif
-                @if(session('info'))
-                    <x-alert type="info">{{ session('info') }}</x-alert>
-                @endif
+                    @isset($header)
+                        <div class="mb-6">
+                            {{ $header }}
+                        </div>
+                    @endisset
 
-                {{ $header ?? '' }}
-
-                {{ $slot }}
+                    {{ $slot }}
+                </div>
             </main>
         </div>
     </div>
@@ -90,7 +93,7 @@
 
             {{-- Session Flash Messages --}}
             @if(session('success'))
-                <x-alert type="success">{{ session('success') }}</x-alert>
+                <x-alert type="success" :auto-dismiss="true">{{ session('success') }}</x-alert>
             @endif
             @if(session('error'))
                 <x-alert type="error">{{ session('error') }}</x-alert>
@@ -99,10 +102,14 @@
                 <x-alert type="warning">{{ session('warning') }}</x-alert>
             @endif
             @if(session('info'))
-                <x-alert type="info">{{ session('info') }}</x-alert>
+                <x-alert type="info" :auto-dismiss="true">{{ session('info') }}</x-alert>
             @endif
 
-            {{ $header ?? '' }}
+            @isset($header)
+                <div class="mb-4">
+                    {{ $header }}
+                </div>
+            @endisset
 
             {{ $slot }}
         </main>
@@ -114,10 +121,29 @@
 @else
     {{-- ===== FALLBACK LAYOUT ===== --}}
     <div class="min-h-screen bg-gray-50">
-        <main class="p-6">
-            {{ $header ?? '' }}
+        <main class="p-4 sm:p-6">
+            <div class="max-w-7xl mx-auto w-full">
+                @if(session('success'))
+                    <x-alert type="success" :auto-dismiss="true">{{ session('success') }}</x-alert>
+                @endif
+                @if(session('error'))
+                    <x-alert type="error">{{ session('error') }}</x-alert>
+                @endif
+                @if(session('warning'))
+                    <x-alert type="warning">{{ session('warning') }}</x-alert>
+                @endif
+                @if(session('info'))
+                    <x-alert type="info" :auto-dismiss="true">{{ session('info') }}</x-alert>
+                @endif
 
-            {{ $slot }}
+                @isset($header)
+                    <div class="mb-6">
+                        {{ $header }}
+                    </div>
+                @endisset
+
+                {{ $slot }}
+            </div>
         </main>
     </div>
 @endif

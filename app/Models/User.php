@@ -11,6 +11,11 @@ use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
+    protected $attributes = [
+        'is_active' => true,
+        'must_change_password' => false,
+    ];
+
     protected $fillable = ['name', 'email', 'password', 'must_change_password', 'is_active', 'last_login_at'];
 
     protected $hidden = ['password', 'remember_token'];

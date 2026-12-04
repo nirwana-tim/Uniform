@@ -31,7 +31,7 @@ class DistributionItem extends Model
 
     public function transaction(): BelongsTo
     {
-        return $this->belongsTo(DistributionTransaction::class, 'transaction_id');
+        return $this->belongsTo(DistributionTransaction::class, 'transaction_id')->withTrashed();
     }
 
     public function item(): BelongsTo

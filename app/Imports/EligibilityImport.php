@@ -4,6 +4,7 @@ namespace App\Imports;
 
 use App\Models\EligibilityRecord;
 use App\Models\Student;
+use App\Services\Finance\EligibilityService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -44,24 +45,31 @@ class EligibilityImport implements ToCollection, WithHeadingRow
                 return;
             }
 
-            $studentIds = Student::query()->whereIn('nim', $nims)->pluck('id', 'nim');
+            $students = Student::query()
+                ->whereIn('nim', $nims)
+                ->get(['id', 'nim', 'student_level'])
+                ->keyBy('nim');
 
+            $defaultPeriod = app(EligibilityService::class)->resolveWritePeriod();
             $now = now();
             $rows = [];
 
             foreach ($records as $record) {
-                $studentId = $studentIds[$record['nim']] ?? null;
-                if (! $studentId) {
+                $student = $students->get($record['nim']);
+                if (! $student) {
                     continue;
                 }
 
                 $statusBayar = strtolower(trim((string) $record['status_bayar']));
-                $isEligible = in_array($statusBayar, ['lunas', 'bayar', 'ya', '1', 'true', 'yes', 'sudah'], true);
+                $isEligible = in_array($statusBayar, ['lunas', 'paid', 'bayar', 'ya', '1', 'true', 'yes', 'sudah'], true);
+                $period = filled($record['periode_sy']) ? $record['periode_sy'] : $defaultPeriod;
 
                 $rows[] = [
-                    'student_id' => $studentId,
+                    'student_id' => $student->id,
+                    'period' => $period,
+                    'student_level' => $record['level'] ?: $student->student_level,
                     'is_eligible' => $isEligible,
-                    'payment_status' => $record['status_bayar'],
+                    'payment_status' => $isEligible ? 'Paid' : 'Unpaid',
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
@@ -72,8 +80,8 @@ class EligibilityImport implements ToCollection, WithHeadingRow
             if ($rows !== []) {
                 EligibilityRecord::upsert(
                     $rows,
-                    ['student_id'],
-                    ['is_eligible', 'payment_status', 'updated_at']
+                    ['student_id', 'period'],
+                    ['student_level', 'is_eligible', 'payment_status', 'updated_at']
                 );
             }
         });
@@ -103,6 +111,8 @@ class EligibilityImport implements ToCollection, WithHeadingRow
 
             $nim = $this->clean($values['nim'] ?? null);
             $statusBayar = $this->clean($values['status_bayar'] ?? null);
+            $periodeSy = $this->clean($values['periode_sy'] ?? $values['period'] ?? $values['sy'] ?? $values['tahun_ajaran'] ?? null);
+            $level = $this->clean($values['level'] ?? $values['student_level'] ?? null);
 
             if ($nim === null && $statusBayar === null) {
                 continue;
@@ -111,6 +121,8 @@ class EligibilityImport implements ToCollection, WithHeadingRow
             $records[] = [
                 'row' => $index + 1,
                 'nim' => $nim,
+                'periode_sy' => $periodeSy,
+                'level' => $level,
                 'status_bayar' => $statusBayar,
             ];
         }
@@ -127,6 +139,7 @@ class EligibilityImport implements ToCollection, WithHeadingRow
         foreach ($records as &$record) {
             $rules = [
                 'nim' => ['required', 'string', 'max:50'],
+                'periode_sy' => ['nullable', 'string', 'max:50'],
                 'status_bayar' => ['required', 'string', 'max:50'],
             ];
 

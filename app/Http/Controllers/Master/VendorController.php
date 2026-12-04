@@ -80,8 +80,12 @@ class VendorController extends Controller
             $this->vendorService->destroy($vendor);
 
             return redirect()->route('master-data.vendor.index')->with('success', 'Vendor berhasil dihapus.');
-        } catch (\Throwable $e) {
+        } catch (\DomainException|\RuntimeException $e) {
             return redirect()->route('master-data.vendor.index')->with('error', $e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('master-data.vendor.index')->with('error', 'Gagal menghapus vendor.');
         }
     }
 }

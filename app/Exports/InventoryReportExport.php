@@ -86,13 +86,13 @@ class InventoryReportExport extends BaseExport implements FromQuery, WithChunkRe
 
         return [
             $this->row,
-            $balance->item_code,
-            $balance->item_name,
-            $balance->category_name ?? '-',
-            $balance->variant_size ?? '-',
-            $balance->unit,
+            $this->sanitizeCell($balance->item_code),
+            $this->sanitizeCell($balance->item_name),
+            $this->sanitizeCell($balance->category_name ?? '-'),
+            $this->sanitizeCell($balance->variant_size ?? '-'),
+            $this->sanitizeCell($balance->unit),
             $balance->quantity,
-            $balance->updated_at->format('d/m/Y H:i'),
+            $balance->updated_at?->format('d/m/Y H:i') ?? '-',
         ];
     }
 

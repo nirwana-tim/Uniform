@@ -21,7 +21,7 @@
                     @php $receivedMap = $receivedItems ?? collect(); @endphp
                     @foreach($entitlement->items as $ei)
                         @php
-                            $baseCode = $ei->item->base_code ?? $ei->item->code;
+                            $baseCode = $ei->item?->base_code ?? $ei->item?->code ?? '-';
                             $received = $receivedMap->get($baseCode, ['total_qty' => 0]);
                             $rQty = $received['total_qty'] ?? 0;
                             $eQty = $ei->quantity;

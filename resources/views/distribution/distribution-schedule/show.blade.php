@@ -1,13 +1,13 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('Distribution Schedule Detail') }}</h2>
             <a href="{{ route('distribution.distribution-schedule.index') }}" class="inline-flex items-center px-4 py-2 bg-gray-200 border border-transparent rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest hover:bg-gray-300 focus:bg-gray-300 active:bg-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition ease-in-out duration-150">{{ __('← Back') }}</a>
         </div>
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+    <div>
+        <div>
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 text-gray-900">
 
@@ -47,13 +47,13 @@
                                 <dt class="text-sm font-medium text-gray-500">{{ __('Status') }}</dt>
                                 <dd class="mt-1">
                                     @if($distributionSchedule->isActiveNow())
-                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">Berlangsung</span>
+                                        <x-badge type="success">Berlangsung</x-badge>
                                     @elseif($distributionSchedule->isExpired())
-                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">Selesai</span>
+                                        <x-badge type="neutral">Selesai</x-badge>
                                     @elseif($distributionSchedule->is_active)
-                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-blue-100 text-blue-800">Akan Datang</span>
+                                        <x-badge type="info">Akan Datang</x-badge>
                                     @else
-                                        <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-800">Inactive</span>
+                                        <x-badge type="neutral">Inactive</x-badge>
                                     @endif
                                 </dd>
                             </div>
@@ -104,8 +104,11 @@
                              currentUrl: '{{ route('distribution.distribution-schedule.transactions', $distributionSchedule) }}',
                              loadData(url) {
                                  axios.get(url).then(res => {
-                                     this.tableHtml = res.data.html;
-                                     this.paginationHtml = res.data.pagination;
+                                     this.tableHtml = res.data.html || '';
+                                     this.paginationHtml = res.data.pagination || '';
+                                 }).catch(() => {
+                                     this.tableHtml = '<p class="text-sm text-red-500">Gagal memuat data transaksi. Silakan muat ulang halaman.</p>';
+                                     this.paginationHtml = '';
                                  });
                              },
                              goToPage(p) {

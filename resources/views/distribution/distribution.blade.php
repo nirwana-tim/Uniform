@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('Item Distribution') }}</h2>
             <a href="{{ route('distribution.scan.index') }}" class="inline-flex items-center px-4 py-2 border border-primary-500 text-primary-700 hover:bg-primary-50 rounded-lg text-sm font-medium transition ease-in-out duration-150">
                 {{ __('Back') }}
@@ -8,8 +8,8 @@
         </div>
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8">
+    <div>
+        <div>
 
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg mb-6">
                 <div class="p-6">
@@ -55,6 +55,136 @@
                 </div>
             </div>
 
+            {{-- Poin 22: Blok Hak Tertunda (Backlog Lintas Semester — Bebas Biaya Selisih Rp 0) --}}
+            @if(isset($backlogClaims) && $backlogClaims->isNotEmpty())
+                <div class="bg-amber-50 border border-amber-300 rounded-xl shadow-sm mb-6 p-6">
+                    <div class="flex items-start justify-between gap-4 mb-4">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <x-badge type="warning">Klaim Hak Tertunda (Backlog)</x-badge>
+                                <x-badge type="success">Bebas Biaya Selisih (Rp 0)</x-badge>
+                            </div>
+                            <h3 class="text-base font-bold text-amber-900 mt-1.5">Hak Seragam Periode Sebelumnya yang Belum Diambil</h3>
+                            <p class="text-xs text-amber-800 mt-0.5">
+                                Mahasiswa sudah berstatus <strong>Eligible (Lunas)</strong> pada periode sebelumnya. Seragam tetap dapat diserahkan kapan saja meskipun status semester baru belum lunas. Nilai buku mengikuti harga aktif saat pengambilan.
+                            </p>
+                        </div>
+                    </div>
+
+                    @foreach($backlogClaims as $claimIdx => $claim)
+                        @php
+                            $claimScheduleId = $activeSchedule?->id ?? $claim['schedule']?->id;
+                        @endphp
+                        <div class="bg-white rounded-lg border border-amber-200 p-4 mb-4 last:mb-0">
+                            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                                <div>
+                                    <span class="text-sm font-semibold text-gray-900">Periode Asal: {{ $claim['period'] }}</span>
+                                    <span class="ml-2 text-xs text-gray-500">Tingkat: {{ $claim['student_level'] }}</span>
+                                </div>
+                                <x-badge type="success">Eligible (Paid)</x-badge>
+                            </div>
+
+                            @if($claimScheduleId)
+                                <form action="{{ route('distribution.process') }}" method="POST" class="backlog-form">
+                                    @csrf
+                                    <input type="hidden" name="student_id" value="{{ $student->id }}">
+                                    <input type="hidden" name="schedule_id" value="{{ $claimScheduleId }}">
+                                    <input type="hidden" name="claim_period" value="{{ $claim['period'] }}">
+                                    <input type="hidden" name="claim_level" value="{{ $claim['student_level'] }}">
+
+                                    <div class="overflow-x-auto">
+                                        <table class="min-w-full divide-y divide-gray-200 text-sm">
+                                            <thead class="bg-gray-50">
+                                                <tr>
+                                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Pilih</th>
+                                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Barang</th>
+                                                    <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Harga Buku (Rp)</th>
+                                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Ukuran</th>
+                                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Sisa Hak</th>
+                                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Stok</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-gray-200">
+                                                @foreach($claim['pending_items'] as $pIdx => $pending)
+                                                    @php
+                                                        $pItem = $pending['item'];
+                                                        $pBase = $pending['base_code'];
+                                                        $pVariants = $variantOptions[$pBase] ?? $pItem->variants ?? collect();
+                                                        $defaultSize = $studentSizes[$pBase]['size'] ?? ($pVariants->first()?->size ?? 'ALL');
+                                                        $pStockMap = $stockInfo[$pBase] ?? [];
+                                                        $pStock = (int) ($pStockMap[$defaultSize] ?? 0);
+                                                        $pPrice = (float) ($itemPrices[$pItem->id] ?? $pItem->selling_price ?? 0);
+                                                        $rowKey = $claimIdx.'-'.$pIdx;
+                                                    @endphp
+                                                    <tr data-backlog-row="{{ $rowKey }}">
+                                                        <td class="px-4 py-2.5">
+                                                            <input type="checkbox"
+                                                                name="items[{{ $pIdx }}][item_id]"
+                                                                value="{{ $pItem->id }}"
+                                                                checked
+                                                                data-row-key="{{ $rowKey }}"
+                                                                class="backlog-check rounded border-gray-300 text-primary-600 focus:ring-primary-500">
+                                                            <input type="hidden" name="items[{{ $pIdx }}][base_code]" value="{{ $pBase }}" class="backlog-field" data-row-key="{{ $rowKey }}">
+                                                            <input type="hidden" name="items[{{ $pIdx }}][expected_size]" value="{{ $defaultSize }}" class="backlog-field" data-row-key="{{ $rowKey }}">
+                                                        </td>
+                                                        <td class="px-4 py-2.5 font-medium text-gray-900">
+                                                            {{ $pItem->name }}
+                                                            <span class="text-xs font-mono text-gray-400">({{ $pItem->code }})</span>
+                                                        </td>
+                                                        <td class="px-4 py-2.5 text-right tabular-nums text-gray-700">
+                                                            Rp {{ number_format($pPrice, 0, ',', '.') }}
+                                                        </td>
+                                                        <td class="px-4 py-2.5">
+                                                            <select name="items[{{ $pIdx }}][actual_size]"
+                                                                class="backlog-size backlog-field border-gray-300 rounded-md text-xs focus:border-primary-500 focus:ring-primary-500"
+                                                                data-row-key="{{ $rowKey }}"
+                                                                data-variant-stocks='@json($pStockMap)'>
+                                                                @forelse($pVariants as $v)
+                                                                    <option value="{{ $v->size }}" @selected($defaultSize == $v->size)>{{ $v->size_label ?? $v->size }}</option>
+                                                                @empty
+                                                                    <option value="{{ $defaultSize }}">{{ $defaultSize }}</option>
+                                                                @endforelse
+                                                            </select>
+                                                        </td>
+                                                        <td class="px-4 py-2.5">
+                                                            <input type="number"
+                                                                name="items[{{ $pIdx }}][quantity]"
+                                                                value="{{ $pending['remaining_qty'] }}"
+                                                                min="1"
+                                                                max="{{ $pending['remaining_qty'] }}"
+                                                                data-remaining-max="{{ $pending['remaining_qty'] }}"
+                                                                data-row-key="{{ $rowKey }}"
+                                                                class="backlog-qty backlog-field w-16 border-gray-300 rounded-md text-xs focus:border-primary-500 focus:ring-primary-500">
+                                                            <span class="text-xs text-gray-500 ml-1">/ {{ $pending['entitled_qty'] }}</span>
+                                                        </td>
+                                                        <td class="px-4 py-2.5 whitespace-nowrap">
+                                                            <span class="text-xs font-medium {{ $pStock > 0 ? 'text-green-600' : 'text-red-600' }}"
+                                                                  data-backlog-stock-display="{{ $rowKey }}">
+                                                                {{ $pStock }} pcs
+                                                            </span>
+                                                        </td>
+                                                    </tr>
+                                                @endforeach
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <div class="mt-3 flex justify-end">
+                                        <button type="submit" class="backlog-submit inline-flex items-center px-4 py-2 bg-primary-700 hover:bg-primary-800 text-white rounded-lg text-xs font-semibold uppercase tracking-wider transition disabled:opacity-50 disabled:cursor-not-allowed">
+                                            Serahkan Hak Tertunda ({{ $claim['period'] }})
+                                        </button>
+                                    </div>
+                                </form>
+                            @else
+                                <div class="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
+                                    Belum ditemukan jadwal distribusi untuk periode asal <strong>{{ $claim['period'] }}</strong>. Buat atau pilih jadwal distribusi aktif terlebih dahulu agar penyerahan hak tertunda dapat dicatat.
+                                </div>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
+            @endif
+
             @if(!$activeSchedule)
                 <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                     <div class="p-6 text-center">
@@ -70,20 +200,20 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z"/>
                                 </svg>
                             </div>
-                            <h3 class="ml-3 text-lg font-medium text-red-800">Student Has Not Met Requirements</h3>
+                            <h3 class="ml-3 text-lg font-medium text-red-800">Hak Semester Baru Terkunci (Not Eligible / Unpaid)</h3>
                         </div>
                         <div class="ml-12">
                             <p class="text-sm text-gray-600 mb-3">
-                                This student <span class="font-semibold text-red-600">cannot receive goods yet</span> because payment has not been completed.
+                                Mahasiswa ini <span class="font-semibold text-red-600">belum dapat mengambil jatah seragam semester baru</span> karena status pembayaran pada periode <strong>{{ $activeSchedule->period ?? '-' }}</strong> belum lunas.
                             </p>
                             <div class="bg-red-50 border border-red-200 rounded-md p-4 mb-4">
                                 <div class="flex items-center">
-                                    <span class="text-sm font-medium text-red-800">Payment Status:</span>
-                                    <span class="ml-2 text-sm text-red-600">{{ $eligibility->payment_status ?? 'Unknown' }}</span>
+                                    <span class="text-sm font-medium text-red-800">Status Pembayaran:</span>
+                                    <span class="ml-2 text-sm text-red-600">{{ $eligibility->payment_status ?? 'Unpaid' }}</span>
                                 </div>
                             </div>
                             <p class="text-xs text-gray-500 mb-4">
-                                Please direct the student to complete the payment first. After full payment, the data will be updated by admin.
+                                Selesaikan pembayaran semester baru terlebih dahulu agar hak semester ini terbuka oleh Admin / Finance. Jika mahasiswa memiliki hak tertunda (backlog) dari periode sebelumnya yang sudah lunas, klaim tetap dapat diproses pada blok kuning di atas.
                             </p>
                             <a href="{{ route('distribution.scan.index') }}"
                                 class="inline-flex items-center px-4 py-2 border border-primary-500 text-primary-700 hover:bg-primary-50 rounded-lg text-sm font-medium transition ease-in-out duration-150">
@@ -146,7 +276,7 @@
                     </div>
                 </div>
             @else
-                <form action="{{ route('distribution.process') }}" method="POST">
+                <form id="regular-distribution-form" action="{{ route('distribution.process') }}" method="POST">
                     @csrf
                     <input type="hidden" name="student_id" value="{{ $student->id }}">
                     <input type="hidden" name="schedule_id" value="{{ $activeSchedule->id }}">
@@ -262,6 +392,7 @@
                                                         <select name="items[{{ $index }}][actual_size]"
                                                             class="block w-28 border-gray-300 rounded-md shadow-sm focus:ring-primary-500 focus:border-primary-500 sm:text-sm item-size"
                                                             data-index="{{ $index }}"
+                                                            data-variant-stocks='@json($stockInfo[$baseCode] ?? [])'
                                                             {{ $isDisabled ? 'disabled' : '' }}>
                                                             @forelse(($variantOptions[$baseCode] ?? $item->variants) as $variant)
                                                                 <option value="{{ $variant->size }}" {{ $expectedSize == $variant->size ? 'selected' : '' }}>
@@ -281,7 +412,8 @@
                                                     </td>
                                                     <td class="px-6 py-4 whitespace-nowrap">
                                                         @php $stockQty = $availableStock; @endphp
-                                                        <span class="text-sm font-medium {{ $stockQty > 0 ? 'text-green-600' : 'text-red-600' }}">
+                                                        <span class="text-sm font-medium {{ $stockQty > 0 ? 'text-green-600' : 'text-red-600' }}"
+                                                              data-stock-display="{{ $index }}">
                                                             {{ $stockQty }} pcs
                                                         </span>
                                                     </td>
@@ -305,9 +437,7 @@
                     </div>
 
                     @error('items')
-                        <div class="mb-4 px-4 py-3 bg-red-100 border border-red-300 text-red-700 rounded-md">
-                            {{ $message }}
-                        </div>
+                        <x-alert type="error">{{ $message }}</x-alert>
                     @enderror
 
                     <div class="flex items-center gap-4">
@@ -358,46 +488,149 @@
     @push('scripts')
     <script>
         document.addEventListener('DOMContentLoaded', function () {
-            const checkboxes = document.querySelectorAll('.item-check');
+            // Backlog claim forms (can appear even when no active schedule or current period is locked)
+            document.querySelectorAll('.backlog-form').forEach(function (backlogForm) {
+                const bChecks = backlogForm.querySelectorAll('.backlog-check');
+                const bSubmit = backlogForm.querySelector('.backlog-submit');
+
+                function updateBacklogSubmitState() {
+                    if (!bSubmit) return;
+                    const anyChecked = Array.from(bChecks).some(cb => cb.checked);
+                    bSubmit.disabled = !anyChecked;
+                }
+
+                function syncBacklogRowStock(rowKey) {
+                    const sizeSelect = backlogForm.querySelector(`.backlog-size[data-row-key="${rowKey}"]`);
+                    const qtyInput = backlogForm.querySelector(`.backlog-qty[data-row-key="${rowKey}"]`);
+                    const stockBadge = backlogForm.querySelector(`[data-backlog-stock-display="${rowKey}"]`);
+                    if (!sizeSelect) return;
+
+                    let stockMap = {};
+                    try {
+                        stockMap = JSON.parse(sizeSelect.dataset.variantStocks || '{}');
+                    } catch (_) {
+                        stockMap = {};
+                    }
+                    const selectedSize = sizeSelect.value;
+                    const resolvedStock = Object.prototype.hasOwnProperty.call(stockMap, selectedSize)
+                        ? parseInt(stockMap[selectedSize] || '0', 10)
+                        : 0;
+
+                    if (qtyInput) {
+                        const remainingMax = parseInt(qtyInput.dataset.remainingMax || '1', 10);
+                        qtyInput.max = String(Math.max(1, Math.min(remainingMax, Math.max(1, resolvedStock))));
+                    }
+                    if (stockBadge) {
+                        stockBadge.textContent = `${resolvedStock} pcs`;
+                        stockBadge.classList.toggle('text-green-600', resolvedStock > 0);
+                        stockBadge.classList.toggle('text-red-600', resolvedStock <= 0);
+                    }
+                }
+
+                bChecks.forEach(function (cb) {
+                    const rowKey = cb.dataset.rowKey;
+                    const rowFields = backlogForm.querySelectorAll(`.backlog-field[data-row-key="${rowKey}"]`);
+                    const sizeSelect = backlogForm.querySelector(`.backlog-size[data-row-key="${rowKey}"]`);
+
+                    function syncRowEnabled() {
+                        rowFields.forEach(function (el) {
+                            el.disabled = !cb.checked;
+                        });
+                    }
+
+                    cb.addEventListener('change', function () {
+                        syncRowEnabled();
+                        updateBacklogSubmitState();
+                    });
+
+                    if (sizeSelect) {
+                        sizeSelect.addEventListener('change', function () {
+                            syncBacklogRowStock(rowKey);
+                        });
+                    }
+
+                    syncRowEnabled();
+                });
+
+                updateBacklogSubmitState();
+            });
+
+            const form = document.getElementById('regular-distribution-form');
             const submitBtn = document.getElementById('submit-btn');
-            const form = document.querySelector('form');
             const partialModal = document.getElementById('partial-modal');
+            if (!form) return;
+
+            const checkboxes = form.querySelectorAll('.item-check');
 
             function updateSubmitState() {
+                if (!submitBtn) return;
                 const anyChecked = Array.from(checkboxes).some(cb => cb.checked);
                 submitBtn.disabled = !anyChecked;
             }
 
+            function syncRowStock(cb, sizeSelect, qtyInput, stockBadge) {
+                if (!sizeSelect) return;
+                let stockMap = {};
+                try {
+                    stockMap = JSON.parse(sizeSelect.dataset.variantStocks || '{}');
+                } catch (_) {
+                    stockMap = {};
+                }
+                const selectedSize = sizeSelect.value;
+                const hasSpecific = Object.prototype.hasOwnProperty.call(stockMap, selectedSize);
+                const resolvedStock = hasSpecific ? parseInt(stockMap[selectedSize] || '0', 10) : 0;
+
+                cb.dataset.stock = String(resolvedStock);
+                if (qtyInput) {
+                    qtyInput.max = String(Math.max(1, resolvedStock));
+                }
+                if (stockBadge) {
+                    stockBadge.textContent = `${resolvedStock} pcs`;
+                    stockBadge.classList.toggle('text-green-600', resolvedStock > 0);
+                    stockBadge.classList.toggle('text-red-600', resolvedStock <= 0);
+                }
+            }
+
             checkboxes.forEach(function (cb) {
                 const index = cb.dataset.index;
-                const sizeSelect = document.querySelector(`.item-size[data-index="${index}"]`);
-                const qtyInput = document.querySelector(`.item-qty[data-index="${index}"]`);
+                const sizeSelect = form.querySelector(`.item-size[data-index="${index}"]`);
+                const qtyInput = form.querySelector(`.item-qty[data-index="${index}"]`);
+                const stockBadge = form.querySelector(`[data-stock-display="${index}"]`);
 
                 cb.addEventListener('change', function () {
                     if (sizeSelect) sizeSelect.disabled = !this.checked;
                     if (qtyInput) qtyInput.disabled = !this.checked;
+                    if (this.checked) {
+                        syncRowStock(cb, sizeSelect, qtyInput, stockBadge);
+                    }
                     updateSubmitState();
                 });
 
-                if (sizeSelect) sizeSelect.disabled = true;
+                if (sizeSelect) {
+                    sizeSelect.addEventListener('change', function () {
+                        syncRowStock(cb, sizeSelect, qtyInput, stockBadge);
+                    });
+                    sizeSelect.disabled = true;
+                }
                 if (qtyInput) qtyInput.disabled = true;
             });
 
             updateSubmitState();
 
-            if (form && partialModal) {
+            if (partialModal) {
                 form.addEventListener('submit', function (e) {
                     const understocked = [];
 
                     checkboxes.forEach(function (cb) {
                         if (!cb.checked) return;
                         const idx = cb.dataset.index;
-                        const qty = parseInt(document.querySelector(`.item-qty[data-index="${idx}"]`)?.value || '0', 10);
+                        const qty = parseInt(form.querySelector(`.item-qty[data-index="${idx}"]`)?.value || '0', 10);
                         const stock = parseInt(cb.dataset.stock || '0', 10);
                         if (qty > stock) {
                             understocked.push({
-                                name: cb.dataset.itemName,
-                                qty, stock
+                                name: cb.dataset.itemName || '',
+                                qty,
+                                stock
                             });
                         }
                     });
@@ -405,12 +638,20 @@
                     if (understocked.length > 0) {
                         e.preventDefault();
                         const list = partialModal.querySelector('.partial-list');
-                        list.innerHTML = understocked.map(u =>
-                            `<div class="flex justify-between text-sm py-1 border-b border-gray-100 last:border-0">
-                                <span class="text-gray-700">${u.name}</span>
-                                <span class="text-gray-500">minta ${u.qty}, stok ${u.stock}</span>
-                            </div>`
-                        ).join('');
+                        list.innerHTML = '';
+                        understocked.forEach(function (u) {
+                            const row = document.createElement('div');
+                            row.className = 'flex justify-between text-sm py-1 border-b border-gray-100 last:border-0';
+                            const nameSpan = document.createElement('span');
+                            nameSpan.className = 'text-gray-700';
+                            nameSpan.textContent = u.name;
+                            const detailSpan = document.createElement('span');
+                            detailSpan.className = 'text-gray-500';
+                            detailSpan.textContent = `minta ${u.qty}, stok ${u.stock}`;
+                            row.appendChild(nameSpan);
+                            row.appendChild(detailSpan);
+                            list.appendChild(row);
+                        });
                         partialModal.classList.remove('hidden');
                         partialModal.classList.add('flex');
                     }
@@ -425,16 +666,25 @@
                     checkboxes.forEach(function (cb) {
                         if (!cb.checked) return;
                         const idx = cb.dataset.index;
-                        const qtyInput = document.querySelector(`.item-qty[data-index="${idx}"]`);
+                        const qtyInput = form.querySelector(`.item-qty[data-index="${idx}"]`);
                         const stock = parseInt(cb.dataset.stock || '0', 10);
-                        if (parseInt(qtyInput?.value || '0', 10) > stock) {
-                            qtyInput.value = Math.max(0, stock);
+                        if (stock <= 0) {
+                            cb.checked = false;
+                            if (qtyInput) {
+                                qtyInput.value = 0;
+                                qtyInput.disabled = true;
+                            }
+                            return;
+                        }
+                        if (qtyInput && parseInt(qtyInput.value || '0', 10) > stock) {
+                            qtyInput.value = stock;
                         }
                     });
                     partialModal.classList.add('hidden');
                     partialModal.classList.remove('flex');
-                    // adjust quantities and submit
-                    HTMLFormElement.prototype.submit.call(form);
+                    if (Array.from(checkboxes).some(cb => cb.checked)) {
+                        HTMLFormElement.prototype.submit.call(form);
+                    }
                 });
             }
         });

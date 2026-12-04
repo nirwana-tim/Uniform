@@ -1,13 +1,13 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('New Stock Receive') }}</h2>
             <a href="{{ route('inventory.stock-receive.index') }}" class="inline-flex items-center px-4 py-2 bg-gray-200 border border-transparent rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest hover:bg-gray-300 focus:bg-gray-300 active:bg-gray-400 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition ease-in-out duration-150">{{ __('← Back') }}</a>
         </div>
     </x-slot>
 
-    <div class="py-12" x-data="{
-        items: {{ json_encode(old('items', [])) }},
+    <div x-data="{
+        items: @js(old('items', [])),
         showModal: false,
         itemOpen: false,
         itemSearch: '',
@@ -17,7 +17,14 @@
         searchItemsUrl: '{{ route('inventory.stock-receive.search-items') }}',
         variantUrlBase: '{{ url('inventory/stock-receive/variants-by-base-code') }}',
         variantByItemUrl: '{{ url('inventory/stock-receive/variants-by-item') }}',
-        newItem: { item_id: '', item_label: '', item_label_display: '', variant_id: '', variant_label: '', quantity: 1, unit_price: 0, hpp: '' },
+        newItem: { item_id: '', item_label: '', item_label_display: '', variant_id: '', variant_label: '', quantity: 1, hpp: '' },
+        refNo: @js(old('reference_number', '')),
+        receiveDate: @js(old('receive_date', date('Y-m-d'))),
+        generateRef() {
+            const d = (this.receiveDate || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
+            const rand = String(Math.floor(1000 + Math.random() * 9000));
+            this.refNo = 'SR-' + d + '-' + rand;
+        },
         variantOptions: [],
         debounceTimer: null,
         highlightedIdx: -1,
@@ -26,6 +33,11 @@
         addItem() {
             if (!this.newItem.item_label_display || !this.newItem.variant_id) {
                 alert('Please select an item and variant first.');
+                return;
+            }
+
+            if (!this.newItem.quantity || Number(this.newItem.quantity) < 1) {
+                alert('Quantity must be at least 1.');
                 return;
             }
 
@@ -41,9 +53,8 @@
                 item_label: this.newItem.item_label,
                 variant_id: this.newItem.variant_id,
                 variant_label: varOpt.label,
-                quantity: this.newItem.quantity,
-                unit_price: this.newItem.unit_price,
-                hpp: this.newItem.hpp
+                quantity: Number(this.newItem.quantity),
+                hpp: this.newItem.hpp !== '' && this.newItem.hpp !== null ? this.newItem.hpp : 0
             };
 
             if (this.editIndex !== null) {
@@ -67,19 +78,22 @@
                 variant_id: item.variant_id,
                 variant_label: item.variant_label,
                 quantity: item.quantity,
-                unit_price: item.unit_price,
                 hpp: item.hpp
             };
 
             axios.get(this.variantByItemUrl + '/' + encodeURIComponent(item.item_id))
                 .then(res => {
-                    this.variantOptions = res.data;
+                    this.variantOptions = Array.isArray(res.data) ? res.data : [];
                     this.showModal = true;
+                })
+                .catch(() => {
+                    alert('Gagal memuat daftar varian. Silakan coba lagi.');
+                    this.editIndex = null;
                 });
         },
 
         resetForm() {
-            this.newItem = { item_id: '', item_label: '', item_label_display: '', variant_id: '', variant_label: '', quantity: 1, unit_price: 0, hpp: '' };
+            this.newItem = { item_id: '', item_label: '', item_label_display: '', variant_id: '', variant_label: '', quantity: 1, hpp: '' };
             this.itemSearch = '';
             this.itemSearchResults = [];
             this.itemSearchError = '';
@@ -133,18 +147,22 @@
                 .catch(() => { this.variantOptions = []; });
         }
     }">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+        <div>
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 text-gray-900">
+                    @if ($errors->any())
+                        <x-alert type="error" class="mb-4">{{ $errors->first() }}</x-alert>
+                    @endif
                     <form action="{{ route('inventory.stock-receive.store') }}" method="POST">
                         @csrf
 
                         <template x-for="(item, index) in items" :key="index">
                             <div>
                                 <input type="hidden" :name="'items['+index+'][item_id]'" :value="item.item_id">
+                                <input type="hidden" :name="'items['+index+'][item_label]'" :value="item.item_label">
                                 <input type="hidden" :name="'items['+index+'][variant_id]'" :value="item.variant_id">
+                                <input type="hidden" :name="'items['+index+'][variant_label]'" :value="item.variant_label">
                                 <input type="hidden" :name="'items['+index+'][quantity]'" :value="item.quantity">
-                                <input type="hidden" :name="'items['+index+'][unit_price]'" :value="item.unit_price">
                                 <input type="hidden" :name="'items['+index+'][hpp]'" :value="item.hpp">
                             </div>
                         </template>
@@ -163,12 +181,17 @@
                             </div>
                             <div>
                                 <x-input-label for="receive_date" :value="__('Receive Date')" />
-                                <x-text-input id="receive_date" name="receive_date" type="date" class="mt-1 block w-full" :value="old('receive_date', date('Y-m-d'))" required />
+                                <x-text-input id="receive_date" name="receive_date" type="date" class="mt-1 block w-full" x-model="receiveDate" required />
                                 <x-input-error :messages="$errors->get('receive_date')" class="mt-2" />
                             </div>
                             <div>
-                                <x-input-label for="reference_number" :value="__('Reference No.')" />
-                                <x-text-input id="reference_number" name="reference_number" type="text" class="mt-1 block w-full" :value="old('reference_number')" placeholder="Leave blank for auto-generate" />
+                                <x-input-label for="reference_number" :value="__('Reference No. (Surat Jalan Vendor)')" />
+                                <div class="mt-1 flex gap-2">
+                                    <x-text-input id="reference_number" name="reference_number" type="text" class="block w-full" x-model="refNo" placeholder="Masukkan Nomor Surat Jalan Vendor" required />
+                                    <button type="button" @click="generateRef()" class="shrink-0 px-3 py-2 border border-primary-500 text-primary-700 hover:bg-primary-50 rounded-md text-xs font-semibold transition">
+                                        Generate
+                                    </button>
+                                </div>
                                 <x-input-error :messages="$errors->get('reference_number')" class="mt-2" />
                             </div>
                             <div>
@@ -191,9 +214,8 @@
                                             <th class="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Item</th>
                                             <th class="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Variant</th>
                                             <th class="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider w-24">Qty</th>
-<th class="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider w-36">Unit Price</th>
-                                             <th class="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider w-36">HPP</th>
-                                            <th class="px-6 py-3.5 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider w-20">Action</th>
+                                            <th class="px-6 py-3.5 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider w-44">HPP Satuan (Rp)</th>
+                                            <th class="px-6 py-3.5 text-center text-xs font-semibold text-gray-500 uppercase tracking-wider w-24">Action</th>
                                         </tr>
                                     </thead>
                                     <tbody class="bg-white divide-y divide-gray-200">
@@ -202,8 +224,7 @@
                                                 <td class="px-6 py-4 text-sm font-medium text-gray-900" x-text="item.item_label"></td>
                                                 <td class="px-6 py-4 text-sm text-gray-500" x-text="item.variant_label"></td>
                                                 <td class="px-6 py-4 text-sm text-gray-900 font-semibold" x-text="item.quantity"></td>
-                                                <td class="px-6 py-4 text-sm text-gray-500" x-text="'Rp ' + Number(item.unit_price || 0).toLocaleString('id-ID')"></td>
-                                                <td class="px-6 py-4 text-sm text-gray-500" x-text="item.hpp !== '' && item.hpp !== null && Number(item.hpp) > 0 ? 'Rp ' + Number(item.hpp).toLocaleString('id-ID') : 'Auto'"></td>
+                                                <td class="px-6 py-4 text-sm text-gray-700" x-text="'Rp ' + Number(item.hpp || 0).toLocaleString('id-ID')"></td>
                                                 <td class="px-6 py-4 text-sm text-center space-x-2">
                                                     <button type="button" @click="editItem(index)" class="text-primary-600 hover:text-primary-800 font-semibold transition">Edit</button>
                                                     <button type="button" @click="removeItem(index)" class="text-red-600 hover:text-red-800 font-semibold transition">Delete</button>
@@ -211,7 +232,7 @@
                                             </tr>
                                         </template>
                                         <tr x-show="items.length === 0">
-                                            <td colspan="6" class="px-6 py-10 text-sm text-gray-400 italic text-center">
+                                            <td colspan="5" class="px-6 py-10 text-sm text-gray-400 italic text-center">
                                                 No items added yet. Please click "+ Add Item".
                                             </td>
                                         </tr>
@@ -263,7 +284,7 @@
                         <div class="relative" @click.outside="itemOpen = false">
                             <x-input-label :value="__('Select Item Variant')" class="mb-1" />
                             <div @click="itemOpen = !itemOpen; if(itemOpen) $nextTick(() => $refs.itemInput.focus())"
-                                 class="mt-1 block w-full border-gray-300 rounded-md shadow-sm text-sm cursor-pointer bg-white flex items-center justify-between px-3 py-2"
+                                 class="mt-1 w-full border border-gray-300 rounded-md shadow-sm text-sm cursor-pointer bg-white flex items-center justify-between px-3 py-2"
                                  :class="itemOpen ? 'ring-2 ring-primary-500 border-primary-500' : ''">
                                 <span x-text="newItem.item_label_display || '-- Select Item --'"
                                       :class="newItem.item_label_display ? 'text-gray-900' : 'text-gray-400'"></span>
@@ -280,8 +301,8 @@
                                 <ul class="overflow-y-auto max-h-48 py-1">
                                     <li x-show="itemSearchLoading" class="px-3 py-2 text-sm text-gray-400 italic">Searching...</li>
                                     <li x-show="itemSearchError" class="px-3 py-2 text-sm text-red-600 text-center" x-text="itemSearchError"></li>
-                                    <template x-for="item in itemSearchResults" :key="item.id">
-                                        <li @click="selectItem(item)" @mouseenter="highlightedIdx = $index"
+                                    <template x-for="(item, index) in itemSearchResults" :key="item.id">
+                                        <li @click="selectItem(item)" @mouseenter="highlightedIdx = index"
                                             class="px-3 py-2 text-sm cursor-pointer hover:bg-primary-50 hover:text-primary-700 text-gray-900">
                                             <span x-text="item.label"></span>
                                         </li>
@@ -302,18 +323,14 @@
                             </select>
                         </div>
 
-                        <div class="grid grid-cols-3 gap-3">
+                        <div class="grid grid-cols-2 gap-3">
                             <div>
                                 <x-input-label :value="__('Quantity')" class="mb-1" />
                                 <x-text-input type="number" x-model="newItem.quantity" min="1" class="w-full text-sm" required />
                             </div>
                             <div>
-                                <x-input-label :value="__('Unit Price')" class="mb-1" />
-                                <x-text-input type="number" x-model="newItem.unit_price" min="0" class="w-full text-sm" />
-                            </div>
-                            <div>
-                                <x-input-label :value="__('HPP')" class="mb-1" />
-                                <x-text-input type="number" x-model="newItem.hpp" min="0" placeholder="Auto" class="w-full text-sm" />
+                                <x-input-label :value="__('HPP Satuan / Harga Beli Modal (Rp)')" class="mb-1" />
+                                <x-text-input type="number" x-model="newItem.hpp" min="0" placeholder="0" class="w-full text-sm" required />
                             </div>
                         </div>
                     </div>

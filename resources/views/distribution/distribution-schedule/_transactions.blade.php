@@ -1,5 +1,4 @@
-<div class="border-t border-gray-200 pt-6 mt-6"
-     x-data="{ openTx: null }">
+<div x-data="{ openTx: null }">
     <h3 class="text-lg font-semibold text-gray-800 mb-4">{{ __('Transactions') }}</h3>
     @if($transactions->count())
         <div class="overflow-x-auto">
@@ -21,7 +20,7 @@
                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $loop->iteration + ($transactions->currentPage() - 1) * $transactions->perPage() }}</td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $tx->student?->name ?? '-' }} ({{ $tx->student?->nim ?? '-' }})</td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full {{ $tx->status === 'completed' ? 'bg-green-100 text-green-800' : ($tx->status === 'partial' ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800') }}">{{ $tx->status }}</span>
+                                <x-badge :type="$tx->status === 'completed' ? 'success' : ($tx->status === 'partial' ? 'warning' : 'danger')">{{ ucfirst($tx->status) }}</x-badge>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $tx->pickup_time?->format('d/m/Y H:i') ?? '-' }}</td>
                             <td class="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-400">
@@ -71,9 +70,6 @@
                     @endforeach
                 </tbody>
             </table>
-        </div>
-        <div class="mt-4">
-            @component('components.alpine-pagination', ['paginator' => $transactions])@endcomponent
         </div>
     @else
         <p class="text-sm text-gray-500">{{ __('No transactions yet.') }}</p>

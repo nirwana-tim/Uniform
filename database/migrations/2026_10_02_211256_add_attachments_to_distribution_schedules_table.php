@@ -11,9 +11,11 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('distribution_schedules', function (Blueprint $table) {
-            $table->json('attachments')->nullable()->after('is_active');
-        });
+        if (! Schema::hasColumn('distribution_schedules', 'attachments')) {
+            Schema::table('distribution_schedules', function (Blueprint $table) {
+                $table->json('attachments')->nullable()->after('is_active');
+            });
+        }
     }
 
     /**
@@ -21,8 +23,10 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::table('distribution_schedules', function (Blueprint $table) {
-            $table->dropColumn('attachments');
-        });
+        if (Schema::hasColumn('distribution_schedules', 'attachments')) {
+            Schema::table('distribution_schedules', function (Blueprint $table) {
+                $table->dropColumn('attachments');
+            });
+        }
     }
 };

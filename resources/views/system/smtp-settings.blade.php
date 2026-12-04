@@ -11,8 +11,8 @@
         </x-slot>
     </x-page-header>
 
-    <div class="py-6" x-data="smtpForm()">
-        <div class="max-w-3xl mx-auto sm:px-6 lg:px-8 space-y-6">
+    <div x-data="smtpForm()">
+        <div class="space-y-6">
 
             {{-- Alert berbasis state Alpine --}}
             <div x-show="message" x-transition>
@@ -318,12 +318,12 @@
                 messageType: 'success',
                 modalError: '',
                 active: {
-                    mailer: '{{ $settings->mailer }}',
-                    host: '{{ $settings->host ?? "" }}',
-                    port: {{ $settings->port ?: 'null' }},
-                    from_address: '{{ $settings->from_address ?? "" }}',
-                    from_name: '{{ $settings->from_name ?? "" }}',
-                    is_active: {{ $settings->is_active ? 'true' : 'false' }},
+                    mailer: @js($settings->mailer),
+                    host: @js($settings->host ?? ''),
+                    port: @js($settings->port ?: null),
+                    from_address: @js($settings->from_address ?? ''),
+                    from_name: @js($settings->from_name ?? ''),
+                    is_active: @js((bool) $settings->is_active),
                 },
                 collectConfig() {
                     const val = id => document.getElementById(id)?.value || '';

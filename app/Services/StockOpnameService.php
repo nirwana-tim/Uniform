@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Imports\StockOpnameImport;
 use App\Models\ItemPrice;
 use App\Models\StockBalance;
 use App\Models\StockBatch;
@@ -10,9 +11,11 @@ use App\Models\StockOpname;
 use App\Models\StockOpnameAdjustment;
 use App\Models\StockOpnameItem;
 use App\Models\User;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Facades\Excel;
 
 class StockOpnameService
 {
@@ -23,9 +26,9 @@ class StockOpnameService
     public function createBatch(array $data): StockOpname
     {
         $period = $data['period'];
-        $seq = $this->stockService->nextSequence('SO', $period);
-
-        $referenceNumber = 'SO-'.$period.'-'.str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+        $referenceNumber = filled($data['reference_number'] ?? null)
+            ? trim((string) $data['reference_number'])
+            : 'SO-'.$period.'-'.str_pad((string) $this->stockService->nextSequence('SO', $period), 4, '0', STR_PAD_LEFT);
 
         $batch = StockOpname::create([
             'reference_number' => $referenceNumber,
@@ -36,7 +39,38 @@ class StockOpnameService
             'created_by' => Auth::id(),
         ]);
 
+        CacheKeyRegistry::forgetReportLookup();
+
         return $batch;
+    }
+
+    public function uploadImport(StockOpname $stockOpname, UploadedFile $file): int
+    {
+        if ($stockOpname->status === 'approved') {
+            throw new \RuntimeException('Batch stock opname sudah di-approve. Tidak dapat upload ulang.');
+        }
+
+        $import = new StockOpnameImport($stockOpname->id);
+
+        return DB::transaction(function () use ($stockOpname, $import, $file): int {
+            $batch = StockOpname::whereKey($stockOpname->id)->lockForUpdate()->firstOrFail();
+
+            if ($batch->status === 'approved') {
+                throw new \RuntimeException('Batch stock opname sudah di-approve. Tidak dapat upload ulang.');
+            }
+
+            $batch->items()->delete();
+            Excel::import($import, $file);
+
+            $imported = $import->getImportedCount();
+            if ($imported <= 0) {
+                throw new \RuntimeException('File tidak memiliki baris stock opname yang valid.');
+            }
+
+            $batch->update(['status' => 'counted']);
+
+            return $imported;
+        });
     }
 
     public function calculateVariance(StockOpname $batch): void
@@ -121,13 +155,14 @@ class StockOpnameService
                 $available = $runningQuantities[$key] ?? (int) ($balance?->quantity ?? 0);
 
                 $systemQuantities[$item->id] = $available;
+                $liveVariance = (int) $item->physical_quantity - $available;
 
-                if ($item->variance == 0) {
+                if ($liveVariance === 0) {
                     continue;
                 }
 
-                if ($item->variance > 0) {
-                    $quantity = (int) $item->variance;
+                if ($liveVariance > 0) {
+                    $quantity = $liveVariance;
                     $unitHpp = (float) ($runningHpps[$key] ?? $balance?->last_hpp ?? 0);
 
                     if ($unitHpp <= 0) {
@@ -172,7 +207,7 @@ class StockOpnameService
                     continue;
                 }
 
-                $shortage = abs((int) $item->variance);
+                $shortage = abs($liveVariance);
 
                 if ($available <= 0) {
                     $notes[$item->id] = 'Shortage: '.$shortage.' (stok sudah 0, tidak ada adjustment)';
@@ -203,10 +238,17 @@ class StockOpnameService
                     fn (array $meta): int => (int) $meta['item_id'],
                     $surplusMeta
                 )));
+                $surplusVariantIds = array_values(array_unique(array_map(
+                    fn (array $meta): int => (int) $meta['variant_id'],
+                    $surplusMeta
+                )));
 
                 $newBatches = StockBatch::query()
                     ->where('id', '>', $maxBatchId)
+                    ->whereNull('stock_receive_item_id')
+                    ->where('created_at', $now)
                     ->whereIn('item_id', $surplusItemIds)
+                    ->whereIn('variant_id', $surplusVariantIds)
                     ->orderBy('id')
                     ->get(['id', 'item_id', 'variant_id'])
                     ->keyBy(fn (StockBatch $stockBatch): string => $stockBatch->item_id.'-'.$stockBatch->variant_id);
@@ -235,6 +277,7 @@ class StockOpnameService
                     ->where('id', '>', $maxMovementId)
                     ->where('reference_type', StockOpname::class)
                     ->where('reference_id', $batch->id)
+                    ->where('type', 'IN')
                     ->orderBy('id')
                     ->get(['id', 'item_id', 'variant_id'])
                     ->keyBy(fn (StockMovement $movement): string => $movement->item_id.'-'.$movement->variant_id);
@@ -259,7 +302,9 @@ class StockOpnameService
                     $fifoRequests,
                     StockOpname::class,
                     $batch->id,
-                    "Stock Opname adjustment (shortage) - {$batch->reference_number}"
+                    "Stock Opname adjustment (shortage) - {$batch->reference_number}",
+                    loadMovementIds: true,
+                    reconcileDrift: true
                 );
 
                 $movementIds = collect($results)
@@ -307,6 +352,8 @@ class StockOpnameService
                 'status' => 'approved',
             ]);
         }, attempts: 5);
+
+        CacheKeyRegistry::forgetReportLookup();
     }
 
     /**

@@ -3,14 +3,18 @@
 namespace App\Providers;
 
 use App\Models\Entitlement;
+use App\Models\SmtpSetting;
 use App\Models\StudentLevel;
 use App\Models\StudyProgram;
 use App\Policies\EntitlementPolicy;
+use App\Services\MailSettingsService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
@@ -43,8 +47,20 @@ class AppServiceProvider extends ServiceProvider
             return $user->hasRole('super_admin') ? true : null;
         });
 
+        Queue::before(function () {
+            try {
+                if ($config = SmtpSetting::getActiveConfigArray()) {
+                    MailSettingsService::apply($config);
+                    Mail::forgetMailers();
+                }
+            } catch (\Throwable) {
+                // Keep worker resilient if DB/config unavailable
+            }
+        });
+
         View::composer([
             'finance.size-events.create',
+            'finance.size-events.edit',
             'distribution.entitlement.edit',
             'distribution.entitlement.create',
             'distribution.distribution-schedule.edit',

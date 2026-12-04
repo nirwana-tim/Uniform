@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('Edit Student') }}</h2>
             <a href="{{ route('students.index') }}" class="inline-flex items-center px-4 py-2 bg-gray-200 border border-transparent rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest hover:bg-gray-300 transition">
                 {{ __('Back') }}
@@ -8,8 +8,8 @@
         </div>
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+    <div>
+        <div>
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 text-gray-900">
                     <form action="{{ route('students.update', $student) }}" method="POST">
@@ -30,8 +30,8 @@
                             </div>
 
                             <div>
-                                <x-input-label for="gender" :value="__('Gender')" />
-                                <select id="gender" name="gender" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500">
+                                <x-input-label for="gender" :value="__('Gender')" :required="true" />
+                                <select id="gender" name="gender" required class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500">
                                     <option value="">-- Pilih Gender --</option>
                                     <option value="L" {{ old('gender', $student->gender) === 'L' ? 'selected' : '' }}>Laki-laki</option>
                                     <option value="P" {{ old('gender', $student->gender) === 'P' ? 'selected' : '' }}>Perempuan</option>
@@ -78,6 +78,42 @@
                                 </select>
                                 <x-input-error :messages="$errors->get('student_level')" class="mt-2" />
                             </div>
+
+                            <div>
+                                <x-input-label for="status" value="Status Kuliah" />
+                                <select id="status" name="status" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500">
+                                    <option value="active" @selected(old('status', $student->status ?? 'active') === 'active')>Aktif</option>
+                                    <option value="leave" @selected(old('status', $student->status) === 'leave')>Cuti</option>
+                                    <option value="non_active" @selected(old('status', $student->status) === 'non_active')>Non-Aktif / DO</option>
+                                    <option value="graduated" @selected(old('status', $student->status) === 'graduated')>Lulus</option>
+                                </select>
+                                <p class="mt-1 text-xs text-gray-500">Status Non-Aktif / DO atau Cuti akan menonaktifkan login mahasiswa & menghentikan pengambilan seragam baru sambil mempertahankan riwayat audit.</p>
+                                <x-input-error :messages="$errors->get('status')" class="mt-2" />
+                            </div>
+
+                            @if(isset($sizeOptions))
+                            <div>
+                                <x-input-label for="baju_size" value="Ukuran Baju / Seragam (Opsional)" />
+                                <select id="baju_size" name="baju_size" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500">
+                                    <option value="">{{ empty($sizeOptions['baju']) ? '-' : '-- Pertahankan / Kosongkan --' }}</option>
+                                    @foreach($sizeOptions['baju'] ?? [] as $sz)
+                                        <option value="{{ $sz }}" @selected(old('baju_size', $student->activeSizeProfile?->baju_size) === $sz)>{{ $sz }}</option>
+                                    @endforeach
+                                </select>
+                                <x-input-error :messages="$errors->get('baju_size')" class="mt-2" />
+                            </div>
+
+                            <div>
+                                <x-input-label for="sepatu_size" value="Ukuran Sepatu (Opsional)" />
+                                <select id="sepatu_size" name="sepatu_size" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500">
+                                    <option value="">{{ empty($sizeOptions['sepatu']) ? '-' : '-- Pertahankan / Kosongkan --' }}</option>
+                                    @foreach($sizeOptions['sepatu'] ?? [] as $sz)
+                                        <option value="{{ $sz }}" @selected(old('sepatu_size', $student->activeSizeProfile?->sepatu_size) === $sz)>{{ $sz }}</option>
+                                    @endforeach
+                                </select>
+                                <x-input-error :messages="$errors->get('sepatu_size')" class="mt-2" />
+                            </div>
+                            @endif
 
                             @if($student->user_id)
                             <div>

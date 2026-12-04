@@ -1,11 +1,11 @@
 <x-app-layout>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+    <div>
+        <div>
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 text-gray-900">
                     <div class="flex items-center justify-between mb-6">
-                        <h3 class="text-lg font-semibold text-gray-800">Item Prices</h3>
+                        <h3 class="text-lg font-semibold text-gray-800">Item Prices (Harga Jual)</h3>
                         <div class="flex items-center gap-2">
                             <a href="{{ route('templates.download', 'harga') }}" class="inline-flex items-center gap-1.5 px-3 py-2 border border-gray-300 rounded-md text-xs font-semibold text-gray-700 uppercase tracking-widest hover:bg-gray-50 transition">
                                 <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -27,12 +27,21 @@
 
                     <div x-data="serverTable('{{ route('master-data.item-price.index') }}')">
 
-                        <div class="mb-4">
+                        <div class="mb-4 flex flex-wrap items-center gap-3">
                             <input type="text"
                                    x-model="search"
                                    @input.debounce.300ms="page=1; fetchData()"
-                                   placeholder="Search..."
+                                   placeholder="Cari nama / kode barang..."
                                    class="w-72 border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+
+                            <select x-model="academicYear"
+                                    @change="page=1; fetchData()"
+                                    class="border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                                <option value="">{{ empty($academicYears) ? 'Tahun Akademik (-)' : 'Semua Tahun Akademik' }}</option>
+                                @foreach($academicYears as $ay)
+                                    <option value="{{ $ay }}" @selected(request('academic_year') === $ay)>{{ $ay }}</option>
+                                @endforeach
+                            </select>
                         </div>
 
                         <div class="overflow-x-auto">
@@ -42,9 +51,9 @@
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">No</th>
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Item</th>
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Code</th>
-                                        <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Selling Price</th>
-                                        <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">COGS</th>
-                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Effective Date</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tahun Akademik</th>
+                                        <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Harga Jual</th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tanggal Efektif</th>
                                         <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Action</th>
                                     </tr>
                                 </thead>
@@ -67,7 +76,7 @@
         name="import-item-price"
         type="item_price"
         template-type="harga"
-        title="Import Harga Barang"
-        description="Upload file Excel daftar harga barang & HPP per tahun akademik."
+        title="Import Harga Jual Barang"
+        description="Upload file Excel daftar harga jual barang per Tahun Akademik & Tanggal Efektif."
     />
 </x-app-layout>

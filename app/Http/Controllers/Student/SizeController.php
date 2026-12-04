@@ -107,8 +107,9 @@ class SizeController extends Controller
         $student = Student::where('user_id', $user->id)->firstOrFail();
 
         $schedule = DistributionSchedule::whereKey($schedule->id)
+            ->where('is_active', true)
             ->forStudent($student)
-            ->with(['items.item', 'faculty', 'generation', 'studyProgram'])
+            ->with(['items.item.category', 'faculty', 'generation', 'studyProgram'])
             ->firstOrFail();
 
         return view('student.schedules.show', compact('student', 'schedule'));

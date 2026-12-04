@@ -99,9 +99,9 @@ class SizeRecapReport extends BaseExport implements FromCollection, WithCustomSt
 
         return [
             $this->row,
-            $recap->item_code,
-            $recap->item_name,
-            $recap->size_label ?? '-',
+            $this->sanitizeCell($recap->item_code),
+            $this->sanitizeCell($recap->item_name),
+            $this->sanitizeCell($recap->size_label ?? '-'),
             $recap->total_qty,
         ];
     }

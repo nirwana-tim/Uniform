@@ -11,7 +11,7 @@ class EnsurePasswordChanged
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->user() && $request->user()->must_change_password) {
-            if ($request->expectsJson() || $request->isMethod('POST')) {
+            if ($request->expectsJson() || ! $request->isMethodSafe()) {
                 abort(403, 'Kamu harus mengganti password terlebih dahulu.');
             }
 

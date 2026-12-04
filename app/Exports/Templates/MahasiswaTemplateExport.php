@@ -8,6 +8,8 @@ use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class MahasiswaTemplateExport extends BaseExport implements FromArray, WithHeadings, WithStyles, WithTitle
@@ -50,6 +52,17 @@ class MahasiswaTemplateExport extends BaseExport implements FromArray, WithHeadi
 
         $sheet->freezePane('A2');
         $sheet->setAutoFilter('A1:I1');
+
+        $sheet->getStyle('A2:A500')
+            ->getNumberFormat()
+            ->setFormatCode(NumberFormat::FORMAT_TEXT);
+
+        for ($r = 2; $r <= 6; $r++) {
+            $val = (string) $sheet->getCell('A'.$r)->getValue();
+            if ($val !== '') {
+                $sheet->setCellValueExplicit('A'.$r, $val, DataType::TYPE_STRING);
+            }
+        }
 
         $this->setDropdown($sheet, 'D2:D500', ['L', 'P']);
         $this->setDropdown($sheet, 'E2:E500', ItemSize::where('is_baju', true)->pluck('label')->toArray());

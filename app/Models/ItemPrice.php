@@ -9,6 +9,7 @@ class ItemPrice extends Model
 {
     protected $fillable = [
         'item_id',
+        'academic_year',
         'selling_price',
         'hpp',
         'effective_date',

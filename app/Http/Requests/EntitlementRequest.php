@@ -15,14 +15,23 @@ class EntitlementRequest extends FormRequest
     public function rules(): array
     {
         $entitlementId = $this->route('entitlement')?->id;
+        $generationId = $this->input('generation_id') ?: null;
 
         return [
+            'generation_id' => [$this->isMethod('POST') ? 'required' : 'nullable', 'integer', 'exists:student_generations,id'],
             'code' => [
                 'required',
                 'string',
                 'max:50',
                 Rule::unique('entitlements')
-                    ->where(fn ($q) => $q->where('student_level', $this->input('student_level')))
+                    ->where(function ($q) use ($generationId) {
+                        $q->where('student_level', $this->input('student_level'));
+                        if ($generationId !== null) {
+                            $q->where('generation_id', $generationId);
+                        } else {
+                            $q->whereNull('generation_id');
+                        }
+                    })
                     ->ignore($entitlementId),
             ],
             'student_level' => 'nullable|string|exists:student_levels,kode',
@@ -36,11 +45,15 @@ class EntitlementRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if ($this->has('generation_id') && $this->input('generation_id') === '') {
+            $this->merge(['generation_id' => null]);
+        }
+
         if ($this->has('items') && is_array($this->items)) {
             $seen = [];
             $filtered = [];
             foreach ($this->items as $item) {
-                if (isset($item['checked']) && $item['checked'] == '1') {
+                if (is_array($item) && isset($item['checked'], $item['item_id']) && $item['checked'] == '1') {
                     $itemId = (int) $item['item_id'];
                     if (in_array($itemId, $seen, true)) {
                         continue;

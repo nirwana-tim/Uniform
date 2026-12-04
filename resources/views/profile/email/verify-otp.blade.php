@@ -20,6 +20,24 @@
       Kami mengirimkan Kode OTP ke email <span style="font-weight: 600; color: var(--dark-text);">{{ $email }}</span> untuk konfirmasi email.
     </p>
 
+    @if (session('success'))
+      <div style="background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; padding: 12px 16px; border-radius: 12px; font-size: 13px; margin-bottom: 16px;">
+        {{ session('success') }}
+      </div>
+    @endif
+
+    @if (session('warning'))
+      <div style="background: #fffbeb; border: 1px solid #fde68a; color: #92400e; padding: 12px 16px; border-radius: 12px; font-size: 13px; margin-bottom: 16px;">
+        {{ session('warning') }}
+      </div>
+    @endif
+
+    @if (session('error'))
+      <div style="background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 12px 16px; border-radius: 12px; font-size: 13px; margin-bottom: 16px;">
+        {{ session('error') }}
+      </div>
+    @endif
+
     @if ($errors->any())
       <div style="background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; padding: 12px 16px; border-radius: 12px; font-size: 13px; margin-bottom: 16px;">
         <ul style="margin: 0; padding-left: 18px;">

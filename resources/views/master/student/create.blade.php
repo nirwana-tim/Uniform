@@ -1,6 +1,6 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-semibold text-xl text-gray-800 leading-tight">{{ __('Add Student') }}</h2>
             <a href="{{ route('students.index') }}" class="inline-flex items-center px-4 py-2 bg-gray-200 border border-transparent rounded-md font-semibold text-xs text-gray-700 uppercase tracking-widest hover:bg-gray-300 transition">
                 {{ __('Back') }}
@@ -8,8 +8,8 @@
         </div>
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
+    <div>
+        <div>
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                 <div class="p-6 text-gray-900">
                     <form action="{{ route('students.store') }}" method="POST">
@@ -29,8 +29,8 @@
                             </div>
 
                             <div>
-                                <x-input-label for="gender" :value="__('Gender')" />
-                                <select id="gender" name="gender" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500">
+                                <x-input-label for="gender" :value="__('Gender')" :required="true" />
+                                <select id="gender" name="gender" required class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500">
                                     <option value="">-- Pilih Gender --</option>
                                     <option value="L" {{ old('gender') === 'L' ? 'selected' : '' }}>Laki-laki</option>
                                     <option value="P" {{ old('gender') === 'P' ? 'selected' : '' }}>Perempuan</option>
@@ -78,9 +78,31 @@
                                 <x-input-error :messages="$errors->get('student_level')" class="mt-2" />
                             </div>
 
+                            <div>
+                                <x-input-label for="baju_size" :value="__('Ukuran Baju (Opsional)')" />
+                                <select id="baju_size" name="baju_size" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500">
+                                    <option value="">{{ empty($sizeOptions['baju']) ? '-' : '-- Pilih Ukuran Baju --' }}</option>
+                                    @foreach($sizeOptions['baju'] ?? [] as $sz)
+                                        <option value="{{ $sz }}" {{ old('baju_size') == $sz ? 'selected' : '' }}>{{ $sz }}</option>
+                                    @endforeach
+                                </select>
+                                <x-input-error :messages="$errors->get('baju_size')" class="mt-2" />
+                            </div>
+
+                            <div>
+                                <x-input-label for="sepatu_size" :value="__('Ukuran Sepatu (Opsional)')" />
+                                <select id="sepatu_size" name="sepatu_size" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500">
+                                    <option value="">{{ empty($sizeOptions['sepatu']) ? '-' : '-- Pilih Ukuran Sepatu --' }}</option>
+                                    @foreach($sizeOptions['sepatu'] ?? [] as $sz)
+                                        <option value="{{ $sz }}" {{ old('sepatu_size') == $sz ? 'selected' : '' }}>{{ $sz }}</option>
+                                    @endforeach
+                                </select>
+                                <x-input-error :messages="$errors->get('sepatu_size')" class="mt-2" />
+                            </div>
+
                             <div class="md:col-span-2">
                                 <p class="mt-1 text-sm text-gray-500">
-                                    Generasi mahasiswa diisi otomatis berdasarkan tahun pada NIM.
+                                    Generasi mahasiswa diisi otomatis berdasarkan tahun pada NIM. Jika Ukuran Baju/Sepatu diisi, profil ukuran langsung aktif tanpa perlu menunggu Event Perubahan Ukuran.
                                 </p>
                             </div>
                         </div>

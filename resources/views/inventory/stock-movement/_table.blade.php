@@ -14,8 +14,17 @@
         <td class="px-6 py-4 whitespace-nowrap text-sm text-right tabular-nums {{ $movement->type === 'IN' ? 'text-green-600' : 'text-red-600' }} font-medium">{{ $movement->type === 'IN' ? '+' : '-' }}{{ number_format($movement->quantity) }}</td>
         <td class="px-6 py-4 whitespace-nowrap text-sm text-right tabular-nums text-gray-500">Rp {{ number_format($movement->hpp ?? 0, 0, ',', '.') }}</td>
         <td class="px-6 py-4 whitespace-nowrap text-sm text-right tabular-nums text-gray-900">Rp {{ number_format(($movement->quantity * ($movement->hpp ?? 0)), 0, ',', '.') }}</td>
-        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 max-w-[160px] truncate" title="{{ $movement->reference_type }} #{{ $movement->reference_id }}">
-            {{ class_basename($movement->reference_type) }} #{{ $movement->reference_id }}
+        @php
+            $refCode = match ($movement->reference_type) {
+                \App\Models\StockReceive::class => 'SR-'.str_pad((string) $movement->reference_id, 4, '0', STR_PAD_LEFT),
+                \App\Models\DistributionTransaction::class => 'DST-'.str_pad((string) $movement->reference_id, 4, '0', STR_PAD_LEFT),
+                \App\Models\StockOpname::class => 'SO-'.str_pad((string) $movement->reference_id, 4, '0', STR_PAD_LEFT),
+                \App\Models\RetailSale::class => 'POS-'.str_pad((string) $movement->reference_id, 4, '0', STR_PAD_LEFT),
+                default => $movement->reference_id ? 'DOC-'.str_pad((string) $movement->reference_id, 4, '0', STR_PAD_LEFT) : '-',
+            };
+        @endphp
+        <td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-gray-600 max-w-[160px] truncate" title="{{ $refCode }}">
+            {{ $refCode }}
         </td>
         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 max-w-[200px] truncate" title="{{ $movement->notes }}">{{ $movement->notes ?? '-' }}</td>
     </tr>

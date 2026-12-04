@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\SmtpSetting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Crypt;
@@ -58,12 +59,12 @@ class MailSettingsService
                     'tls' => 'smtp',
                     default => null,
                 },
-                'host' => $attr['host'] ?? '127.0.0.1',
-                'port' => $attr['port'] ?? 587,
-                'username' => $attr['username'] ?? null,
+                'host' => isset($attr['host']) && $attr['host'] !== '' ? trim((string) $attr['host']) : '127.0.0.1',
+                'port' => isset($attr['port']) && $attr['port'] !== '' ? (int) $attr['port'] : 587,
+                'username' => isset($attr['username']) && $attr['username'] !== '' ? trim((string) $attr['username']) : null,
                 'password' => $attr['password'] ?? null,
                 'timeout' => null,
-                'local_domain' => parse_url(config('app.url', 'http://localhost'), PHP_URL_HOST),
+                'local_domain' => parse_url((string) config('app.url', 'http://localhost'), PHP_URL_HOST) ?: 'localhost',
                 'verify_peer' => ! ($attr['verify_peer'] ?? false),
             ],
             'ses' => [
@@ -81,7 +82,7 @@ class MailSettingsService
             ],
             'log' => [
                 'transport' => 'log',
-                'channel' => $attr['username'] ?? 'mail',
+                'channel' => $attr['username'] ?? config('logging.default', 'stack'),
             ],
             default => [
                 'transport' => $mailer,
@@ -130,18 +131,31 @@ class MailSettingsService
     }
 
     /**
+     * Restore runtime mail config to the currently saved active DB config (if any).
+     */
+    public static function restoreActive(): void
+    {
+        $active = SmtpSetting::getActiveConfigArray();
+
+        if ($active) {
+            self::apply($active);
+        }
+    }
+
+    /**
      * Build config attributes from a request, falling back to existing DB secrets.
      * Used by test() to build config from unsaved form values.
      */
     public static function buildFromRequest(Request $request, ?object $existing): array
     {
-        $data = self::validateConfig($request);
+        $hasExistingApiKey = $existing && ! empty($existing->api_key);
+        $data = self::validateConfig($request, $hasExistingApiKey);
 
         // Fall back: if password/api_key empty, use DB secret
         if (empty($data['password']) && $existing && ! empty($existing->password)) {
             $data['password'] = $existing->password;
         }
-        if (empty($data['api_key']) && $existing && ! empty($existing->api_key)) {
+        if (empty($data['api_key']) && $hasExistingApiKey) {
             $data['api_key'] = $existing->api_key;
         }
 
@@ -215,7 +229,7 @@ class MailSettingsService
      * Validate form input from the settings page and map to DB-ready attributes.
      * Unique per-driver field names → canonical DB columns.
      */
-    public static function validateConfig(Request $request): array
+    public static function validateConfig(Request $request, bool $hasExistingApiKey = false): array
     {
         $validKeys = implode(',', array_keys(self::MAILERS));
 
@@ -242,7 +256,7 @@ class MailSettingsService
                 'smtp_host' => ['required', 'string'],
                 'smtp_port' => ['required', 'integer', 'min:1', 'max:65535'],
             ],
-            'ses', 'postmark', 'resend' => [
+            'ses', 'postmark', 'resend' => $hasExistingApiKey ? [] : [
                 'api_key' => ['required', 'string'],
             ],
             default => [],
@@ -281,7 +295,7 @@ class MailSettingsService
             'verify_peer' => $mapped['verify_peer'] ?? false,
             'api_key' => $validated['api_key'] ?? null,
             'from_address' => $validated['from_address'],
-            'from_name' => $validated['from_name'],
+            'from_name' => $validated['from_name'] ?? null,
         ];
 
         // Preserve secrets when empty (don't overwrite with blank)
@@ -293,5 +307,28 @@ class MailSettingsService
         }
 
         return $data;
+    }
+
+    /**
+     * Translate technical SMTP transport errors into actionable guidance for the admin UI.
+     */
+    public static function friendlySmtpError(string $rawError): string
+    {
+        $lower = strtolower($rawError);
+
+        if (str_contains($lower, '525') || str_contains($lower, 'unauthorized ip')) {
+            return 'IP publik perangkat/server Anda diblokir oleh penyedia SMTP (kode 525 Unauthorized IP address). '
+                .'Di dashboard Brevo, buka Settings → Security → Authorized IPs untuk mengizinkan IP ini atau menonaktifkan pemblokiran IP, lalu cek email konfirmasi IP dari Brevo jika ada.';
+        }
+
+        if (str_contains($lower, '535') || str_contains($lower, 'credentials invalid') || str_contains($lower, 'username and password not accepted')) {
+            return 'Autentikasi SMTP ditolak (kode 535). Pastikan Username SMTP dan SMTP Key / App Password sudah benar.';
+        }
+
+        if (str_contains($lower, 'certificate') || str_contains($lower, 'ssl') || str_contains($lower, 'tls')) {
+            return 'Koneksi TLS/SSL SMTP gagal. Periksa Encryption (TLS/SSL) & Port, atau aktifkan opsi "Nonaktifkan Verifikasi SSL" jika sertifikat host tidak cocok.';
+        }
+
+        return 'Gagal mengirim kode OTP via SMTP. Periksa Host, Port, Encryption, dan kredensial SMTP (detail teknis tercatat di log server).';
     }
 }
