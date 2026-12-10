@@ -60,7 +60,11 @@ class StockOpnameImport implements ToCollection, WithHeadingRow, WithValidation
         }
 
         DB::transaction(function () use ($rows) {
-            $codes = $rows->pluck('kode_barang')->filter()->unique()->values()->all();
+            $codes = $rows->map(fn ($row) => $row['item_code'] ?? $row['kode_barang'] ?? null)
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
 
             $items = Item::query()
                 ->with('variants')
@@ -78,12 +82,13 @@ class StockOpnameImport implements ToCollection, WithHeadingRow, WithValidation
             $failures = [];
 
             foreach ($rows as $index => $row) {
-                $item = $items->get($row['kode_barang'] ?? null);
+                $itemCode = $row['item_code'] ?? $row['kode_barang'] ?? null;
+                $item = $items->get($itemCode);
                 if (! $item) {
                     continue;
                 }
 
-                $variantLabel = trim((string) ($row['varian_ukuran'] ?? ''));
+                $variantLabel = trim((string) ($row['size'] ?? $row['ukuran'] ?? $row['varian_ukuran'] ?? ''));
                 $variantLabelLower = strtolower($variantLabel);
                 $variant = $item->variants->first(
                     fn ($candidate) => strtolower((string) $candidate->size_label) === $variantLabelLower
@@ -91,16 +96,18 @@ class StockOpnameImport implements ToCollection, WithHeadingRow, WithValidation
                 );
 
                 if (! $variant) {
+                    $attr = isset($row['size']) ? 'size' : (isset($row['ukuran']) ? 'ukuran' : 'varian_ukuran');
                     $failures[] = new Failure(
                         (int) $index + 1,
-                        'varian_ukuran',
-                        ["Varian ukuran '{$variantLabel}' tidak ditemukan pada barang {$item->code}."],
+                        $attr,
+                        ["Ukuran '{$variantLabel}' tidak ditemukan pada barang {$item->code}."],
                         $row instanceof Collection ? $row->toArray() : (array) $row
                     );
 
                     continue;
                 }
 
+                $physicalQty = (int) ($row['physical_qty'] ?? $row['quantity_fisik'] ?? 0);
                 $balance = $balances->get($item->id.'-'.$variant->id);
                 $dedupeKey = $this->stockOpnameId.'-'.$item->id.'-'.$variant->id;
 
@@ -109,7 +116,7 @@ class StockOpnameImport implements ToCollection, WithHeadingRow, WithValidation
                     'item_id' => $item->id,
                     'variant_id' => $variant->id,
                     'system_quantity' => (int) ($balance?->quantity ?? 0),
-                    'physical_quantity' => (int) $row['quantity_fisik'],
+                    'physical_quantity' => $physicalQty,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
@@ -140,9 +147,13 @@ class StockOpnameImport implements ToCollection, WithHeadingRow, WithValidation
         $this->itemCodes ??= Item::query()->pluck('code')->all();
 
         return [
-            'kode_barang' => ['required', 'string', Rule::in($this->itemCodes)],
-            'varian_ukuran' => ['required', 'string'],
-            'quantity_fisik' => ['required', 'integer', 'min:0'],
+            'item_code' => ['required_without:kode_barang', 'nullable', 'string', Rule::in($this->itemCodes)],
+            'kode_barang' => ['required_without:item_code', 'nullable', 'string', Rule::in($this->itemCodes)],
+            'size' => ['required_without_all:ukuran,varian_ukuran', 'nullable', 'string'],
+            'ukuran' => ['required_without_all:size,varian_ukuran', 'nullable', 'string'],
+            'varian_ukuran' => ['required_without_all:size,ukuran', 'nullable', 'string'],
+            'physical_qty' => ['required_without:quantity_fisik', 'nullable', 'integer', 'min:0'],
+            'quantity_fisik' => ['required_without:physical_qty', 'nullable', 'integer', 'min:0'],
         ];
     }
 }

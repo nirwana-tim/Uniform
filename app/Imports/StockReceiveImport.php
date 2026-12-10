@@ -139,18 +139,18 @@ class StockReceiveImport implements ToCollection, WithHeadingRow, WithMultipleSh
                 continue;
             }
 
-            $rawDate = $values['tanggal'] ?? $values['receive_date'] ?? $values['tanggal_terima'] ?? $values['tgl_terima'] ?? null;
+            $rawDate = $values['receive_date'] ?? $values['tanggal'] ?? $values['tanggal_terima'] ?? $values['tgl_terima'] ?? null;
 
             $records[] = [
                 'row' => $index + 1,
-                'kode_barang' => $this->clean($values['kode_barang'] ?? null),
-                'sku' => $this->clean($values['sku'] ?? $values['sku_varian'] ?? $values['varian_sku'] ?? null),
-                'quantity' => $this->parseNumeric($values['quantity'] ?? $values['qty'] ?? null),
+                'kode_barang' => $this->clean($values['item_code'] ?? $values['kode_barang'] ?? null),
+                'sku' => $this->clean($values['size_sku'] ?? $values['sku'] ?? $values['sku_varian'] ?? $values['varian_sku'] ?? null),
+                'quantity' => $this->parseNumeric($values['qty'] ?? $values['quantity'] ?? null),
                 'unit_price' => $this->parseDecimal($values['unit_price'] ?? $values['harga_satuan'] ?? $values['harga_satuan_rp'] ?? null),
-                'hpp' => $this->parseDecimal($values['hpp_satuan_rp'] ?? $values['hpp_satuan'] ?? $values['hpp'] ?? $values['hpp_rp'] ?? null),
-                'vendor' => $this->clean($values['vendor'] ?? $values['vendor_name'] ?? $values['nama_vendor'] ?? null),
+                'hpp' => $this->parseDecimal($values['unit_cost_hpp_idr'] ?? $values['unit_cost'] ?? $values['hpp_satuan_rp'] ?? $values['hpp_satuan'] ?? $values['hpp'] ?? $values['hpp_rp'] ?? null),
+                'vendor' => $this->clean($values['vendor_name'] ?? $values['vendor'] ?? $values['nama_vendor'] ?? null),
                 'tanggal' => $this->parseDate($rawDate) ?? (blank($rawDate) ? now()->toDateString() : null),
-                'nomor_ref' => $this->clean($values['nomor_ref'] ?? $values['reference_number'] ?? null),
+                'nomor_ref' => $this->clean($values['reference_no'] ?? $values['reference_number'] ?? $values['nomor_ref'] ?? null),
                 'notes' => $this->clean($values['notes'] ?? $values['keterangan'] ?? null),
             ];
         }
@@ -170,6 +170,7 @@ class StockReceiveImport implements ToCollection, WithHeadingRow, WithMultipleSh
                 'hpp' => ['nullable', 'numeric', 'min:0'],
                 'vendor' => ['required', 'string', 'max:255'],
                 'tanggal' => ['required', 'string', 'date_format:Y-m-d'],
+                'nomor_ref' => ['required', 'string', 'max:100'],
             ];
 
             $validator = Validator::make($record, $rules);
@@ -185,31 +186,9 @@ class StockReceiveImport implements ToCollection, WithHeadingRow, WithMultipleSh
     private function groupRecords(array $records): array
     {
         $groups = [];
-        $stockService = app(StockService::class);
-
-        $pendingPerDate = [];
-        foreach ($records as $record) {
-            if (! $record['nomor_ref']) {
-                $date = $record['tanggal'] ?? now()->toDateString();
-                $pendingPerDate[$date] = ($pendingPerDate[$date] ?? 0) + 1;
-            }
-        }
-
-        $nextSequence = [];
-        foreach ($pendingPerDate as $date => $count) {
-            $nextSequence[$date] = $stockService->nextSequenceBlock('SR', $date, $count);
-        }
 
         foreach ($records as $record) {
-            $date = $record['tanggal'] ?? now()->toDateString();
-            $ref = $record['nomor_ref'];
-
-            if (! $ref) {
-                $sequence = $nextSequence[$date]++;
-                $dateString = str_replace('-', '', $date);
-                $ref = 'SR-'.$dateString.'-'.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
-            }
-
+            $ref = trim((string) $record['nomor_ref']);
             $key = $ref;
 
             if (! isset($groups[$key])) {
@@ -392,8 +371,8 @@ class StockReceiveImport implements ToCollection, WithHeadingRow, WithMultipleSh
         }
 
         return Str::startsWith(Str::upper($firstVal), [
-            'TEMPLATE IMPORT', 'ISI DATA', 'URUTAN KOLOM',
-            'KODE BARANG', 'CONTOH FORMAT', 'CONTOH',
+            'TEMPLATE IMPORT', 'STOCK RECEIVE', 'ISI DATA', 'URUTAN KOLOM',
+            'KODE BARANG', 'ITEM CODE', 'CONTOH FORMAT', 'CONTOH', 'EXAMPLE',
         ]);
     }
 

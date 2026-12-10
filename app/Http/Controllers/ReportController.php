@@ -196,22 +196,35 @@ class ReportController extends Controller
             'period' => 'nullable|string|max:50',
             'study_program_id' => 'nullable|integer|exists:study_programs,id',
             'generation_id' => 'nullable|integer|exists:student_generations,id',
+            'q' => 'nullable|string|max:100',
+            'pickup_status' => 'nullable|string|in:completed,partial,unclaimed,incomplete',
             'export' => 'nullable|boolean',
         ]);
 
         $period = filled($validated['period'] ?? null) ? trim((string) $validated['period']) : null;
         $studyProgramId = ! empty($validated['study_program_id']) ? (int) $validated['study_program_id'] : null;
         $generationId = ! empty($validated['generation_id']) ? (int) $validated['generation_id'] : null;
+        $search = filled($validated['q'] ?? null) ? trim((string) $validated['q']) : null;
+        $pickupStatus = filled($validated['pickup_status'] ?? null) ? trim((string) $validated['pickup_status']) : null;
 
         if ($request->boolean('export')) {
             $filename = 'Rekap_Audit_Mahasiswa'.($period ? '_'.$this->sanitizeFilenameSegment($period) : '').'.xlsx';
 
-            return Excel::download(new DistributionStudentAuditReport($period, $studyProgramId, $generationId), $filename);
+            return Excel::download(
+                new DistributionStudentAuditReport($period, $studyProgramId, $generationId, $search, $pickupStatus),
+                $filename
+            );
         }
 
         $reportService = app(ReportService::class);
         $data = $reportService->getDistributionRecap($period, $studyProgramId, $generationId);
-        $allStudentDetails = $reportService->getStudentDistributionRecapDetails($period, $studyProgramId, $generationId);
+        $allStudentDetails = $reportService->getStudentDistributionRecapDetails($period, $studyProgramId, $generationId, $search, $pickupStatus);
+        $studentMonitoringSummary = [
+            'total' => $allStudentDetails->count(),
+            'completed' => $allStudentDetails->where('status_key', 'completed')->count(),
+            'partial' => $allStudentDetails->where('status_key', 'partial')->count(),
+            'unclaimed' => $allStudentDetails->where('status_key', 'unclaimed')->count(),
+        ];
         $studentDetails = $this->paginateCollection($allStudentDetails, 50, $request, 'student_page');
 
         $periods = collect(app(EligibilityService::class)->availablePeriods())
@@ -222,7 +235,19 @@ class ReportController extends Controller
         $studyPrograms = StudyProgram::orderBy('name', 'asc')->get();
         $generations = StudentGeneration::orderByDesc('code')->get();
 
-        return view('report.distribution-recap', compact('data', 'studentDetails', 'periods', 'studyPrograms', 'generations', 'period', 'studyProgramId', 'generationId'));
+        return view('report.distribution-recap', compact(
+            'data',
+            'studentDetails',
+            'studentMonitoringSummary',
+            'periods',
+            'studyPrograms',
+            'generations',
+            'period',
+            'studyProgramId',
+            'generationId',
+            'search',
+            'pickupStatus'
+        ));
     }
 
     public function stockOutBySize(Request $request): BinaryFileResponse

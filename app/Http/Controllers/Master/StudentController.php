@@ -30,7 +30,7 @@ class StudentController extends Controller
 
     public function index(Request $request): View|JsonResponse
     {
-        $query = Student::with(['studyProgram', 'generation', 'studentLevel']);
+        $query = Student::with(['studyProgram', 'generation', 'studentLevel', 'eligibilityRecords']);
 
         if ($search = $request->input('q')) {
             $search = $this->escapeLike($search);
@@ -110,8 +110,16 @@ class StudentController extends Controller
     {
         $studyPrograms = StudyProgram::with('faculty')->orderBy('name')->get();
         $sizeOptions = app(StudentSizeService::class)->getAvailableSizeOptions();
+        $eligibilityService = app(EligibilityService::class);
+        $eligibilityPeriods = $eligibilityService->availablePeriods();
+        $defaultPeriod = $eligibilityService->resolveWritePeriod();
 
-        return view('master.student.create', compact('studyPrograms', 'sizeOptions'));
+        return view('master.student.create', compact(
+            'studyPrograms',
+            'sizeOptions',
+            'eligibilityPeriods',
+            'defaultPeriod',
+        ));
     }
 
     public function store(StudentRequest $request): RedirectResponse
@@ -123,26 +131,17 @@ class StudentController extends Controller
 
     public function show(Student $student): View
     {
-        $student->load(['studyProgram.faculty', 'generation', 'user', 'studentLevel']);
+        $student->load(['studyProgram.faculty', 'generation', 'user', 'studentLevel', 'eligibilityRecords']);
 
         return view('master.student.show', compact('student'));
     }
 
     public function entitlement(Student $student): View
     {
+        $semesterHistories = $this->studentService->getSemesterHistory($student);
         $entitlement = app(EntitlementService::class)->getEntitlement($student, null, true);
 
-        $receivedItems = DistributionItem::whereHas('transaction', fn ($q) => $q
-            ->where('student_id', $student->id)
-            ->whereIn('status', ['completed', 'partial'])
-        )
-            ->with('item')
-            ->get()
-            ->filter(fn ($di) => $di->item !== null)
-            ->groupBy(fn ($di) => $di->item->base_code ?? $di->item_id)
-            ->map(fn ($items) => ['total_qty' => $items->sum('quantity')]);
-
-        return view('master.student._entitlement', compact('student', 'entitlement', 'receivedItems'));
+        return view('master.student._entitlement', compact('student', 'entitlement', 'semesterHistories'));
     }
 
     public function receivedItems(Student $student): View
@@ -182,12 +181,22 @@ class StudentController extends Controller
 
     public function edit(Student $student): View
     {
-        $student->load('activeSizeProfile');
+        $student->load(['activeSizeProfile', 'eligibilityRecords']);
         $studyPrograms = StudyProgram::with('faculty')->orderBy('name')->get();
         $studentLevels = StudentLevel::orderBy('kode')->get();
         $sizeOptions = app(StudentSizeService::class)->getAvailableSizeOptions();
+        $eligibilityService = app(EligibilityService::class);
+        $eligibilityPeriods = $eligibilityService->availablePeriods();
+        $defaultPeriod = $student->eligibilityRecords?->period ?? $eligibilityService->resolveWritePeriod();
 
-        return view('master.student.edit', compact('student', 'studyPrograms', 'studentLevels', 'sizeOptions'));
+        return view('master.student.edit', compact(
+            'student',
+            'studyPrograms',
+            'studentLevels',
+            'sizeOptions',
+            'eligibilityPeriods',
+            'defaultPeriod',
+        ));
     }
 
     public function update(StudentRequest $request, Student $student): RedirectResponse
@@ -262,7 +271,7 @@ class StudentController extends Controller
 
     public function promoteForm(Request $request): View|JsonResponse
     {
-        $query = Student::with(['studyProgram.faculty', 'generation', 'studentLevel']);
+        $query = Student::with(['studyProgram.faculty', 'generation', 'studentLevel', 'eligibilityRecords']);
 
         if ($search = $request->input('q')) {
             $search = $this->escapeLike($search);
@@ -283,8 +292,9 @@ class StudentController extends Controller
 
         $generations = StudentGeneration::orderBy('name')->get();
         $studyPrograms = StudyProgram::with('faculty')->orderBy('name')->get();
-        $periods = app(EligibilityService::class)->availablePeriods();
-        $defaultPeriod = app(EligibilityService::class)->defaultPeriod();
+        $eligibilityService = app(EligibilityService::class);
+        $periods = $eligibilityService->availablePeriods();
+        $defaultPeriod = $eligibilityService->resolveNextPeriod();
 
         return view('master.student.promote', compact('students', 'generations', 'studyPrograms', 'periods', 'defaultPeriod'));
     }

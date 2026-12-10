@@ -27,11 +27,7 @@ class HakBarangTemplateExport extends BaseExport implements FromArray, WithCusto
         $sampleGen = StudentGeneration::orderByDesc('code')->first()?->label ?? 'SY 25/26';
 
         return [
-            array_merge([$sampleGen, 'Y1S1FTIK', 'Freshman'], $itemCols),
-            array_merge([$sampleGen, 'Y1S1FTIK', 'Freshman'], array_map(fn () => 1, $itemCols)),
-            array_merge([$sampleGen, 'Y2S1FTIK', 'Continuing'], $itemCols),
-            array_merge([$sampleGen, 'Y1S1FKES', 'Freshman'], array_map(fn () => 1, $itemCols)),
-            array_merge([$sampleGen, 'Y3S1FTIK', 'Continuing'], $itemCols),
+            array_merge([$sampleGen, 'Y1S1FHSKEP', 'Freshman'], $itemCols),
         ];
     }
 
@@ -40,7 +36,7 @@ class HakBarangTemplateExport extends BaseExport implements FromArray, WithCusto
         $items = Item::whereHas('entitlementItems')->orWhere('is_active', true)->orderBy('name')->pluck('name');
 
         return array_merge(
-            ['Angkatan *', 'Prodi Level *', 'Tipe *'],
+            ['Generation *', 'Entitlement Code *', 'Student Level *'],
             $items->toArray()
         );
     }
@@ -50,8 +46,8 @@ class HakBarangTemplateExport extends BaseExport implements FromArray, WithCusto
         $items = Item::whereHas('entitlementItems')->orWhere('is_active', true)->orderBy('name')->pluck('name');
         $colCount = 3 + $items->count();
 
-        $this->setTitle($sheet, 'TEMPLATE IMPORT HAK BARANG (ENTITLEMENT)', $colCount);
-        $this->setSubtitle($sheet, 'Isi Angkatan (contoh: SY 25/26 atau kode 2526) dan jumlah hak barang per item (0 jika tidak berhak). Tipe: Freshman / Continuing.', $colCount);
+        $this->setTitle($sheet, 'ITEM ENTITLEMENT IMPORT TEMPLATE', $colCount);
+        $this->setSubtitle($sheet, 'Enter Generation (e.g. 2526 or 2025/2026), Entitlement Code (e.g. Y1S1FHSKEP), Student Level (Freshman / Continuing / Y1S1..graduated), and qty per item (0 if none).', $colCount);
 
         $headerRow = $this->headerRow();
         $this->applyHeaderStyle($sheet, $headerRow, $colCount);

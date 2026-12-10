@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Finance;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\UpdateStockOpnameReferenceRequest;
 use App\Models\ItemCategory;
 use App\Models\StockOpname;
 use App\Models\User;
@@ -77,6 +78,19 @@ class StockOpnameController extends Controller
         $stockOpname->load(['items.item', 'items.variant', 'creator', 'adjustments.approver']);
 
         return view('inventory.stock-opname.show', ['batch' => $stockOpname]);
+    }
+
+    public function updateReference(UpdateStockOpnameReferenceRequest $request, StockOpname $stockOpname): RedirectResponse
+    {
+        try {
+            $this->service->updateReferenceNumber($stockOpname, $request->validated('reference_number'));
+        } catch (\RuntimeException $e) {
+            return redirect()->route('inventory.stock-opname.show', $stockOpname)
+                ->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('inventory.stock-opname.show', $stockOpname)
+            ->with('success', 'Reference No. stock opname berhasil diperbarui.');
     }
 
     public function upload(Request $request, StockOpname $stockOpname): RedirectResponse

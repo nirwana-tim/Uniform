@@ -8,6 +8,7 @@ use App\Models\DistributionTransaction;
 use App\Models\SizeChangeEvent;
 use App\Models\SizeEventSubmission;
 use App\Models\Student;
+use App\Services\Master\StudentService;
 use App\Services\QrCodeService;
 use App\Services\StudentSizeService;
 use Illuminate\Http\RedirectResponse;
@@ -190,9 +191,35 @@ class SizeController extends Controller
         $receivedItemIds = $receivedTransactions->flatMap->items->pluck('item_id')->unique()->toArray();
         $pendingItems = $entitlementItems->filter(fn ($item) => ! in_array($item->id, $receivedItemIds));
 
+        $semesterHistories = app(StudentService::class)->getSemesterHistory($student);
+        $semesterPendingEntries = $semesterHistories
+            ->flatMap(function (array $sem) {
+                return collect($sem['items'])
+                    ->filter(fn (array $row): bool => ($row['remaining_qty'] ?? 0) > 0)
+                    ->map(fn (array $row): array => [
+                        'student_level' => $sem['student_level'],
+                        'period' => $sem['period'],
+                        'is_eligible' => $sem['is_eligible'],
+                        'payment_status' => $sem['payment_status'],
+                        'item' => $row['item'],
+                        'item_name' => $row['item_name'],
+                        'entitled_qty' => $row['entitled_qty'],
+                        'taken_qty' => $row['taken_qty'],
+                        'remaining_qty' => $row['remaining_qty'],
+                        'status' => $row['status'],
+                    ]);
+            })
+            ->values();
+
         return view('student.items', compact(
-            'student', 'entitlementItems', 'receivedTransactions',
-            'selectedSizes', 'receivedItemIds', 'pendingItems'
+            'student',
+            'entitlementItems',
+            'receivedTransactions',
+            'selectedSizes',
+            'receivedItemIds',
+            'pendingItems',
+            'semesterHistories',
+            'semesterPendingEntries'
         ));
     }
 }

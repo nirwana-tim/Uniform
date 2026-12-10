@@ -9,7 +9,9 @@ use Maatwebsite\Excel\Concerns\WithCustomStartCell;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 class DpLunasTemplateExport extends BaseExport implements FromArray, WithCustomStartCell, WithHeadings, WithStyles, WithTitle
@@ -22,11 +24,7 @@ class DpLunasTemplateExport extends BaseExport implements FromArray, WithCustomS
     public function array(): array
     {
         return [
-            ['4112714201240001', 'Wulan Sari', 'S1 Keperawatan', 'Y1S1', '2025/2026 Ganjil', 'Lunas'],
-            ['4112714201240002', 'Budi Santoso', 'S1 Teknologi Informasi', 'Y1S1', '2025/2026 Ganjil', 'Lunas'],
-            ['4112714201240003', 'Andi Wijaya', 'D3 Kebidanan', 'Y2S1', '2025/2026 Ganjil', 'Belum Lunas'],
-            ['4112714201240004', 'Rina Hartati', 'S1 Farmasi', 'Y1S1', '2025/2026 Ganjil', 'Lunas'],
-            ['4112714201240005', 'Dedi Kurniawan', 'S1 Teknologi Informasi', 'Y3S1', '2025/2026 Ganjil', 'Lunas'],
+            ['4112714201240001', 'Budi Santoso', 'S1 Keperawatan', 'Y1S1', '2025/2026 Ganjil', 'Paid'],
         ];
     }
 
@@ -34,11 +32,11 @@ class DpLunasTemplateExport extends BaseExport implements FromArray, WithCustomS
     {
         return [
             'NIM *',
-            'Nama Mahasiswa *',
-            'Prodi *',
-            'Level *',
-            'Periode SY *',
-            'Status Bayar *',
+            'Student Name *',
+            'Study Program *',
+            'Student Level *',
+            'Period *',
+            'Payment Status *',
         ];
     }
 
@@ -46,11 +44,11 @@ class DpLunasTemplateExport extends BaseExport implements FromArray, WithCustomS
     {
         $colCount = 6;
 
-        $this->setTitle($sheet, 'TEMPLATE IMPORT DP LUNAS / ELIGIBILITY PER PERIODE SY', $colCount);
-        $this->setSubtitle($sheet, 'Isi Periode SY (contoh: 2025/2026 Ganjil). Status Bayar: Lunas / Belum Lunas.', $colCount);
+        $this->setTitle($sheet, 'ELIGIBILITY / PAYMENT STATUS IMPORT TEMPLATE', $colCount);
+        $this->setSubtitle($sheet, 'Period format: YYYY/YYYY Ganjil or Genap (e.g. 2025/2026 Ganjil). Payment Status: Paid / Unpaid.', $colCount);
 
         $sheet->mergeCells('A3:F3');
-        $sheet->setCellValue('A3', 'Contoh Format: 4112714201240001 | WULAN SARI NURFIANI | S1 KEPERAWATAN | Y1S1 | 2025/2026 Ganjil | Lunas');
+        $sheet->setCellValue('A3', 'Example: 4112714201240001 | Budi Santoso | S1 Keperawatan | Y1S1 | 2025/2026 Ganjil | Paid');
         $sheet->getStyle('A3')->applyFromArray([
             'font' => ['italic' => true, 'color' => ['rgb' => '888888'], 'size' => 10],
             'alignment' => [
@@ -70,8 +68,18 @@ class DpLunasTemplateExport extends BaseExport implements FromArray, WithCustomS
         $sheet->freezePane('A'.($headerRow + 1));
         $sheet->setAutoFilter('A'.$headerRow.':F'.$headerRow);
 
-        $this->setDropdown($sheet, 'D5:D500', StudentLevel::pluck('kode')->toArray());
-        $this->setDropdown($sheet, 'F5:F500', ['Lunas', 'Belum Lunas']);
+        $sheet->getStyle('A5:A2000')
+            ->getNumberFormat()
+            ->setFormatCode(NumberFormat::FORMAT_TEXT);
+
+        $sheet->setCellValueExplicit('A5', (string) $sheet->getCell('A5')->getValue(), DataType::TYPE_STRING);
+
+        $sheet->getComment('A4')->getText()->createTextRun(
+            "Text Format (@). When copying NIM >=16 digits from another file, use Paste Values or prefix with apostrophe (')."
+        );
+
+        $this->setDropdown($sheet, 'D5:D2000', StudentLevel::pluck('kode')->toArray());
+        $this->setDropdown($sheet, 'F5:F2000', ['Paid', 'Unpaid']);
 
         return null;
     }

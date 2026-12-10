@@ -23,21 +23,17 @@ class HargaTemplateExport extends BaseExport implements FromArray, WithCustomSta
     {
         return [
             ['UNF-L-SCB-02', '', '2026/2027', '2026-07-01', 190000],
-            ['UNF-P-SCB-02', '', '2026/2027', '2026-07-01', 190000],
-            ['SHO-L-CLG-02', '', '2026/2027', '2026-07-01', 350000],
-            ['KTM-U-KTM-01', '', '2026/2027', '2026-07-01', 0],
-            ['KIT-U-NUR-06', '', '2026/2027', '2026-07-01', 500000],
         ];
     }
 
     public function headings(): array
     {
         return [
-            'Kode Barang *',
-            'Nama Barang',
-            'Tahun Akademik *',
-            'Tanggal Efektif *',
-            'Harga Jual (Rp) *',
+            'Item Code *',
+            'Item Name',
+            'Academic Year *',
+            'Effective Date *',
+            'Selling Price (IDR) *',
         ];
     }
 
@@ -45,11 +41,11 @@ class HargaTemplateExport extends BaseExport implements FromArray, WithCustomSta
     {
         $colCount = 5;
 
-        $this->setTitle($sheet, 'TEMPLATE IMPORT HARGA JUAL BARANG', $colCount);
-        $this->setSubtitle($sheet, 'Tahun Akademik: 2025/2026, 2026/2027, dst. Tanggal Efektif: YYYY-MM-DD. HPP dihitung otomatis dari FIFO gudang.', $colCount);
+        $this->setTitle($sheet, 'ITEM SELLING PRICE IMPORT TEMPLATE', $colCount);
+        $this->setSubtitle($sheet, 'Academic Year: 2025/2026, 2026/2027, etc. Effective Date: YYYY-MM-DD. COGS / HPP is calculated automatically via warehouse FIFO.', $colCount);
 
         $sheet->mergeCells('A3:E3');
-        $sheet->setCellValue('A3', 'Contoh Format: UNF-L-SCB-02 | (Nama Kosong) | 2026/2027 | 2026-07-01 | 190000');
+        $sheet->setCellValue('A3', 'Example: UNF-L-SCB-02 | (Optional Item Name) | 2026/2027 | 2026-07-01 | 190000');
         $sheet->getStyle('A3')->applyFromArray([
             'font' => ['italic' => true, 'color' => ['rgb' => '888888'], 'size' => 10],
             'alignment' => [

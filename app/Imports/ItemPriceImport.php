@@ -145,12 +145,12 @@ class ItemPriceImport implements ToCollection, WithHeadingRow
         foreach ($rows as $index => $row) {
             $values = $row instanceof Collection ? $row->toArray() : (array) $row;
 
-            $kodeBarang = $this->clean($values['kode_barang'] ?? null);
-            $tahunAkademik = $this->clean($values['tahun_akademik'] ?? $values['academic_year'] ?? null);
-            $rawDate = $values['tanggal_efektif'] ?? $values['effective_date'] ?? $values['tgl_efektif'] ?? null;
+            $kodeBarang = $this->clean($values['item_code'] ?? $values['kode_barang'] ?? null);
+            $tahunAkademik = $this->clean($values['academic_year'] ?? $values['tahun_akademik'] ?? null);
+            $rawDate = $values['effective_date'] ?? $values['tanggal_efektif'] ?? $values['tgl_efektif'] ?? null;
             $tanggalEfektif = $this->parseDate($rawDate);
-            $hargaJual = $this->parseDecimal($values['harga_jual'] ?? $values['harga_jual_rp'] ?? $values['selling_price'] ?? null);
-            $hpp = $this->parseDecimal($values['hpp'] ?? $values['hpp_rp'] ?? null);
+            $hargaJual = $this->parseDecimal($values['selling_price_idr'] ?? $values['selling_price'] ?? $values['harga_jual'] ?? $values['harga_jual_rp'] ?? null);
+            $hpp = $this->parseDecimal($values['cogs_hpp_idr'] ?? $values['hpp_idr'] ?? $values['hpp'] ?? $values['hpp_rp'] ?? null);
 
             if ($kodeBarang === null && $hargaJual === null && $tahunAkademik === null) {
                 continue;

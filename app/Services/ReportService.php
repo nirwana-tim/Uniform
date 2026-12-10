@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\DistributionItem;
 use App\Models\DistributionTransaction;
 use App\Models\EligibilityRecord;
+use App\Models\Entitlement;
 use App\Models\Item;
 use App\Models\ItemCategory;
 use App\Models\StockMovement;
@@ -942,14 +943,26 @@ class ReportService
      * Shows NIM, Name, Study Program, Level at distribution (Year 1 Sem 1), SY Period, Items + Sizes,
      * Pickup Timestamp, and Status — fully preserving DO / deactivated students via snapshots + withTrashed().
      *
+    /**
+     * Detailed per-student monitoring & historical audit comparing Entitlement vs Received vs Remaining (Missing).
+     *
      * @return Collection<int, array<string, mixed>>
      */
-    public function getStudentDistributionRecapDetails(?string $period = null, ?int $studyProgramId = null, ?int $generationId = null): Collection
-    {
-        $rows = collect();
+    public function getStudentDistributionRecapDetails(
+        ?string $period = null,
+        ?int $studyProgramId = null,
+        ?int $generationId = null,
+        ?string $search = null,
+        ?string $pickupStatus = null
+    ): Collection {
+        $entitlementService = app(EntitlementService::class);
+        $preloadedEntitlements = $entitlementService->preloadActiveEntitlements(['items.item']);
 
-        // 1. All historical non-cancelled distribution transactions (using snapshots + withTrashed — Poin 18 & 20)
-        $txs = DistributionTransaction::with(['student' => fn ($q) => $q->withTrashed()->with('studyProgram'), 'schedule', 'items.item'])
+        $txs = DistributionTransaction::with([
+            'student' => fn ($q) => $q->withTrashed()->with(['studyProgram.faculty', 'eligibilities']),
+            'schedule',
+            'items.item',
+        ])
             ->whereIn('status', ['completed', 'partial'])
             ->when(filled($period), function ($q) use ($period) {
                 $q->where(function ($sub) use ($period) {
@@ -968,20 +981,63 @@ class ReportService
             ->get();
 
         $receivedStudentKeys = [];
+        $groupedTxs = [];
 
         foreach ($txs as $tx) {
-            $student = $tx->student;
             $txPeriod = $tx->period ?: ($tx->schedule?->period ?: '-');
-            $receivedStudentKeys[$tx->student_id.'|'.($tx->entitlement_period ?: $txPeriod)] = true;
+            $entPeriod = $tx->entitlement_period ?: $txPeriod;
+            $receivedStudentKeys[$tx->student_id.'|'.$entPeriod] = true;
             $receivedStudentKeys[$tx->student_id.'|'.$txPeriod] = true;
 
-            $itemsSummary = $tx->items->map(function ($di) {
-                $name = $di->item?->name ?? 'Item';
+            $groupKey = $tx->student_id.'|'.$entPeriod.'|'.$txPeriod;
+            $groupedTxs[$groupKey] ??= [
+                'student' => $tx->student,
+                'nim' => $tx->display_student_nim,
+                'name' => $tx->display_student_name,
+                'study_program_name' => $tx->display_study_program,
+                'period' => $txPeriod,
+                'entitlement_period' => $entPeriod,
+                'student_level_raw' => $tx->student_level_at_distribution ?: $tx->student?->student_level,
+                'student_level_label' => $tx->student_level_label,
+                'is_backlog_claim' => (bool) $tx->is_backlog_claim,
+                'pickup_times' => [],
+                'tx_statuses' => [],
+                'taken_by_base_code' => [],
+                'received_chunks' => [],
+            ];
+
+            if ($tx->pickup_time) {
+                $groupedTxs[$groupKey]['pickup_times'][] = $tx->pickup_time;
+            }
+            $groupedTxs[$groupKey]['tx_statuses'][] = $tx->status;
+            $groupedTxs[$groupKey]['is_backlog_claim'] = $groupedTxs[$groupKey]['is_backlog_claim'] || (bool) $tx->is_backlog_claim;
+
+            foreach ($tx->items as $di) {
+                $item = $di->item;
+                $name = $item?->name ?? 'Item';
                 $size = $di->actual_size ?: $di->expected_size ?: '-';
+                $baseCode = $item?->base_code ?: ($item?->code ?: ('item_'.$di->item_id));
+                $qty = (int) $di->quantity;
 
-                return "{$name} ({$size}) ×{$di->quantity}";
-            })->implode(', ');
+                $groupedTxs[$groupKey]['taken_by_base_code'][$baseCode] = ($groupedTxs[$groupKey]['taken_by_base_code'][$baseCode] ?? 0) + $qty;
 
+                $chunkKey = $baseCode.'|'.$size;
+                if (! isset($groupedTxs[$groupKey]['received_chunks'][$chunkKey])) {
+                    $groupedTxs[$groupKey]['received_chunks'][$chunkKey] = [
+                        'name' => $name,
+                        'code' => $baseCode,
+                        'size' => $size,
+                        'qty' => 0,
+                    ];
+                }
+                $groupedTxs[$groupKey]['received_chunks'][$chunkKey]['qty'] += $qty;
+            }
+        }
+
+        $rows = collect();
+
+        foreach ($groupedTxs as $group) {
+            $student = $group['student'];
             $studentStatus = 'Aktif';
             if ($student?->trashed()) {
                 $studentStatus = 'Dihapus / DO';
@@ -989,25 +1045,74 @@ class ReportService
                 $studentStatus = $student->status_label;
             }
 
+            $latestPickup = collect($group['pickup_times'])->sortDesc()->first();
+            $receivedList = array_values($group['received_chunks']);
+            $itemsSummary = collect($receivedList)
+                ->map(fn (array $chunk): string => "{$chunk['name']} ({$chunk['size']}) ×{$chunk['qty']}")
+                ->implode(', ');
+
+            $eligRecord = $student
+                ? $student->eligibilities->firstWhere('period', $group['entitlement_period'])
+                : null;
+            $targetLevel = $group['student_level_raw'] ?: $eligRecord?->student_level ?: $student?->student_level;
+            $entitlement = $student
+                ? $entitlementService->resolveFromPreloaded($preloadedEntitlements, $student, $targetLevel)
+                : null;
+
+            $comparison = $this->compareStudentEntitlementVsReceived(
+                $student,
+                $entitlement,
+                $group['taken_by_base_code'],
+                $receivedList
+            );
+
+            $hasPartialTx = in_array('partial', $group['tx_statuses'], true);
+            if ($comparison['entitled_total_qty'] > 0 && $comparison['missing_total_qty'] > 0) {
+                $statusKey = 'partial';
+                $statusLabel = 'Sebagian';
+                $statusType = 'warning';
+            } elseif ($hasPartialTx && $comparison['entitled_total_qty'] === 0) {
+                $statusKey = 'partial';
+                $statusLabel = 'Sebagian';
+                $statusType = 'warning';
+            } else {
+                $statusKey = 'completed';
+                $statusLabel = 'Sudah Ambil';
+                $statusType = 'success';
+            }
+
             $rows->push([
-                'nim' => $tx->display_student_nim,
-                'name' => $tx->display_student_name,
+                'student_id' => $student?->id,
+                'student_can_view' => $student !== null && ! $student->trashed(),
+                'nim' => $group['nim'],
+                'name' => $group['name'],
                 'student_status' => $studentStatus,
-                'study_program_name' => $tx->display_study_program,
-                'period' => $txPeriod,
-                'entitlement_period' => $tx->entitlement_period ?: $txPeriod,
-                'student_level_label' => $tx->student_level_label,
-                'pickup_time' => $tx->pickup_time?->format('d/m/Y H:i') ?? '-',
-                'items_summary' => $itemsSummary,
-                'status_label' => $tx->status === 'completed' ? 'Sudah Ambil' : 'Sebagian',
-                'status_type' => $tx->status === 'completed' ? 'success' : 'warning',
-                'is_backlog_claim' => (bool) $tx->is_backlog_claim,
+                'study_program_name' => $group['study_program_name'],
+                'period' => $group['period'],
+                'entitlement_period' => $group['entitlement_period'],
+                'student_level_label' => $group['student_level_label'],
+                'pickup_time' => $latestPickup?->format('d/m/Y H:i') ?? '-',
+                'items_summary' => $itemsSummary ?: '-',
+                'entitled_items' => $comparison['entitled_items'],
+                'entitled_summary' => $comparison['entitled_summary'],
+                'received_items' => $receivedList,
+                'received_summary' => $itemsSummary ?: '-',
+                'missing_items' => $comparison['missing_items'],
+                'missing_summary' => $comparison['missing_summary'],
+                'entitled_total_qty' => $comparison['entitled_total_qty'],
+                'taken_total_qty' => $comparison['taken_total_qty'],
+                'missing_total_qty' => $comparison['missing_total_qty'],
+                'completion_percent' => $comparison['completion_percent'],
+                'status_key' => $statusKey,
+                'status_label' => $statusLabel,
+                'status_type' => $statusType,
+                'is_backlog_claim' => $group['is_backlog_claim'],
             ]);
         }
 
-        // 2. Append Eligible students who have NOT picked up yet for this period (Poin 15)
+        // 2. Append Eligible students who have NOT picked up yet for this period
         $eligibleRecords = EligibilityRecord::query()
-            ->with(['student' => fn ($q) => $q->withTrashed()->with('studyProgram')])
+            ->with(['student' => fn ($q) => $q->withTrashed()->with(['studyProgram.faculty'])])
             ->where('is_eligible', true)
             ->when(filled($period), fn ($q) => $q->where('period', $period))
             ->whereHas('student', function ($q) use ($studyProgramId, $generationId) {
@@ -1034,7 +1139,12 @@ class ReportService
                 ? 'Year '.$m[1].' Sem '.$m[2]
                 : (string) ($lvl ?? '-');
 
+            $entitlement = $entitlementService->resolveFromPreloaded($preloadedEntitlements, $student, $lvl);
+            $comparison = $this->compareStudentEntitlementVsReceived($student, $entitlement, [], []);
+
             $rows->push([
+                'student_id' => $student->id,
+                'student_can_view' => ! $student->trashed(),
                 'nim' => $student->nim,
                 'name' => $student->name,
                 'student_status' => $student->status_label,
@@ -1044,12 +1154,141 @@ class ReportService
                 'student_level_label' => $levelLabel,
                 'pickup_time' => '-',
                 'items_summary' => 'Belum mengambil seragam',
+                'entitled_items' => $comparison['entitled_items'],
+                'entitled_summary' => $comparison['entitled_summary'],
+                'received_items' => [],
+                'received_summary' => '-',
+                'missing_items' => $comparison['missing_items'],
+                'missing_summary' => $comparison['missing_summary'],
+                'entitled_total_qty' => $comparison['entitled_total_qty'],
+                'taken_total_qty' => 0,
+                'missing_total_qty' => $comparison['missing_total_qty'],
+                'completion_percent' => 0,
+                'status_key' => 'unclaimed',
                 'status_label' => 'Belum Ambil',
                 'status_type' => 'danger',
                 'is_backlog_claim' => false,
             ]);
         }
 
-        return $rows;
+        if (filled($search)) {
+            $needle = mb_strtolower(trim((string) $search));
+            $rows = $rows->filter(function (array $row) use ($needle): bool {
+                return str_contains(mb_strtolower((string) $row['nim']), $needle)
+                    || str_contains(mb_strtolower((string) $row['name']), $needle);
+            });
+        }
+
+        if (filled($pickupStatus)) {
+            $rows = $rows->filter(function (array $row) use ($pickupStatus): bool {
+                return match ($pickupStatus) {
+                    'completed' => $row['status_key'] === 'completed',
+                    'partial' => $row['status_key'] === 'partial',
+                    'unclaimed' => $row['status_key'] === 'unclaimed',
+                    'incomplete' => in_array($row['status_key'], ['partial', 'unclaimed'], true),
+                    default => true,
+                };
+            });
+        }
+
+        return $rows->values();
+    }
+
+    /**
+     * Compare entitled items against received quantities per base_code for a student.
+     *
+     * @param  array<string, int>  $takenByBaseCode
+     * @param  array<int, array{name: string, code: string, size: string, qty: int}>  $receivedList
+     * @return array{
+     *     entitled_items: list<array{name: string, code: string, qty: int, taken_qty: int, remaining_qty: int}>,
+     *     missing_items: list<array{name: string, code: string, remaining_qty: int, entitled_qty: int}>,
+     *     entitled_summary: string,
+     *     missing_summary: string,
+     *     entitled_total_qty: int,
+     *     taken_total_qty: int,
+     *     missing_total_qty: int,
+     *     completion_percent: int
+     * }
+     */
+    private function compareStudentEntitlementVsReceived(
+        ?Student $student,
+        ?Entitlement $entitlement,
+        array $takenByBaseCode,
+        array $receivedList
+    ): array {
+        $entitledItems = [];
+        $missingItems = [];
+        $entitledTotalQty = 0;
+        $takenForEntitlementQty = 0;
+        $missingTotalQty = 0;
+
+        if ($entitlement && $entitlement->items->isNotEmpty()) {
+            foreach ($entitlement->items as $entItem) {
+                $item = $entItem->item;
+                if (! $item) {
+                    continue;
+                }
+
+                if ($student && $student->gender && $item->gender && $item->gender !== 'U' && $student->gender !== $item->gender) {
+                    continue;
+                }
+
+                $baseCode = $item->base_code ?: $item->code;
+                $entQty = (int) $entItem->quantity;
+                $takenQty = (int) ($takenByBaseCode[$baseCode] ?? 0);
+                $remainingQty = max(0, $entQty - $takenQty);
+
+                $entitledItems[] = [
+                    'name' => $item->name,
+                    'code' => $baseCode,
+                    'qty' => $entQty,
+                    'taken_qty' => $takenQty,
+                    'remaining_qty' => $remainingQty,
+                ];
+
+                if ($remainingQty > 0) {
+                    $missingItems[] = [
+                        'name' => $item->name,
+                        'code' => $baseCode,
+                        'remaining_qty' => $remainingQty,
+                        'entitled_qty' => $entQty,
+                    ];
+                }
+
+                $entitledTotalQty += $entQty;
+                $takenForEntitlementQty += min($entQty, $takenQty);
+                $missingTotalQty += $remainingQty;
+            }
+        }
+
+        $rawTakenQty = array_sum($takenByBaseCode);
+        $effectiveTakenQty = $entitledTotalQty > 0 ? $takenForEntitlementQty : $rawTakenQty;
+
+        $entitledSummary = $entitledItems !== []
+            ? collect($entitledItems)->map(fn (array $row): string => "{$row['name']} ×{$row['qty']}")->implode(', ')
+            : 'Belum ada master entitlement';
+
+        if ($entitledItems === []) {
+            $missingSummary = $receivedList === [] ? 'Belum ada master entitlement' : '-';
+        } elseif ($missingItems === []) {
+            $missingSummary = 'Semua Lengkap';
+        } else {
+            $missingSummary = collect($missingItems)->map(fn (array $row): string => "{$row['name']} ×{$row['remaining_qty']}")->implode(', ');
+        }
+
+        $completionPercent = $entitledTotalQty > 0
+            ? (int) min(100, round(($takenForEntitlementQty / $entitledTotalQty) * 100))
+            : ($receivedList !== [] ? 100 : 0);
+
+        return [
+            'entitled_items' => $entitledItems,
+            'missing_items' => $missingItems,
+            'entitled_summary' => $entitledSummary,
+            'missing_summary' => $missingSummary,
+            'entitled_total_qty' => $entitledTotalQty,
+            'taken_total_qty' => $effectiveTakenQty,
+            'missing_total_qty' => $missingTotalQty,
+            'completion_percent' => $completionPercent,
+        ];
     }
 }

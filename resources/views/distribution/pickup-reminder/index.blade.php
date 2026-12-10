@@ -97,27 +97,49 @@
               action="{{ route('distribution.pickup-reminder.blast') }}"
               x-data="{
                   selectedCount: 0,
+                  enabledCount: 0,
                   totalFiltered: {{ (int) $totalUnclaimed }},
+                  targetMode: 'all',
                   submitting: false,
-                  syncSelection() {
-                      this.selectedCount = this.$el.querySelectorAll('.reminder-cb:checked').length;
-                      const allBox = document.getElementById('check-all-reminder');
-                      const enabledBoxes = this.$el.querySelectorAll('.reminder-cb:not(:disabled)');
-                      if (allBox && enabledBoxes.length > 0) {
-                          allBox.checked = this.selectedCount === enabledBoxes.length;
+                  init() {
+                      this.syncSelection(false);
+                  },
+                  syncSelection(autoSwitch = true) {
+                      const tbody = this.$refs.tbody;
+                      const allBox = this.$refs.checkAll;
+                      const enabledBoxes = tbody ? Array.from(tbody.querySelectorAll('.reminder-cb:not(:disabled)')) : [];
+                      const checkedBoxes = enabledBoxes.filter(cb => cb.checked);
+                      this.enabledCount = enabledBoxes.length;
+                      this.selectedCount = checkedBoxes.length;
+
+                      if (autoSwitch) {
+                          this.targetMode = this.selectedCount > 0 ? 'selected' : 'all';
+                      }
+
+                      if (allBox) {
+                          allBox.checked = enabledBoxes.length > 0 && this.selectedCount === enabledBoxes.length;
                           allBox.indeterminate = this.selectedCount > 0 && this.selectedCount < enabledBoxes.length;
                       }
                   },
                   toggleAll(checked) {
-                      this.$el.querySelectorAll('.reminder-cb:not(:disabled)').forEach(cb => cb.checked = checked);
-                      this.syncSelection();
+                      const tbody = this.$refs.tbody;
+                      if (!tbody) return;
+                      tbody.querySelectorAll('.reminder-cb:not(:disabled)').forEach(cb => {
+                          cb.checked = checked;
+                      });
+                      this.syncSelection(true);
                   },
                   confirmBlast(e) {
                       if (this.totalFiltered === 0 || this.submitting) {
                           e.preventDefault();
                           return;
                       }
-                      const targetDesc = this.selectedCount > 0
+                      if (this.targetMode === 'selected' && this.selectedCount === 0) {
+                          e.preventDefault();
+                          alert('Pilih minimal satu mahasiswa dari tabel terlebih dahulu.');
+                          return;
+                      }
+                      const targetDesc = this.targetMode === 'selected'
                           ? `${this.selectedCount} mahasiswa yang dipilih`
                           : `seluruh ${this.totalFiltered} mahasiswa hasil filter saat ini`;
                       if (!confirm(`Kirim blasting email pengingat ke ${targetDesc}?`)) {
@@ -168,26 +190,26 @@
                 </div>
 
                 <div class="mt-4 pt-4 border-t border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <div class="flex flex-wrap items-center gap-3 text-xs">
                         @if($totalUnclaimed === 0)
                             <span class="text-gray-500">Tidak ada mahasiswa yang memenuhi filter untuk dikirimi pengingat.</span>
                         @else
-                            <template x-if="selectedCount > 0">
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary-50 text-primary-700 font-medium">
-                                    Target: <span x-text="selectedCount"></span> mahasiswa dipilih pada halaman ini
-                                </span>
-                            </template>
-                            <template x-if="selectedCount === 0">
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 font-medium">
-                                    0 dipilih — akan mengirim ke semua {{ $totalUnclaimed }} mahasiswa tersaring
-                                </span>
-                            </template>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-gray-700">
+                                <input type="radio" name="target_mode" value="all" x-model="targetMode"
+                                       class="text-primary-700 focus:ring-primary-500 border-gray-300">
+                                <span>Semua hasil filter (<strong x-text="totalFiltered"></strong> mahasiswa)</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 cursor-pointer text-gray-700">
+                                <input type="radio" name="target_mode" value="selected" x-model="targetMode"
+                                       class="text-primary-700 focus:ring-primary-500 border-gray-300">
+                                <span>Hanya yang dicentang (<strong x-text="selectedCount"></strong> dipilih)</span>
+                            </label>
                         @endif
                         <x-input-error :messages="$errors->get('targets')" class="mt-0" />
                     </div>
 
                     <button type="submit"
-                            :disabled="totalFiltered === 0 || submitting"
+                            :disabled="totalFiltered === 0 || submitting || (targetMode === 'selected' && selectedCount === 0)"
                             class="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-primary-700 text-white hover:bg-primary-800 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg text-sm font-semibold transition shadow-sm flex-shrink-0">
                         <span x-show="!submitting">Kirim Blasting Reminder</span>
                         <span x-show="submitting" x-cloak>Mengirim Email...</span>
@@ -203,9 +225,10 @@
                                 <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider w-10">
                                     <input type="checkbox"
                                            id="check-all-reminder"
+                                           x-ref="checkAll"
                                            aria-label="Pilih semua mahasiswa yang memiliki email di halaman ini"
                                            @change="toggleAll($event.target.checked)"
-                                           @disabled($totalUnclaimed === 0)
+                                           :disabled="enabledCount === 0"
                                            class="rounded border-gray-300 text-primary-700 focus:ring-primary-500 disabled:opacity-40">
                                 </th>
                                 <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">NIM &amp; Nama</th>
@@ -217,7 +240,7 @@
                                 <th class="px-4 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody class="bg-white divide-y divide-gray-200">
+                        <tbody x-ref="tbody" class="bg-white divide-y divide-gray-200">
                             @forelse($unclaimed as $row)
                                 @php
                                     $email = $row['student']->resolveNotificationEmail();

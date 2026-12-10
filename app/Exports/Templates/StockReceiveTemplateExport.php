@@ -25,24 +25,20 @@ class StockReceiveTemplateExport extends BaseExport implements FromArray, WithCu
     {
         return [
             ['UNF-L-SCB-02', 'UNF-L-SCB-02-03', 100, 150000, 'CV Seragam Makmur', '2026-07-01', 'SJ-001', ''],
-            ['UNF-P-SCB-02', 'UNF-P-SCB-02-05', 100, 150000, 'CV Seragam Makmur', '2026-07-01', 'SJ-001', ''],
-            ['SHO-L-CLG-02', 'SHO-L-CLG-02-42', 50, 280000, 'PT Sepatu Jaya', '2026-07-02', 'SJ-002', ''],
-            ['KTM-U-KTM-01', '', 200, 0, 'PT Cetak Mandiri', '2026-07-03', 'SJ-003', 'All Size'],
-            ['KIT-U-NUR-06', '', 80, 400000, 'CV Medika Supply', '2026-07-04', 'SJ-004', ''],
         ];
     }
 
     public function headings(): array
     {
         return [
-            'Kode Barang *',
-            'SKU Varian',
-            'QTY *',
-            'HPP Satuan (Rp) *',
-            'Nama Vendor *',
-            'Tanggal Terima *',
-            'Nomor Ref',
-            'Keterangan',
+            'Item Code *',
+            'Size SKU',
+            'Qty *',
+            'Unit Cost / HPP (IDR) *',
+            'Vendor Name *',
+            'Receive Date *',
+            'Reference No. *',
+            'Notes',
         ];
     }
 
@@ -50,11 +46,11 @@ class StockReceiveTemplateExport extends BaseExport implements FromArray, WithCu
     {
         $colCount = 8;
 
-        $this->setTitle($sheet, 'TEMPLATE IMPORT PENERIMAAN BARANG (STOCK RECEIVE)', $colCount);
-        $this->setSubtitle($sheet, 'Kode Barang: UNF-L-SCB-02. SKU Varian: UNF-L-SCB-02-03 (kosongkan jika all size). Tanggal: YYYY-MM-DD.', $colCount);
+        $this->setTitle($sheet, 'STOCK RECEIVE IMPORT TEMPLATE', $colCount);
+        $this->setSubtitle($sheet, 'Item Code: UNF-L-SCB-02. Size SKU: UNF-L-SCB-02-03 (blank if All Size). Receive Date: YYYY-MM-DD. Reference No. is required.', $colCount);
 
         $sheet->mergeCells('A3:H3');
-        $sheet->setCellValue('A3', 'Contoh Format: UNF-L-SCB-02 | UNF-L-SCB-02-03 | 100 | 150000 | CV Seragam Makmur | 2026-07-01 | SJ-001 | (kosong)');
+        $sheet->setCellValue('A3', 'Example: UNF-L-SCB-02 | UNF-L-SCB-02-03 | 100 | 150000 | CV Seragam Makmur | 2026-07-01 | SJ-001 | (optional)');
         $sheet->getStyle('A3')->applyFromArray([
             'font' => ['italic' => true, 'color' => ['rgb' => '888888'], 'size' => 10],
             'alignment' => [

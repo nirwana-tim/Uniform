@@ -1,7 +1,7 @@
 <x-student-layout title="Status Seragam">
     @php
       $receivedCount = $receivedTransactions->sum(fn($tx) => $tx->items->count());
-      $pendingCount = $pendingItems->count();
+      $pendingCount = ($semesterPendingEntries ?? collect())->count();
       $activeTab = request()->input('tab', 'pending');
     @endphp
 
@@ -38,10 +38,11 @@
 
       <!-- TAB PENDING CONTENT -->
       <div id="tabPendingContent" class="status-list" style="{{ $activeTab === 'pending' ? '' : 'display: none;' }}">
-        @forelse($pendingItems as $item)
+        @forelse(($semesterPendingEntries ?? collect()) as $entry)
           @php
-            $itemName = $item->name;
-            $isShoes = stripos($itemName, 'sepatu') !== false || ($item->category?->code ?? '') === 'SHO';
+            $item = $entry['item'];
+            $itemName = $entry['item_name'];
+            $isShoes = stripos($itemName, 'sepatu') !== false || ($item?->category?->code ?? '') === 'SHO';
           @endphp
           <div class="status-item">
             <div class="status-item-icon">
@@ -52,8 +53,12 @@
               @endif
             </div>
             <div class="status-item-info">
-              <h3 class="status-item-title">{{ $item->name }}</h3>
-              <span class="status-item-sub-danger">Keterangan: Perlu diambil</span>
+              <h3 class="status-item-title">{{ $itemName }}</h3>
+              <span class="status-item-sub-danger">
+                {{ $entry['student_level'] }}{{ filled($entry['period']) ? ' · '.$entry['period'] : '' }}
+                — Sisa {{ $entry['remaining_qty'] }} dari {{ $entry['entitled_qty'] }}
+                ({{ $entry['is_eligible'] ? 'Siap Diambil' : 'Belum Eligible / Unpaid' }})
+              </span>
             </div>
           </div>
         @empty
@@ -86,9 +91,12 @@
                 @endif
               </div>
               <div class="status-item-info">
-                <h3 class="status-item-title">{{ $itemName }}</h3>
+                <h3 class="status-item-title">{{ $itemName }} ({{ $txItem->quantity }}x{{ $txItem->actual_size ? ' - '.$txItem->actual_size : '' }})</h3>
                 <span class="status-item-sub-success">
                   Sudah diambil - {{ \Carbon\Carbon::parse($pickupDate)->translatedFormat('d F Y') }}
+                  @if($tx->student_level_at_distribution || $tx->entitlement_period)
+                    ({{ $tx->student_level_at_distribution ?: '-' }}{{ $tx->entitlement_period ? ' · '.$tx->entitlement_period : '' }})
+                  @endif
                 </span>
               </div>
             </div>

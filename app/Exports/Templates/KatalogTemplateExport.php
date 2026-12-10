@@ -28,11 +28,7 @@ class KatalogTemplateExport extends BaseExport implements FromArray, WithCustomS
         $sizeCols = array_fill(0, $sizes->count(), 0);
 
         return [
-            array_merge(['UNF', 'L', 'Uniform Scrub STIKES', 'SCG', '-', 'Pcs', 190000, 150000], $sizeCols),
-            array_merge(['UNF', 'P', 'Uniform Scrub STIKES', 'SCG', '-', 'Pcs', 190000, 150000], $sizeCols),
-            array_merge(['SHO', 'L', 'Sepatu Clinical STIKES', 'CLG', '-', 'Pcs', 350000, 280000], $sizeCols),
-            array_merge(['KTM', 'U', 'Kartu Mahasiswa', 'KTM', '-', 'Pcs', 0, 0], $sizeCols),
-            array_merge(['KIT', 'U', 'Nursing Kit D3', 'NUR', '-', 'Set', 500000, 400000], $sizeCols),
+            array_merge(['UNF', 'L', 'Uniform Scrub Horizon', 'SCB', '-', 'pcs', 190000, 150000], $sizeCols),
         ];
     }
 
@@ -41,7 +37,7 @@ class KatalogTemplateExport extends BaseExport implements FromArray, WithCustomS
         $sizes = ItemSize::orderBy('code')->pluck('label');
 
         return array_merge(
-            ['Kategori *', 'Gender *', 'Nama Item *', 'Type *', 'Departemen', 'Satuan *', 'Harga Jual (Rp)', 'HPP (Rp)'],
+            ['Category *', 'Gender *', 'Item Name *', 'Item Type *', 'Department', 'Unit *', 'Selling Price (IDR)', 'COGS / HPP (IDR)'],
             $sizes->toArray()
         );
     }
@@ -52,8 +48,8 @@ class KatalogTemplateExport extends BaseExport implements FromArray, WithCustomS
         $fixedCols = 8;
         $colCount = $fixedCols + $sizes->count();
 
-        $this->setTitle($sheet, 'TEMPLATE IMPORT KATALOG BARANG', $colCount);
-        $this->setSubtitle($sheet, 'Kategori: UNF / SHO / KTM / KIT / MRC. Gender: L / P / U. Type: SCB / CLG / COM / LAB / CLN / ALM. Isi qty per ukuran.', $colCount);
+        $this->setTitle($sheet, 'ITEM CATALOG IMPORT TEMPLATE', $colCount);
+        $this->setSubtitle($sheet, 'Category: UNF / SHO / KTM / KIT / MRC. Gender: L / P / U. Item Type: SCB / CLG / COM / LAB / CLN / ALM. Enter stock qty per size.', $colCount);
 
         $headerRow = $this->headerRow();
         $this->applyHeaderStyle($sheet, $headerRow, $colCount);

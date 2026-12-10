@@ -73,7 +73,7 @@ class InventoryReportExport extends BaseExport implements FromQuery, WithChunkRe
             'Kode Item',
             'Nama Item',
             'Kategori',
-            'Varian',
+            'Ukuran',
             'Satuan',
             'Stok Saat Ini',
             'Terakhir Update',

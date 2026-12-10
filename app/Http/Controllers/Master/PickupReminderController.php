@@ -87,9 +87,19 @@ class PickupReminderController extends Controller
             'status' => ['nullable', 'string', 'in:not_taken,partial'],
             'targets' => ['nullable', 'array'],
             'targets.*' => ['string', 'max:100'],
+            'target_mode' => ['nullable', 'string', 'in:all,selected'],
             'student_ids' => ['nullable', 'array'],
             'student_ids.*' => ['integer'],
         ]);
+
+        if (($validated['target_mode'] ?? null) === 'selected'
+            && empty($validated['targets'])
+            && empty($validated['student_ids'])
+        ) {
+            return redirect()->back()
+                ->withInput()
+                ->withErrors(['targets' => 'Pilih minimal satu mahasiswa pada tabel untuk mengirim reminder.']);
+        }
 
         $targets = $this->reminderService->getUnclaimedStudents(
             $validated['period'] ?? null,
@@ -99,14 +109,16 @@ class PickupReminderController extends Controller
             $validated['q'] ?? null
         );
 
-        if (! empty($validated['targets'])) {
-            $selectedPairs = array_flip($validated['targets']);
-            $targets = $targets->filter(
-                fn (array $entry) => isset($selectedPairs[$entry['student']->id.'|'.$entry['period']])
-            )->values();
-        } elseif (! empty($validated['student_ids'])) {
-            $selectedIds = array_map('intval', $validated['student_ids']);
-            $targets = $targets->filter(fn (array $entry) => in_array((int) $entry['student']->id, $selectedIds, true))->values();
+        if (($validated['target_mode'] ?? null) !== 'all') {
+            if (! empty($validated['targets'])) {
+                $selectedPairs = array_flip($validated['targets']);
+                $targets = $targets->filter(
+                    fn (array $entry) => isset($selectedPairs[$entry['student']->id.'|'.$entry['period']])
+                )->values();
+            } elseif (! empty($validated['student_ids'])) {
+                $selectedIds = array_map('intval', $validated['student_ids']);
+                $targets = $targets->filter(fn (array $entry) => in_array((int) $entry['student']->id, $selectedIds, true))->values();
+            }
         }
 
         if ($targets->isEmpty()) {

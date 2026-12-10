@@ -15,14 +15,16 @@ class DistributionStudentAuditReport implements Export, WithMultipleSheets
     public function __construct(
         private ?string $period = null,
         private ?int $studyProgramId = null,
-        private ?int $generationId = null
+        private ?int $generationId = null,
+        private ?string $search = null,
+        private ?string $pickupStatus = null
     ) {}
 
     public function sheets(): array
     {
         return [
             new DistributionRecapSummarySheet($this->period, $this->studyProgramId, $this->generationId),
-            new DistributionStudentAuditSheet($this->period, $this->studyProgramId, $this->generationId),
+            new DistributionStudentAuditSheet($this->period, $this->studyProgramId, $this->generationId, $this->search, $this->pickupStatus),
         ];
     }
 
@@ -33,6 +35,6 @@ class DistributionStudentAuditReport implements Export, WithMultipleSheets
      */
     public function array(): array
     {
-        return (new DistributionStudentAuditSheet($this->period, $this->studyProgramId, $this->generationId))->array();
+        return (new DistributionStudentAuditSheet($this->period, $this->studyProgramId, $this->generationId, $this->search, $this->pickupStatus))->array();
     }
 }

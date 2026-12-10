@@ -117,9 +117,11 @@ Route::middleware(['auth', 'password.changed', 'role:super_admin|admin'])->prefi
     Route::get('stock-receive/variants-by-item/{item}', [StockReceiveController::class, 'variantsByItem'])->name('stock-receive.variants-by-item');
     Route::get('stock-receive/variants-by-base-code/{baseCode}', [StockReceiveController::class, 'variantsByBaseCode'])->name('stock-receive.variants-by-base-code')->where('baseCode', '.*');
     Route::resource('stock-receive', StockReceiveController::class)->except(['edit', 'update']);
+    Route::patch('stock-receive/{stockReceive}/reference', [StockReceiveController::class, 'updateReference'])->middleware('throttle:operational')->name('stock-receive.update-reference');
     Route::get('stock-balance', [StockBalanceController::class, 'index'])->name('stock-balance.index');
     Route::get('stock-movement', [StockMovementController::class, 'index'])->name('stock-movement.index');
     Route::resource('stock-opname', StockOpnameController::class)->except(['edit', 'update', 'destroy']);
+    Route::patch('stock-opname/{stockOpname}/reference', [StockOpnameController::class, 'updateReference'])->middleware('throttle:operational')->name('stock-opname.update-reference');
     Route::post('stock-opname/{stockOpname}/upload', [StockOpnameController::class, 'upload'])->middleware('throttle:heavy-action')->name('stock-opname.upload');
     Route::post('stock-opname/{stockOpname}/approve', [StockOpnameController::class, 'approve'])->middleware('throttle:heavy-action')->name('stock-opname.approve');
 });

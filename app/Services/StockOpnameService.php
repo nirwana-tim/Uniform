@@ -25,13 +25,12 @@ class StockOpnameService
 
     public function createBatch(array $data): StockOpname
     {
-        $period = $data['period'];
-        $referenceNumber = filled($data['reference_number'] ?? null)
-            ? trim((string) $data['reference_number'])
-            : 'SO-'.$period.'-'.str_pad((string) $this->stockService->nextSequence('SO', $period), 4, '0', STR_PAD_LEFT);
+        if (! filled($data['reference_number'] ?? null)) {
+            throw new \InvalidArgumentException('Reference No. wajib diisi secara manual.');
+        }
 
         $batch = StockOpname::create([
-            'reference_number' => $referenceNumber,
+            'reference_number' => trim((string) $data['reference_number']),
             'opname_date' => $data['opname_date'],
             'period' => $data['period'],
             'notes' => $data['notes'] ?? null,
@@ -42,6 +41,25 @@ class StockOpnameService
         CacheKeyRegistry::forgetReportLookup();
 
         return $batch;
+    }
+
+    public function updateReferenceNumber(StockOpname $stockOpname, string $referenceNumber): StockOpname
+    {
+        $cleanRef = trim($referenceNumber);
+
+        return DB::transaction(function () use ($stockOpname, $cleanRef) {
+            $locked = StockOpname::whereKey($stockOpname->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === 'approved') {
+                throw new \RuntimeException('Reference No. tidak dapat diubah setelah Stock Opname disetujui.');
+            }
+
+            $locked->update(['reference_number' => $cleanRef]);
+
+            CacheKeyRegistry::forgetReportLookup();
+
+            return $locked->fresh();
+        });
     }
 
     public function uploadImport(StockOpname $stockOpname, UploadedFile $file): int

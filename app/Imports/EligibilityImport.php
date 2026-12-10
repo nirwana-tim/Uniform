@@ -4,17 +4,20 @@ namespace App\Imports;
 
 use App\Models\EligibilityRecord;
 use App\Models\Student;
+use App\Models\StudentSemesterHistory;
 use App\Services\Finance\EligibilityService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException as IlluminateValidationException;
 use Maatwebsite\Excel\Concerns\ToCollection;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Validators\Failure;
 use Maatwebsite\Excel\Validators\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 
-class EligibilityImport implements ToCollection, WithHeadingRow
+class EligibilityImport extends StringValueBinder implements ToCollection, WithCustomValueBinder, WithHeadingRow
 {
     private int $importedCount = 0;
 
@@ -47,12 +50,13 @@ class EligibilityImport implements ToCollection, WithHeadingRow
 
             $students = Student::query()
                 ->whereIn('nim', $nims)
-                ->get(['id', 'nim', 'student_level'])
+                ->get(['id', 'nim', 'student_level', 'study_program_id', 'generation_id', 'entitlement_code'])
                 ->keyBy('nim');
 
             $defaultPeriod = app(EligibilityService::class)->resolveWritePeriod();
             $now = now();
             $rows = [];
+            $historyRows = [];
 
             foreach ($records as $record) {
                 $student = $students->get($record['nim']);
@@ -63,13 +67,27 @@ class EligibilityImport implements ToCollection, WithHeadingRow
                 $statusBayar = strtolower(trim((string) $record['status_bayar']));
                 $isEligible = in_array($statusBayar, ['lunas', 'paid', 'bayar', 'ya', '1', 'true', 'yes', 'sudah'], true);
                 $period = filled($record['periode_sy']) ? $record['periode_sy'] : $defaultPeriod;
+                $level = $record['level'] ?: $student->student_level;
 
                 $rows[] = [
                     'student_id' => $student->id,
                     'period' => $period,
-                    'student_level' => $record['level'] ?: $student->student_level,
+                    'student_level' => $level,
                     'is_eligible' => $isEligible,
                     'payment_status' => $isEligible ? 'Paid' : 'Unpaid',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+
+                $historyRows[] = [
+                    'student_id' => $student->id,
+                    'student_level' => $level,
+                    'period' => $period,
+                    'study_program_id' => $student->study_program_id,
+                    'generation_id' => $student->generation_id,
+                    'entitlement_code' => $student->entitlement_code,
+                    'promoted_from_level' => null,
+                    'promoted_at' => $now,
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
@@ -83,6 +101,10 @@ class EligibilityImport implements ToCollection, WithHeadingRow
                     ['student_id', 'period'],
                     ['student_level', 'is_eligible', 'payment_status', 'updated_at']
                 );
+            }
+
+            if ($historyRows !== []) {
+                StudentSemesterHistory::insertOrIgnore($historyRows);
             }
         });
     }
@@ -110,9 +132,9 @@ class EligibilityImport implements ToCollection, WithHeadingRow
             $values = $row instanceof Collection ? $row->toArray() : (array) $row;
 
             $nim = $this->clean($values['nim'] ?? null);
-            $statusBayar = $this->clean($values['status_bayar'] ?? null);
-            $periodeSy = $this->clean($values['periode_sy'] ?? $values['period'] ?? $values['sy'] ?? $values['tahun_ajaran'] ?? null);
-            $level = $this->clean($values['level'] ?? $values['student_level'] ?? null);
+            $statusBayar = $this->clean($values['payment_status'] ?? $values['status_bayar'] ?? null);
+            $periodeSy = $this->clean($values['period'] ?? $values['periode_sy'] ?? $values['sy'] ?? $values['tahun_ajaran'] ?? null);
+            $level = $this->clean($values['student_level'] ?? $values['level'] ?? null);
 
             if ($nim === null && $statusBayar === null) {
                 continue;

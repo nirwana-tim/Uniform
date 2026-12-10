@@ -79,6 +79,30 @@
                             </div>
 
                             <div>
+                                <x-input-label for="is_eligible" value="Status Eligibility" />
+                                <select id="is_eligible" name="is_eligible" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500">
+                                    <option value="1" @selected(old('is_eligible', '1') === '1')>Eligible (Lunas / Paid)</option>
+                                    <option value="0" @selected(old('is_eligible', '1') === '0')>Not Eligible (Belum Lunas / Unpaid)</option>
+                                </select>
+                                <x-input-error :messages="$errors->get('is_eligible')" class="mt-2" />
+                            </div>
+
+                            <div>
+                                <x-input-label for="eligibility_period" value="Periode SY Eligibility" />
+                                <input id="eligibility_period" name="eligibility_period" type="text"
+                                    list="eligibility-periods-list"
+                                    value="{{ old('eligibility_period', $defaultPeriod ?? '') }}"
+                                    placeholder="Contoh: 2025/2026 Ganjil"
+                                    class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500">
+                                <datalist id="eligibility-periods-list">
+                                    @foreach($eligibilityPeriods ?? [] as $ep)
+                                        <option value="{{ $ep }}">
+                                    @endforeach
+                                </datalist>
+                                <x-input-error :messages="$errors->get('eligibility_period')" class="mt-2" />
+                            </div>
+
+                            <div>
                                 <x-input-label for="baju_size" :value="__('Ukuran Baju (Opsional)')" />
                                 <select id="baju_size" name="baju_size" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500">
                                     <option value="">{{ empty($sizeOptions['baju']) ? '-' : '-- Pilih Ukuran Baju --' }}</option>

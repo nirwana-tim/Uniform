@@ -19,9 +19,45 @@
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg mb-6">
                 <div class="p-6 text-gray-900">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div>
-                            <p class="text-sm text-gray-500">Reference Number</p>
-                            <p class="font-semibold">{{ $batch->reference_number }}</p>
+                        <div x-data="{ editingRef: {{ $errors->has('reference_number') ? 'true' : 'false' }} }">
+                            <div class="flex items-center gap-2">
+                                <p class="text-sm text-gray-500">Reference Number</p>
+                                @if($batch->status !== 'approved')
+                                    <button type="button"
+                                            x-show="!editingRef"
+                                            @click="editingRef = true"
+                                            class="text-xs font-medium text-primary-700 hover:underline">
+                                        Edit
+                                    </button>
+                                @endif
+                            </div>
+                            <p x-show="!editingRef" class="font-semibold">{{ $batch->reference_number }}</p>
+                            @if($batch->status !== 'approved')
+                                <form x-show="editingRef" x-cloak
+                                      action="{{ route('inventory.stock-opname.update-reference', $batch) }}"
+                                      method="POST"
+                                      class="mt-1 space-y-2">
+                                    @csrf
+                                    @method('PATCH')
+                                    <div class="flex items-center gap-2">
+                                        <input type="text"
+                                               name="reference_number"
+                                               value="{{ old('reference_number', $batch->reference_number) }}"
+                                               required
+                                               class="block w-full border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                        <button type="submit"
+                                                class="px-3 py-1.5 bg-primary-700 text-white hover:bg-primary-800 rounded-lg text-xs font-medium flex-shrink-0">
+                                            Simpan
+                                        </button>
+                                        <button type="button"
+                                                @click="editingRef = false"
+                                                class="px-3 py-1.5 border border-gray-300 text-gray-700 hover:bg-gray-50 rounded-lg text-xs font-medium flex-shrink-0">
+                                            Batal
+                                        </button>
+                                    </div>
+                                    <x-input-error :messages="$errors->get('reference_number')" />
+                                </form>
+                            @endif
                         </div>
                         <div>
                             <p class="text-sm text-gray-500">Status</p>
@@ -72,7 +108,7 @@
                                 <input type="file" name="opname_file" accept=".xlsx,.xls,.csv" required
                                     class="block w-full text-sm text-gray-900 border border-gray-300 rounded-md cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500">
                                 <x-input-error :messages="$errors->get('opname_file')" class="mt-2" />
-                                <p class="mt-1 text-sm text-gray-500">Format: item_code | size_variant | physical_quantity</p>
+                                <p class="mt-1 text-sm text-gray-500">Format: Item Code * | Size * | Physical Qty *</p>
                             </div>
                             <button type="submit" class="inline-flex items-center px-4 py-2 bg-primary-700 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-widest hover:bg-primary-800 focus:bg-primary-800 active:bg-primary-900 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 transition ease-in-out duration-150">
                                 Upload
@@ -102,7 +138,7 @@
                                     <tr>
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">No</th>
                                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Item</th>
-<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Variant</th>
+<th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Size</th>
                                          <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">System Stock</th>
                                          <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Physical Stock</th>
                                         <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Variance</th>

@@ -9,6 +9,16 @@
             <x-badge type="info">{{ $student->student_level_label }}</x-badge>
         </td>
         <td class="px-6 py-4 whitespace-nowrap">
+            @php $latestElig = $student->eligibilityRecords; @endphp
+            @if($latestElig && $latestElig->is_eligible)
+                <x-badge type="success">Eligible ({{ $latestElig->period }})</x-badge>
+            @elseif($latestElig)
+                <x-badge type="danger">Not Eligible ({{ $latestElig->period }})</x-badge>
+            @else
+                <x-badge type="neutral">Belum Diatur</x-badge>
+            @endif
+        </td>
+        <td class="px-6 py-4 whitespace-nowrap">
             @if($student->status === 'leave')
                 <x-badge type="warning">Cuti</x-badge>
             @elseif($student->status === 'graduated')
@@ -57,6 +67,6 @@
     </tr>
 @empty
     <tr>
-        <td colspan="9" class="px-6 py-4 text-center text-sm text-gray-500">No students found.</td>
+        <td colspan="10" class="px-6 py-4 text-center text-sm text-gray-500">No students found.</td>
     </tr>
 @endforelse

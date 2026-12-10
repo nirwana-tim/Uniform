@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#F0DADC">
   <title>HorizonU Uniform - Kelola Pengambilan Seragam Mahasiswa</title>
+  <x-favicon />
   
   <!-- Vite Tailwind CSS & JS -->
   @vite(['resources/css/app.css', 'resources/js/app.js'])

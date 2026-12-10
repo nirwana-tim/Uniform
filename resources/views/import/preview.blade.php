@@ -78,10 +78,54 @@
                             @endif
                         </div>
 
-                        <form action="{{ route('import.store') }}" method="POST">
+                        <form action="{{ route('import.store') }}" method="POST"
+                              @if($importType === 'stock_opname') x-data="{ stockOpnameId: '' }" @endif
+                              class="space-y-4">
                             @csrf
                             <input type="hidden" name="import_type" value="{{ $importType }}">
                             <input type="hidden" name="file_path" value="{{ $filePath }}">
+
+                            @if($importType === 'stock_opname')
+                                <div class="p-4 bg-gray-50 rounded-lg border border-gray-200 space-y-4">
+                                    <div>
+                                        <label for="stock_opname_id" class="block text-sm font-medium text-gray-700 mb-1">Target Batch Stock Opname</label>
+                                        <select id="stock_opname_id" name="stock_opname_id" x-model="stockOpnameId"
+                                                class="block w-full border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                            <option value="">-- Buat Batch Stock Opname Baru (Isi Reference No. Manual) --</option>
+                                            @foreach(($draftBatches ?? collect()) as $draft)
+                                                <option value="{{ $draft->id }}">
+                                                    {{ $draft->reference_number }} ({{ $draft->period }} &middot; {{ $draft->opname_date?->format('d/m/Y') }})
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+
+                                    <div x-show="!stockOpnameId" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                        <div>
+                                            <label for="import_reference_number" class="block text-sm font-medium text-gray-700 mb-1">Reference No. *</label>
+                                            <input id="import_reference_number" type="text" name="reference_number"
+                                                   :required="!stockOpnameId"
+                                                   placeholder="Contoh: SO-2026-001"
+                                                   class="block w-full border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                        </div>
+                                        <div>
+                                            <label for="import_opname_date" class="block text-sm font-medium text-gray-700 mb-1">Tanggal Opname *</label>
+                                            <input id="import_opname_date" type="date" name="opname_date"
+                                                   value="{{ now()->toDateString() }}"
+                                                   :required="!stockOpnameId"
+                                                   class="block w-full border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                        </div>
+                                        <div>
+                                            <label for="import_period" class="block text-sm font-medium text-gray-700 mb-1">Periode SY *</label>
+                                            <input id="import_period" type="text" name="period"
+                                                   value="{{ $defaultPeriod ?? '' }}"
+                                                   :required="!stockOpnameId"
+                                                   placeholder="Contoh: 2025/2026 Ganjil"
+                                                   class="block w-full border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                        </div>
+                                    </div>
+                                </div>
+                            @endif
 
                             <div class="flex items-center gap-4 pt-4 border-t border-gray-200">
                                 <a href="{{ $backUrl }}"

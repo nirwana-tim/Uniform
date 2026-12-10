@@ -91,6 +91,25 @@ class StockService
         }, attempts: 5);
     }
 
+    public function updateReferenceNumber(StockReceive $stockReceive, string $referenceNumber): StockReceive
+    {
+        $cleanRef = trim($referenceNumber);
+
+        return DB::transaction(function () use ($stockReceive, $cleanRef) {
+            $locked = StockReceive::whereKey($stockReceive->id)->lockForUpdate()->firstOrFail();
+
+            $locked->update(['reference_number' => $cleanRef]);
+
+            StockMovement::where('reference_type', StockReceive::class)
+                ->where('reference_id', $locked->id)
+                ->update(['notes' => "Penerimaan dari vendor: {$cleanRef}"]);
+
+            CacheKeyRegistry::forgetReportLookup();
+
+            return $locked->fresh();
+        });
+    }
+
     private function upsertBalance(int $itemId, ?int $variantId, int $addedQty, float $newHpp): void
     {
         $balance = StockBalance::where('item_id', $itemId)

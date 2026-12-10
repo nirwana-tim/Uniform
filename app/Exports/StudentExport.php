@@ -33,7 +33,7 @@ class StudentExport extends BaseExport implements FromQuery, WithChunkReading, W
 
     public function query(): Builder
     {
-        $query = Student::with(['studyProgram.faculty', 'generation', 'studentLevel', 'activeSizeProfile']);
+        $query = Student::with(['studyProgram.faculty', 'generation', 'studentLevel', 'activeSizeProfile', 'eligibilityRecords']);
 
         if ($this->search) {
             $search = str_replace(['%', '_'], ['\%', '\_'], $this->search);
@@ -73,6 +73,7 @@ class StudentExport extends BaseExport implements FromQuery, WithChunkReading, W
             'Ukuran Baju',
             'Ukuran Sepatu',
             'Status Kuliah',
+            'Status Eligibility',
             'Email Kampus',
             'Email Pribadi',
             'Status Akun',
@@ -82,6 +83,10 @@ class StudentExport extends BaseExport implements FromQuery, WithChunkReading, W
     public function map($student): array
     {
         $this->row++;
+        $latestElig = $student->eligibilityRecords;
+        $eligibilityLabel = $latestElig
+            ? (($latestElig->is_eligible ? 'Eligible' : 'Not Eligible').' ('.$latestElig->period.')')
+            : 'Belum Diatur';
 
         return [
             $this->row,
@@ -95,6 +100,7 @@ class StudentExport extends BaseExport implements FromQuery, WithChunkReading, W
             $this->sanitizeCell($student->activeSizeProfile?->baju_size ?? '-'),
             $this->sanitizeCell($student->activeSizeProfile?->sepatu_size ?? '-'),
             $this->sanitizeCell($student->status_label),
+            $this->sanitizeCell($eligibilityLabel),
             $this->sanitizeCell($student->email_kampus ?? '-'),
             $this->sanitizeCell($student->email_pribadi ?? '-'),
             $student->user_id ? 'Aktif' : 'Belum Dibuat',
@@ -103,7 +109,7 @@ class StudentExport extends BaseExport implements FromQuery, WithChunkReading, W
 
     public function styles(Worksheet $sheet): ?array
     {
-        $colCount = 14;
+        $colCount = 15;
         $headerRow = $this->headerRow();
         $dataStart = $this->dataStartRow();
         $lastRow = $dataStart + $this->row - 1;
@@ -122,7 +128,7 @@ class StudentExport extends BaseExport implements FromQuery, WithChunkReading, W
         $this->setColumnWidths($sheet, [
             'A' => 6, 'B' => 20, 'C' => 28, 'D' => 14, 'E' => 24,
             'F' => 22, 'G' => 16, 'H' => 18, 'I' => 14, 'J' => 14,
-            'K' => 16, 'L' => 28, 'M' => 26, 'N' => 14,
+            'K' => 16, 'L' => 26, 'M' => 28, 'N' => 26, 'O' => 14,
         ]);
 
         $sheet->freezePane('A'.($headerRow + 1));

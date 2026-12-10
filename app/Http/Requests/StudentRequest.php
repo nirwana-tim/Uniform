@@ -36,6 +36,8 @@ class StudentRequest extends FormRequest
             'generation_id' => ['nullable', 'integer', 'exists:student_generations,id'],
             'student_level' => ['required', 'string', 'exists:student_levels,kode'],
             'status' => ['nullable', 'string', 'in:active,leave,non_active,graduated'],
+            'is_eligible' => ['nullable', 'boolean'],
+            'eligibility_period' => ['nullable', 'string', 'max:50'],
             'baju_size' => ['nullable', 'string', 'max:50'],
             'sepatu_size' => ['nullable', 'string', 'max:50'],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],

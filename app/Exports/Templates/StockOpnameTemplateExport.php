@@ -25,19 +25,15 @@ class StockOpnameTemplateExport extends BaseExport implements FromArray, WithCus
     {
         return [
             ['UNF-L-SCB-02', 'M', 50],
-            ['UNF-P-SCB-02', 'L', 45],
-            ['SHO-L-CLG-02', '42', 30],
-            ['KTM-U-KTM-01', 'All Size', 200],
-            ['KIT-U-NUR-06', 'All Size', 80],
         ];
     }
 
     public function headings(): array
     {
         return [
-            'Kode Barang *',
-            'Varian Ukuran *',
-            'Quantity Fisik *',
+            'Item Code *',
+            'Size *',
+            'Physical Qty *',
         ];
     }
 
@@ -45,11 +41,11 @@ class StockOpnameTemplateExport extends BaseExport implements FromArray, WithCus
     {
         $colCount = 3;
 
-        $this->setTitle($sheet, 'TEMPLATE IMPORT STOCK OPNAME', $colCount);
-        $this->setSubtitle($sheet, 'Kode Barang: UNF-L-SCB-02. Varian Ukuran: S/M/L/XL (atau All Size). Quantity Fisik: jumlah stok nyata di lapangan.', $colCount);
+        $this->setTitle($sheet, 'STOCK OPNAME IMPORT TEMPLATE', $colCount);
+        $this->setSubtitle($sheet, 'Item Code: UNF-L-SCB-02. Size: S/M/L/XL (or All Size). Physical Qty: actual counted stock in warehouse.', $colCount);
 
         $sheet->mergeCells('A3:C3');
-        $sheet->setCellValue('A3', 'Contoh: UNF-L-SCB-02 | M | 50');
+        $sheet->setCellValue('A3', 'Example: UNF-L-SCB-02 | M | 50');
         $sheet->getStyle('A3')->applyFromArray([
             'font' => ['italic' => true, 'color' => ['rgb' => '888888'], 'size' => 10],
             'alignment' => [

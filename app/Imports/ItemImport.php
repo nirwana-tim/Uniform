@@ -272,15 +272,15 @@ class ItemImport implements ToCollection, WithHeadingRow, WithMultipleSheets
 
             $record = [
                 'row' => $index + 1,
-                'kategori' => $this->clean($values['kategori'] ?? null),
+                'kategori' => $this->clean($values['category'] ?? $values['kategori'] ?? null),
                 'gender' => strtoupper($this->clean($values['gender'] ?? null) ?? ''),
-                'nama' => $this->clean($values['nama_item'] ?? $values['nama'] ?? null),
-                'kode' => $this->clean($values['kode_barang'] ?? $values['kode'] ?? null),
-                'type' => strtoupper($this->clean($values['type'] ?? null) ?? ''),
-                'departemen' => $this->clean($values['departemen'] ?? null),
-                'satuan' => $this->clean($values['satuan'] ?? null),
-                'harga_jual' => $this->parseNumeric($values['harga_jual'] ?? $values['harga_jual_rp'] ?? null),
-                'hpp' => $this->parseNumeric($values['hpp'] ?? $values['hpp_rp'] ?? null),
+                'nama' => $this->clean($values['item_name'] ?? $values['nama_item'] ?? $values['nama'] ?? null),
+                'kode' => $this->clean($values['item_code'] ?? $values['kode_barang'] ?? $values['kode'] ?? null),
+                'type' => strtoupper($this->clean($values['item_type'] ?? $values['type'] ?? null) ?? ''),
+                'departemen' => $this->clean($values['department'] ?? $values['departemen'] ?? null),
+                'satuan' => $this->clean($values['unit'] ?? $values['satuan'] ?? null),
+                'harga_jual' => $this->parseNumeric($values['selling_price_idr'] ?? $values['selling_price'] ?? $values['harga_jual'] ?? $values['harga_jual_rp'] ?? null),
+                'hpp' => $this->parseNumeric($values['cogs_hpp_idr'] ?? $values['hpp_idr'] ?? $values['hpp'] ?? $values['hpp_rp'] ?? null),
                 'sizes' => [],
             ];
 
@@ -424,8 +424,8 @@ class ItemImport implements ToCollection, WithHeadingRow, WithMultipleSheets
         }
 
         return Str::startsWith(Str::upper($firstVal), [
-            'TEMPLATE IMPORT', 'ISI DATA', 'URUTAN KOLOM',
-            'KODE BARANG', 'CONTOH FORMAT', 'CONTOH',
+            'TEMPLATE IMPORT', 'ITEM CATALOG', 'ISI DATA', 'URUTAN KOLOM',
+            'KODE BARANG', 'CATEGORY', 'CONTOH FORMAT', 'CONTOH', 'EXAMPLE',
         ]);
     }
 

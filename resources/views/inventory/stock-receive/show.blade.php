@@ -13,9 +13,42 @@
 
                     <div class="mb-6">
                         <dl class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div class="bg-gray-50 p-4 rounded-lg">
-                                <dt class="text-sm font-medium text-gray-500">{{ __('Reference No.') }}</dt>
-                                <dd class="mt-1 text-sm text-gray-900 font-semibold">{{ $stockReceive->reference_number }}</dd>
+                            <div class="bg-gray-50 p-4 rounded-lg"
+                                 x-data="{ editingRef: {{ $errors->has('reference_number') ? 'true' : 'false' }} }">
+                                <div class="flex items-center justify-between gap-2">
+                                    <dt class="text-sm font-medium text-gray-500">{{ __('Reference No.') }}</dt>
+                                    <button type="button"
+                                            x-show="!editingRef"
+                                            @click="editingRef = true"
+                                            class="text-xs font-medium text-primary-700 hover:underline">
+                                        Edit
+                                    </button>
+                                </div>
+                                <dd x-show="!editingRef" class="mt-1 text-sm text-gray-900 font-semibold">{{ $stockReceive->reference_number }}</dd>
+                                <form x-show="editingRef" x-cloak
+                                      action="{{ route('inventory.stock-receive.update-reference', $stockReceive) }}"
+                                      method="POST"
+                                      class="mt-2 space-y-2">
+                                    @csrf
+                                    @method('PATCH')
+                                    <div class="flex items-center gap-2">
+                                        <input type="text"
+                                               name="reference_number"
+                                               value="{{ old('reference_number', $stockReceive->reference_number) }}"
+                                               required
+                                               class="block w-full border-gray-300 rounded-md shadow-sm text-sm focus:border-primary-500 focus:ring-primary-500">
+                                        <button type="submit"
+                                                class="px-3 py-1.5 bg-primary-700 text-white hover:bg-primary-800 rounded-lg text-xs font-medium flex-shrink-0">
+                                            Simpan
+                                        </button>
+                                        <button type="button"
+                                                @click="editingRef = false"
+                                                class="px-3 py-1.5 border border-gray-300 text-gray-700 hover:bg-white rounded-lg text-xs font-medium flex-shrink-0">
+                                            Batal
+                                        </button>
+                                    </div>
+                                    <x-input-error :messages="$errors->get('reference_number')" />
+                                </form>
                             </div>
                             <div class="bg-gray-50 p-4 rounded-lg">
                                 <dt class="text-sm font-medium text-gray-500">{{ __('Vendor') }}</dt>
@@ -57,7 +90,7 @@
                                         <tr>
                                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">No</th>
                                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Item Name</th>
-                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Variant</th>
+                                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Size</th>
                                             <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">SKU</th>
                                             <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Qty</th>
                                             <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">HPP Satuan</th>

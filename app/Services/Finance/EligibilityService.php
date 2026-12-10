@@ -96,6 +96,32 @@ class EligibilityService
         return $this->defaultPeriod() ?? $this->computedCurrentPeriod();
     }
 
+    /**
+     * Hitung periode SY berikutnya dari periode acuan (mis. 2025/2026 Ganjil -> 2025/2026 Genap).
+     */
+    public function resolveNextPeriod(?string $currentPeriod = null): string
+    {
+        $base = filled($currentPeriod)
+            ? trim((string) $currentPeriod)
+            : ($this->defaultPeriod() ?? $this->computedCurrentPeriod());
+
+        if (preg_match('/^(\d{4})\/(\d{4})\s+(Ganjil|Genap)$/i', $base, $matches)) {
+            $startYear = (int) $matches[1];
+            $endYear = (int) $matches[2];
+            $term = strtolower($matches[3]);
+
+            if ($term === 'ganjil') {
+                return "{$startYear}/{$endYear} Genap";
+            }
+
+            return ($startYear + 1).'/'.($endYear + 1).' Ganjil';
+        }
+
+        $computed = $this->computedCurrentPeriod();
+
+        return $computed !== $base ? $computed : $base.' (Berikutnya)';
+    }
+
     private function computedCurrentPeriod(): string
     {
         $year = (int) now()->format('Y');

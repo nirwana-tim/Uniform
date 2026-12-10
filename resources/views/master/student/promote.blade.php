@@ -69,6 +69,7 @@
                                             <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase">Program Studi</th>
                                             <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase">Generation</th>
                                             <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase">Student Level</th>
+                                            <th class="px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase">Eligibility</th>
                                         </tr>
                                     </thead>
                                     <tbody id="promote-tbody" x-html="tableHtml" class="bg-white divide-y divide-gray-200">

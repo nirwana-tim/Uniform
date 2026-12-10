@@ -36,7 +36,12 @@ class EntitlementImport implements ToCollection, WithHeadingRow, WithValidation
 
     public function countRows(Collection $rows): int
     {
-        return $rows->filter(fn ($row): bool => ! empty($row['prodi_level']) && ! empty($row['tipe']))->count();
+        return $rows->filter(function ($row): bool {
+            $hasCode = ! empty($row['entitlement_code'] ?? $row['prodi_level'] ?? null);
+            $hasLevel = ! empty($row['student_level'] ?? $row['tipe'] ?? null);
+
+            return $hasCode && $hasLevel;
+        })->count();
     }
 
     public function collection(Collection $rows): void
@@ -70,8 +75,9 @@ class EntitlementImport implements ToCollection, WithHeadingRow, WithValidation
             $entitlementItems = [];
 
             foreach ($rows as $row) {
-                $rawAngkatan = strtolower(trim((string) ($row['angkatan'] ?? '')));
-                $rawProdiLevel = strtolower(trim((string) ($row['prodi_level'] ?? '')));
+                $rawAngkatan = strtolower(trim((string) ($row['generation'] ?? $row['angkatan'] ?? '')));
+                $rawProdiLevel = strtolower(trim((string) ($row['entitlement_code'] ?? $row['prodi_level'] ?? '')));
+                $rawType = (string) ($row['student_level'] ?? $row['tipe'] ?? '');
 
                 $generation = ($rawAngkatan !== '' ? ($generationLookup[$rawAngkatan] ?? null) : null)
                     ?? ($rawProdiLevel !== '' ? ($generationLookup[$rawProdiLevel] ?? null) : null)
@@ -81,7 +87,7 @@ class EntitlementImport implements ToCollection, WithHeadingRow, WithValidation
                     continue;
                 }
 
-                $studentLevel = $this->resolveStudentLevel((string) ($row['tipe'] ?? ''));
+                $studentLevel = $this->resolveStudentLevel($rawType);
 
                 $codes = ($studentsByLevel->get($generation->id.'|'.$studentLevel) ?? collect())
                     ->pluck('entitlement_code')
@@ -93,8 +99,12 @@ class EntitlementImport implements ToCollection, WithHeadingRow, WithValidation
                 }
 
                 $this->importedCount++;
-                $description = "Hak barang {$studentLevel} {$row['prodi_level']} ({$generation->label})";
-                $itemColumns = collect($row)->except(['angkatan', 'prodi_level', 'tipe']);
+                $prodiLabel = (string) ($row['entitlement_code'] ?? $row['prodi_level'] ?? '');
+                $description = "Hak barang {$studentLevel} {$prodiLabel} ({$generation->label})";
+                $itemColumns = collect($row)->except([
+                    'generation', 'entitlement_code', 'student_level',
+                    'angkatan', 'prodi_level', 'tipe',
+                ]);
 
                 foreach ($codes as $code) {
                     $key = $generation->id.'|'.$code.'|'.$studentLevel;
@@ -260,8 +270,10 @@ class EntitlementImport implements ToCollection, WithHeadingRow, WithValidation
     public function rules(): array
     {
         return [
-            'prodi_level' => ['required', 'string'],
-            'tipe' => ['required', 'string'],
+            'entitlement_code' => ['required_without:prodi_level', 'nullable', 'string'],
+            'prodi_level' => ['required_without:entitlement_code', 'nullable', 'string'],
+            'student_level' => ['required_without:tipe', 'nullable', 'string'],
+            'tipe' => ['required_without:student_level', 'nullable', 'string'],
         ];
     }
 }

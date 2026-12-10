@@ -3,14 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Models\ImportBatch;
+use App\Models\StockOpname;
+use App\Services\Finance\EligibilityService;
 use App\Services\ImportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Maatwebsite\Excel\Concerns\ToCollection;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 
 class ImportController extends Controller
 {
@@ -42,23 +49,52 @@ class ImportController extends Controller
         $rules = [
             'import_type' => ['required', 'string', 'in:student,eligibility,item,stock_opname,item_price,entitlement,stock_receive'],
             'stock_opname_id' => ['nullable', 'integer', 'exists:stock_opnames,id'],
+            'reference_number' => [
+                'nullable',
+                Rule::when(
+                    $request->input('import_type') === 'stock_opname' && ! $request->filled('stock_opname_id'),
+                    ['required', 'string', 'max:100', 'unique:stock_opnames,reference_number']
+                ),
+            ],
+            'opname_date' => ['nullable', 'date'],
+            'period' => ['nullable', 'string', 'max:255'],
             'file_path' => ['nullable', 'string', 'max:500'],
         ];
 
-        if ($request->has('file_path') && $request->filled('file_path')) {
-            $validated = $request->validate($rules);
+        $hasPreuploadedFile = $request->has('file_path') && $request->filled('file_path');
+        if (! $hasPreuploadedFile) {
+            $rules['file'] = ['required', 'file', 'mimes:xlsx,xls,csv', 'max:10240'];
+        }
+
+        $validator = Validator::make($request->all(), $rules, [
+            'reference_number.required' => 'Reference No. wajib diisi jika tidak memilih batch Stock Opname yang sudah ada.',
+            'reference_number.unique' => 'Reference No. Stock Opname sudah digunakan.',
+        ]);
+
+        if ($validator->fails()) {
+            $importType = (string) $request->input('import_type', '');
+            $fallbackRoute = $importType === 'stock_opname'
+                ? route('inventory.stock-opname.index')
+                : route('import.index');
+
+            return redirect($fallbackRoute)
+                ->withErrors($validator)
+                ->with('error', $validator->errors()->first());
+        }
+
+        $validated = $validator->validated();
+
+        if ($hasPreuploadedFile) {
             $filePath = $validated['file_path'];
 
             if (! str_starts_with($filePath, 'imports/') || str_contains($filePath, '..') || str_contains($filePath, '\\')) {
-                return back()->with('error', 'Invalid file path.');
+                return redirect()->route('import.index')->with('error', 'Invalid file path.');
             }
 
             if (! Storage::disk('local')->exists($filePath)) {
-                return back()->with('error', 'File not found. Please upload again.');
+                return redirect()->route('import.index')->with('error', 'File not found. Please upload again.');
             }
         } else {
-            $rules['file'] = ['required', 'file', 'mimes:xlsx,xls,csv', 'max:10240'];
-            $validated = $request->validate($rules);
             $file = $request->file('file');
             $fileName = time().'_'.preg_replace('/[^a-zA-Z0-9._-]/', '', $file->getClientOriginalName());
             $filePath = $file->storeAs('imports', $fileName, 'local');
@@ -69,7 +105,10 @@ class ImportController extends Controller
                 $validated['import_type'],
                 Storage::disk('local')->path($filePath),
                 $request->user()->id,
-                $request->integer('stock_opname_id') ?: null
+                $request->integer('stock_opname_id') ?: null,
+                $validated['reference_number'] ?? null,
+                $validated['opname_date'] ?? null,
+                $validated['period'] ?? null,
             );
         } finally {
             // Clean up temporary import file after processing even when processImport fails
@@ -110,8 +149,15 @@ class ImportController extends Controller
             ]);
         }
 
+        $previewImporter = in_array($validated['import_type'], ['student', 'eligibility'], true)
+            ? new class extends StringValueBinder implements ToCollection, WithCustomValueBinder
+            {
+                public function collection(Collection $collection): void {}
+            }
+        : null;
+
         $data = Excel::toCollection(
-            null,
+            $previewImporter,
             Storage::disk('local')->path($filePath)
         )->first() ?? collect();
 
@@ -132,12 +178,21 @@ class ImportController extends Controller
         });
         $totalDataRows = $rows->count();
 
+        $draftBatches = $validated['import_type'] === 'stock_opname'
+            ? StockOpname::where('status', 'draft')->latest()->get(['id', 'reference_number', 'period', 'opname_date'])
+            : collect();
+        $defaultPeriod = $validated['import_type'] === 'stock_opname'
+            ? app(EligibilityService::class)->resolveWritePeriod()
+            : '';
+
         return view('import.preview', [
             'headers' => $headers,
             'rows' => $rows,
             'importType' => $validated['import_type'],
             'filePath' => $filePath,
             'totalDataRows' => $totalDataRows,
+            'draftBatches' => $draftBatches,
+            'defaultPeriod' => $defaultPeriod,
         ]);
     }
 

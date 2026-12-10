@@ -8,7 +8,6 @@ use Maatwebsite\Excel\Concerns\FromArray;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
-use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
@@ -16,27 +15,21 @@ class MahasiswaTemplateExport extends BaseExport implements FromArray, WithHeadi
 {
     public function array(): array
     {
-        return [
-            ['4112714201240001', 'Budi Santoso', 'S1 Teknologi Informasi', 'L', 'L', '42', '4112714201240001@krw.horizon.ac.id', 'budi@gmail.com', 'Freshman'],
-            ['4112714201240002', 'Siti Aminah', 'S1 Keperawatan', 'P', 'M', '38', '4112714201240002@krw.horizon.ac.id', 'siti@gmail.com', 'Freshman'],
-            ['4112714201240003', 'Andi Wijaya', 'D3 Kebidanan', 'L', 'XL', '43', '4112714201240003@krw.horizon.ac.id', 'andi@gmail.com', 'Continuing'],
-            ['4112714201240004', 'Rina Hartati', 'S1 Farmasi', 'P', 'S', '37', '4112714201240004@krw.horizon.ac.id', 'rina@gmail.com', 'Freshman'],
-            ['4112714201240005', 'Dedi Kurniawan', 'S1 Teknologi Informasi', 'L', 'L', '41', '', 'dedi@gmail.com', 'Continuing'],
-        ];
+        return [];
     }
 
     public function headings(): array
     {
         return [
             'NIM *',
-            'Nama Lengkap *',
-            'Prodi *',
-            'Jenis Kelamin *',
-            'Ukuran Baju *',
-            'Ukuran Sepatu *',
-            'Email Kampus',
-            'Email Pribadi',
-            'Tipe',
+            'Full Name *',
+            'Study Program *',
+            'Gender *',
+            'Shirt Size *',
+            'Shoe Size *',
+            'Campus Email',
+            'Personal Email',
+            'Student Level',
         ];
     }
 
@@ -46,28 +39,25 @@ class MahasiswaTemplateExport extends BaseExport implements FromArray, WithHeadi
         $this->applyHeaderStyle($sheet, 1, $colCount);
 
         $this->setColumnWidths($sheet, [
-            'A' => 18, 'B' => 30, 'C' => 25, 'D' => 16,
+            'A' => 22, 'B' => 30, 'C' => 25, 'D' => 16,
             'E' => 16, 'F' => 16, 'G' => 30, 'H' => 25, 'I' => 18,
         ]);
 
         $sheet->freezePane('A2');
         $sheet->setAutoFilter('A1:I1');
 
-        $sheet->getStyle('A2:A500')
+        $sheet->getStyle('A2:A2000')
             ->getNumberFormat()
             ->setFormatCode(NumberFormat::FORMAT_TEXT);
 
-        for ($r = 2; $r <= 6; $r++) {
-            $val = (string) $sheet->getCell('A'.$r)->getValue();
-            if ($val !== '') {
-                $sheet->setCellValueExplicit('A'.$r, $val, DataType::TYPE_STRING);
-            }
-        }
+        $sheet->getComment('A1')->getText()->createTextRun(
+            "Text Format (@). Example: 4112714201240001 | Budi Santoso | S1 Teknologi Informasi | L | L | 42. When copying NIM >=16 digits from another file, use Paste Values or prefix with apostrophe (') so Excel keeps the trailing digit."
+        );
 
-        $this->setDropdown($sheet, 'D2:D500', ['L', 'P']);
-        $this->setDropdown($sheet, 'E2:E500', ItemSize::where('is_baju', true)->pluck('label')->toArray());
-        $this->setDropdown($sheet, 'F2:F500', ItemSize::where('is_sepatu', true)->pluck('label')->toArray());
-        $this->setDropdown($sheet, 'I2:I500', ['Freshman', 'Continuing']);
+        $this->setDropdown($sheet, 'D2:D2000', ['L', 'P']);
+        $this->setDropdown($sheet, 'E2:E2000', ItemSize::where('is_baju', true)->pluck('label')->toArray());
+        $this->setDropdown($sheet, 'F2:F2000', ItemSize::where('is_sepatu', true)->pluck('label')->toArray());
+        $this->setDropdown($sheet, 'I2:I2000', ['Freshman', 'Continuing', 'Y1S1', 'Y1S2', 'Y2S1', 'Y2S2', 'Y3S1', 'Y3S2', 'Y4S1', 'Y4S2']);
 
         return null;
     }

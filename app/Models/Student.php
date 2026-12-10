@@ -182,4 +182,9 @@ class Student extends Model
     {
         return $this->hasOne(StudentSummary::class);
     }
+
+    public function semesterHistories(): HasMany
+    {
+        return $this->hasMany(StudentSemesterHistory::class)->orderBy('id');
+    }
 }

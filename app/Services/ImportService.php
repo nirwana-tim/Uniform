@@ -18,8 +18,15 @@ use Maatwebsite\Excel\Validators\ValidationException;
 
 class ImportService
 {
-    public function processImport(string $type, string $filePath, int $userId, ?int $stockOpnameId = null): ImportBatch
-    {
+    public function processImport(
+        string $type,
+        string $filePath,
+        int $userId,
+        ?int $stockOpnameId = null,
+        ?string $referenceNumber = null,
+        ?string $opnameDate = null,
+        ?string $period = null
+    ): ImportBatch {
         $batch = null;
         $totalRows = 0;
 
@@ -34,7 +41,7 @@ class ImportService
                 'imported_by' => $userId,
             ]);
 
-            $importer = $this->resolveImporter($type, $filePath, $stockOpnameId, $userId);
+            $importer = $this->resolveImporter($type, $filePath, $stockOpnameId, $userId, $referenceNumber, $opnameDate, $period);
 
             Excel::import($importer, $filePath);
 
@@ -93,13 +100,20 @@ class ImportService
         }
     }
 
-    protected function resolveImporter(string $type, string $filePath, ?int $stockOpnameId = null, ?int $userId = null): object
-    {
+    protected function resolveImporter(
+        string $type,
+        string $filePath,
+        ?int $stockOpnameId = null,
+        ?int $userId = null,
+        ?string $referenceNumber = null,
+        ?string $opnameDate = null,
+        ?string $period = null
+    ): object {
         return match ($type) {
             'student' => new StudentImport,
             'eligibility' => new EligibilityImport,
             'item' => new ItemImport,
-            'stock_opname' => $this->resolveStockOpnameImporter($stockOpnameId, $userId),
+            'stock_opname' => $this->resolveStockOpnameImporter($stockOpnameId, $userId, $referenceNumber, $opnameDate, $period),
             'item_price' => new ItemPriceImport,
             'entitlement' => new EntitlementImport,
             'stock_receive' => new StockReceiveImport,
@@ -107,17 +121,29 @@ class ImportService
         };
     }
 
-    protected function resolveStockOpnameImporter(?int $stockOpnameId, ?int $userId): StockOpnameImport
-    {
+    protected function resolveStockOpnameImporter(
+        ?int $stockOpnameId,
+        ?int $userId,
+        ?string $referenceNumber = null,
+        ?string $opnameDate = null,
+        ?string $period = null
+    ): StockOpnameImport {
         if (! $stockOpnameId) {
-            $period = app(EligibilityService::class)->resolveWritePeriod();
-            $seq = app(StockService::class)->nextSequence('SO', $period);
+            $cleanRef = trim((string) $referenceNumber);
+
+            if ($cleanRef === '') {
+                throw new \InvalidArgumentException('Silakan pilih batch Stock Opname atau masukkan Reference No. secara manual.');
+            }
+
+            $resolvedPeriod = filled($period)
+                ? trim((string) $period)
+                : app(EligibilityService::class)->resolveWritePeriod();
 
             $batch = StockOpname::create([
-                'reference_number' => 'SO-'.$period.'-'.str_pad((string) $seq, 4, '0', STR_PAD_LEFT),
-                'opname_date' => now()->toDateString(),
-                'period' => $period,
-                'notes' => 'Auto-created from import',
+                'reference_number' => $cleanRef,
+                'opname_date' => filled($opnameDate) ? $opnameDate : now()->toDateString(),
+                'period' => $resolvedPeriod,
+                'notes' => 'Created from import',
                 'status' => 'draft',
                 'created_by' => $userId,
             ]);

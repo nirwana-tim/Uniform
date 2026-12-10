@@ -69,6 +69,19 @@
                                 @endif
                             </div>
                         </div>
+                        <div>
+                            <h3 class="text-sm font-medium text-gray-500">Status Eligibility Terkini</h3>
+                            <div class="mt-1">
+                                @php $latestElig = $student->eligibilityRecords; @endphp
+                                @if($latestElig && $latestElig->is_eligible)
+                                    <x-badge type="success">Eligible ({{ $latestElig->payment_status }} &middot; {{ $latestElig->period }})</x-badge>
+                                @elseif($latestElig)
+                                    <x-badge type="danger">Not Eligible ({{ $latestElig->payment_status }} &middot; {{ $latestElig->period }})</x-badge>
+                                @else
+                                    <x-badge type="neutral">Belum Diatur</x-badge>
+                                @endif
+                            </div>
+                        </div>
                     </div>
 
                     <div x-html="entitlementHtml"><div class="mt-8 pt-4 border-t border-gray-200"><p class="text-sm text-gray-400 italic">Loading entitlements...</p></div></div>

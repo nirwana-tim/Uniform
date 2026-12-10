@@ -2,28 +2,33 @@
 
 namespace App\Imports;
 
+use App\Models\EligibilityRecord;
 use App\Models\Faculty;
 use App\Models\Item;
+use App\Models\ItemSize;
 use App\Models\Student;
 use App\Models\StudentGeneration;
+use App\Models\StudentSemesterHistory;
 use App\Models\StudentSizeItem;
 use App\Models\StudentSizeProfile;
 use App\Models\StudyProgram;
 use App\Models\User;
 use App\Services\CacheKeyRegistry;
+use App\Services\Finance\EligibilityService;
 use App\Services\Master\GenerationResolverService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException as IlluminateValidationException;
 use Maatwebsite\Excel\Concerns\ToCollection;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Validators\Failure;
 use Maatwebsite\Excel\Validators\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 
-class StudentImport implements ToCollection, WithMultipleSheets
+class StudentImport extends StringValueBinder implements ToCollection, WithCustomValueBinder, WithMultipleSheets
 {
     private int $totalRows = 0;
 
@@ -59,19 +64,21 @@ class StudentImport implements ToCollection, WithMultipleSheets
             );
         }
 
-        $items = Item::query()->get(['id', 'name', 'code']);
+        $items = Item::with('category')->get(['id', 'name', 'code', 'category_id']);
 
-        $shirtItem = $items->first(fn ($i) => str_contains(strtolower($i->name), 'uniform')
+        $shirtItems = $items->filter(fn ($i) => $i->category?->code === 'UNF'
+            || str_contains(strtolower($i->name), 'uniform')
             || str_contains(strtolower($i->name), 'seragam')
-            || str_contains(strtolower($i->code), 'unf'));
+            || str_contains(strtolower($i->code), 'unf'))->values();
 
-        $shoeItem = $items->first(fn ($i) => str_contains(strtolower($i->name), 'sepatu')
+        $shoeItems = $items->filter(fn ($i) => $i->category?->code === 'SHO'
+            || str_contains(strtolower($i->name), 'sepatu')
             || str_contains(strtolower($i->name), 'shoe')
-            || str_contains(strtolower($i->code), 'sho'));
+            || str_contains(strtolower($i->code), 'sho'))->values();
 
-        DB::transaction(function () use ($records, $shirtItem, $shoeItem) {
+        DB::transaction(function () use ($records, $shirtItems, $shoeItems) {
             $this->persistStudents($records);
-            $this->persistSizes($records, $shirtItem, $shoeItem);
+            $this->persistSizes($records, $shirtItems, $shoeItems);
             $this->importedCount = count($records);
         });
 
@@ -132,15 +139,61 @@ class StudentImport implements ToCollection, WithMultipleSheets
         $this->studentIds = Student::query()
             ->whereIn('nim', array_column($rows, 'nim'))
             ->pluck('id', 'nim');
+
+        $period = app(EligibilityService::class)->resolveWritePeriod();
+        $historyRows = [];
+        $eligibilityRows = [];
+
+        foreach ($rows as $row) {
+            $studentId = $this->studentIds[$row['nim']] ?? null;
+            if (! $studentId) {
+                continue;
+            }
+
+            $historyRows[] = [
+                'student_id' => $studentId,
+                'student_level' => $row['student_level'],
+                'period' => $period,
+                'study_program_id' => $row['study_program_id'],
+                'generation_id' => $row['generation_id'],
+                'entitlement_code' => $row['entitlement_code'],
+                'promoted_from_level' => null,
+                'promoted_at' => $now,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+
+            if ($row['student_level'] !== 'graduated') {
+                $eligibilityRows[] = [
+                    'student_id' => $studentId,
+                    'period' => $period,
+                    'student_level' => $row['student_level'],
+                    'is_eligible' => false,
+                    'payment_status' => 'Unpaid',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+        }
+
+        if ($historyRows !== []) {
+            StudentSemesterHistory::insertOrIgnore($historyRows);
+        }
+
+        if ($eligibilityRows !== []) {
+            EligibilityRecord::insertOrIgnore($eligibilityRows);
+        }
     }
 
     /**
-     * Create the missing size profiles in one insert and upsert every size row
-     * in one statement, instead of four queries per student.
+     * Upsert size profiles (including generic baju_size / sepatu_size) and
+     * sync every UNF/SHO item size row in constant batch queries.
      *
      * @param  array<int, array<string, mixed>>  $records
+     * @param  Collection<int, Item>  $shirtItems
+     * @param  Collection<int, Item>  $shoeItems
      */
-    private function persistSizes(array $records, ?Item $shirtItem, ?Item $shoeItem): void
+    private function persistSizes(array $records, Collection $shirtItems, Collection $shoeItems): void
     {
         $withSizes = array_values(array_filter(
             $records,
@@ -155,29 +208,53 @@ class StudentImport implements ToCollection, WithMultipleSheets
         $studentIds = $this->studentIds->all();
         $existingProfiles = StudentSizeProfile::query()
             ->whereIn('student_id', array_values($studentIds))
-            ->pluck('student_id')
-            ->flip();
+            ->get(['id', 'student_id', 'baju_size', 'sepatu_size', 'filled_at'])
+            ->keyBy('student_id');
 
-        $newProfiles = [];
+        $sizeLookup = ItemSize::query()
+            ->get(['code', 'label', 'is_baju', 'is_sepatu']);
+
+        $bajuCodeMap = [];
+        $sepatuCodeMap = [];
+        foreach ($sizeLookup as $sz) {
+            if ($sz->is_baju) {
+                $bajuCodeMap[Str::upper($sz->label)] = $sz->code;
+                $bajuCodeMap[Str::upper($sz->code)] = $sz->code;
+            }
+            if ($sz->is_sepatu) {
+                $sepatuCodeMap[Str::upper($sz->label)] = $sz->code;
+                $sepatuCodeMap[Str::upper($sz->code)] = $sz->code;
+            }
+        }
+
+        $profileUpserts = [];
         foreach ($withSizes as $record) {
             $studentId = $studentIds[$record['nim']] ?? null;
-
-            if (! $studentId || $existingProfiles->has($studentId)) {
+            if (! $studentId) {
                 continue;
             }
 
-            $existingProfiles[$studentId] = true;
-            $newProfiles[] = [
+            $existing = $existingProfiles->get($studentId);
+            $bajuSize = ! empty($record['shirt_size']) ? trim((string) $record['shirt_size']) : ($existing?->baju_size);
+            $sepatuSize = ! empty($record['shoe_size']) ? trim((string) $record['shoe_size']) : ($existing?->sepatu_size);
+
+            $profileUpserts[$studentId] = [
                 'student_id' => $studentId,
+                'baju_size' => $bajuSize,
+                'sepatu_size' => $sepatuSize,
                 'is_filled' => true,
-                'filled_at' => $now,
+                'filled_at' => $existing?->filled_at ?? $now,
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
         }
 
-        if ($newProfiles !== []) {
-            StudentSizeProfile::insert($newProfiles);
+        if ($profileUpserts !== []) {
+            StudentSizeProfile::upsert(
+                array_values($profileUpserts),
+                ['student_id'],
+                ['baju_size', 'sepatu_size', 'is_filled', 'filled_at', 'updated_at']
+            );
         }
 
         $profiles = StudentSizeProfile::query()
@@ -195,40 +272,46 @@ class StudentImport implements ToCollection, WithMultipleSheets
                 continue;
             }
 
-            $pairs = [
-                ['item' => $shirtItem, 'size' => $record['shirt_size'], 'label' => 'seragam'],
-                ['item' => $shoeItem, 'size' => $record['shoe_size'], 'label' => 'sepatu'],
-            ];
+            if (! empty($record['shirt_size']) && $shirtItems->isNotEmpty()) {
+                $rawBaju = trim((string) $record['shirt_size']);
+                $normalizedBaju = $bajuCodeMap[Str::upper($rawBaju)] ?? $rawBaju;
 
-            foreach ($pairs as $pair) {
-                if (empty($pair['size'])) {
-                    continue;
+                foreach ($shirtItems as $shirtItem) {
+                    $key = $profileId.'-'.$shirtItem->id;
+                    if (isset($seen[$key])) {
+                        continue;
+                    }
+                    $seen[$key] = true;
+                    $sizeRows[] = [
+                        'size_profile_id' => $profileId,
+                        'item_id' => $shirtItem->id,
+                        'size' => $normalizedBaju,
+                        'change_count' => 0,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
                 }
+            }
 
-                if (! $pair['item']) {
-                    Log::warning("Item {$pair['label']} tidak ditemukan; ukuran dilewati.", [
-                        'nim' => $record['nim'],
-                        'size' => $pair['size'],
-                    ]);
+            if (! empty($record['shoe_size']) && $shoeItems->isNotEmpty()) {
+                $rawSepatu = trim((string) $record['shoe_size']);
+                $normalizedSepatu = $sepatuCodeMap[Str::upper($rawSepatu)] ?? $rawSepatu;
 
-                    continue;
+                foreach ($shoeItems as $shoeItem) {
+                    $key = $profileId.'-'.$shoeItem->id;
+                    if (isset($seen[$key])) {
+                        continue;
+                    }
+                    $seen[$key] = true;
+                    $sizeRows[] = [
+                        'size_profile_id' => $profileId,
+                        'item_id' => $shoeItem->id,
+                        'size' => $normalizedSepatu,
+                        'change_count' => 0,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
                 }
-
-                $key = $profileId.'-'.$pair['item']->id;
-
-                if (isset($seen[$key])) {
-                    continue;
-                }
-
-                $seen[$key] = true;
-                $sizeRows[] = [
-                    'size_profile_id' => $profileId,
-                    'item_id' => $pair['item']->id,
-                    'size' => $pair['size'],
-                    'change_count' => 0,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ];
             }
         }
 
@@ -244,7 +327,7 @@ class StudentImport implements ToCollection, WithMultipleSheets
     public function sheets(): array
     {
         return [
-            0 => new class($this) implements ToCollection
+            0 => new class($this) extends StringValueBinder implements ToCollection, WithCustomValueBinder
             {
                 public function __construct(private StudentImport $parent) {}
 
@@ -401,8 +484,10 @@ class StudentImport implements ToCollection, WithMultipleSheets
             'ISI DATA',
             'URUTAN KOLOM',
             'NIM',
+            'FULL NAME',
             'CONTOH FORMAT',
             'CONTOH',
+            'EXAMPLE',
         ]);
     }
 

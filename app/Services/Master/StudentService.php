@@ -2,14 +2,19 @@
 
 namespace App\Services\Master;
 
+use App\Models\DistributionTransaction;
 use App\Models\EligibilityRecord;
+use App\Models\Entitlement;
 use App\Models\Student;
+use App\Models\StudentSemesterHistory;
 use App\Models\StudyProgram;
 use App\Models\User;
 use App\Services\CacheKeyRegistry;
+use App\Services\EntitlementService;
 use App\Services\Finance\EligibilityService;
 use App\Services\NotificationService;
 use App\Services\StudentSizeService;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -20,24 +25,34 @@ class StudentService
     {
         $bajuSize = $data['baju_size'] ?? null;
         $sepatuSize = $data['sepatu_size'] ?? null;
-        unset($data['baju_size'], $data['sepatu_size']);
+        $isEligible = array_key_exists('is_eligible', $data) && $data['is_eligible'] !== null && $data['is_eligible'] !== ''
+            ? (bool) $data['is_eligible']
+            : true;
+        $eligibilityPeriod = $data['eligibility_period'] ?? null;
+        unset($data['baju_size'], $data['sepatu_size'], $data['is_eligible'], $data['eligibility_period']);
 
         if (empty($data['generation_id']) && ! empty($data['nim'])) {
             $data['generation_id'] = app(GenerationResolverService::class)
                 ->resolveFromNim($data['nim'])?->id;
         }
 
-        $student = Student::create($data);
+        return DB::transaction(function () use ($data, $bajuSize, $sepatuSize, $isEligible, $eligibilityPeriod) {
+            $student = Student::create($data);
 
-        $this->refreshEntitlementCode($student);
+            $this->refreshEntitlementCode($student);
 
-        if (filled($bajuSize) || filled($sepatuSize)) {
-            app(StudentSizeService::class)->saveInitialSizes($student, $bajuSize, $sepatuSize);
-        }
+            $period = app(EligibilityService::class)->resolveWritePeriod($eligibilityPeriod);
+            $this->setEligibilityStatus($student, $isEligible, $period);
+            $this->recordInitialSemesterHistory($student, $period);
 
-        CacheKeyRegistry::forgetStudentCounts();
+            if (filled($bajuSize) || filled($sepatuSize)) {
+                app(StudentSizeService::class)->saveInitialSizes($student, $bajuSize, $sepatuSize);
+            }
 
-        return $student;
+            CacheKeyRegistry::forgetStudentCounts();
+
+            return $student;
+        });
     }
 
     public function update(Student $student, array $data): Student
@@ -45,7 +60,10 @@ class StudentService
         return DB::transaction(function () use ($student, $data) {
             $bajuSize = $data['baju_size'] ?? null;
             $sepatuSize = $data['sepatu_size'] ?? null;
-            unset($data['baju_size'], $data['sepatu_size']);
+            $hasEligibilityInput = array_key_exists('is_eligible', $data) && $data['is_eligible'] !== null && $data['is_eligible'] !== '';
+            $isEligible = $hasEligibilityInput ? (bool) $data['is_eligible'] : null;
+            $eligibilityPeriod = $data['eligibility_period'] ?? null;
+            unset($data['baju_size'], $data['sepatu_size'], $data['is_eligible'], $data['eligibility_period']);
 
             if (empty($data['generation_id']) && ! empty($data['nim'])) {
                 $data['generation_id'] = app(GenerationResolverService::class)
@@ -96,6 +114,11 @@ class StudentService
                 || isset($data['study_program_id'])
             ) {
                 $this->refreshEntitlementCode($student);
+            }
+
+            if ($isEligible !== null) {
+                $this->setEligibilityStatus($student, $isEligible, $eligibilityPeriod);
+                $this->recordInitialSemesterHistory($student, $eligibilityPeriod);
             }
 
             return $student;
@@ -216,7 +239,7 @@ class StudentService
     public function promoteStudents(array $ids, ?int $newGenerationId = null, ?int $newStudyProgramId = null, ?string $newPeriod = null): int
     {
         return DB::transaction(function () use ($ids, $newGenerationId, $newStudyProgramId, $newPeriod) {
-            $students = Student::with('studyProgram.faculty')
+            $students = Student::with(['studyProgram.faculty', 'eligibilities', 'semesterHistories'])
                 ->whereIn('id', $ids)
                 ->lockForUpdate()
                 ->get();
@@ -225,9 +248,15 @@ class StudentService
                 ? StudyProgram::with('faculty')->find($newStudyProgramId)
                 : null;
 
+            $eligibilityService = app(EligibilityService::class);
+            $fallbackCurrentPeriod = $eligibilityService->defaultPeriod() ?? $eligibilityService->resolveWritePeriod();
+            $promotedBy = auth()->id();
+
             $groups = [];
             $entitlementCodes = [];
             $nullEntitlementIds = [];
+            $previousHistoryRows = [];
+            $promotedHistoryRows = [];
             $promotedForEligibility = [];
             $count = 0;
 
@@ -280,8 +309,25 @@ class StudentService
                     ],
                 };
 
-                $oldLevel = (string) $student->student_level;
+                $oldLevel = (string) ($student->student_level ?: 'Y1S1');
                 $oldStudyProgramId = $student->study_program_id;
+                $oldGenerationId = $student->generation_id;
+                $oldEntitlementCode = $student->entitlement_code ?: Student::generateEntitlementCode($student);
+                $oldPeriod = $this->resolveStudentLevelPeriod($student, $oldLevel, $fallbackCurrentPeriod);
+
+                $previousHistoryRows[] = [
+                    'student_id' => $student->id,
+                    'student_level' => $oldLevel,
+                    'period' => $oldPeriod,
+                    'study_program_id' => $oldStudyProgramId,
+                    'generation_id' => $oldGenerationId,
+                    'entitlement_code' => $oldEntitlementCode,
+                    'promoted_from_level' => null,
+                    'promoted_at' => $student->created_at ?? now(),
+                    'promoted_by' => null,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
 
                 $student->student_level = $next['student_level'];
                 $student->current_semester = $next['current_semester'];
@@ -316,19 +362,40 @@ class StudentService
                     || $oldLevel !== $student->student_level
                     || $oldStudyProgramId !== $student->study_program_id;
 
-                if ($shouldRefresh) {
-                    $code = Student::generateEntitlementCode($student);
+                $computedCode = $shouldRefresh
+                    ? Student::generateEntitlementCode($student)
+                    : $oldEntitlementCode;
 
-                    if ($code === null) {
+                if ($shouldRefresh) {
+                    if ($computedCode === null) {
                         $nullEntitlementIds[] = $student->id;
                     } else {
-                        $entitlementCodes[$code][] = $student->id;
+                        $entitlementCodes[$computedCode][] = $student->id;
                     }
                 }
+
+                $targetPeriod = filled($newPeriod)
+                    ? trim((string) $newPeriod)
+                    : $eligibilityService->resolveNextPeriod($oldPeriod);
+
+                $promotedHistoryRows[] = [
+                    'student_id' => $student->id,
+                    'student_level' => $next['student_level'],
+                    'period' => $targetPeriod,
+                    'study_program_id' => $student->study_program_id,
+                    'generation_id' => $student->generation_id,
+                    'entitlement_code' => $computedCode,
+                    'promoted_from_level' => $oldLevel,
+                    'promoted_at' => now(),
+                    'promoted_by' => $promotedBy,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ];
 
                 if ($next['student_level'] !== 'graduated') {
                     $promotedForEligibility[] = [
                         'student_id' => $student->id,
+                        'period' => $targetPeriod,
                         'student_level' => $next['student_level'],
                     ];
                 }
@@ -367,17 +434,27 @@ class StudentService
                 ]);
             }
 
-            // Poin 2 & Poin 18: Insert NEW eligibility record (Unpaid / Not Eligible) for new semester/SY
-            // without overwriting historical paid records from previous periods.
-            if ($promotedForEligibility !== []) {
-                $periodKey = app(EligibilityService::class)->resolveWritePeriod($newPeriod);
+            if ($previousHistoryRows !== []) {
+                StudentSemesterHistory::insertOrIgnore($previousHistoryRows);
+            }
 
+            if ($promotedHistoryRows !== []) {
+                StudentSemesterHistory::upsert(
+                    $promotedHistoryRows,
+                    ['student_id', 'student_level', 'period'],
+                    ['study_program_id', 'generation_id', 'entitlement_code', 'promoted_from_level', 'promoted_at', 'promoted_by', 'updated_at']
+                );
+            }
+
+            // Setiap promote otomatis set status Unpaid / Not Eligible pada periode target
+            // tanpa menimpa riwayat Paid dari periode lama.
+            if ($promotedForEligibility !== []) {
                 $eligibilityRows = [];
 
                 foreach ($promotedForEligibility as $entry) {
                     $eligibilityRows[] = [
                         'student_id' => $entry['student_id'],
-                        'period' => $periodKey,
+                        'period' => $entry['period'],
                         'student_level' => $entry['student_level'],
                         'is_eligible' => false,
                         'payment_status' => 'Unpaid',
@@ -436,5 +513,452 @@ class StudentService
         $code = Student::generateEntitlementCode($student);
 
         $student->update(['entitlement_code' => $code]);
+    }
+
+    /**
+     * Set or update eligibility status for a student on the target SY period.
+     */
+    public function setEligibilityStatus(Student $student, bool $isEligible, ?string $period = null): EligibilityRecord
+    {
+        $targetPeriod = app(EligibilityService::class)->resolveWritePeriod($period);
+
+        return EligibilityRecord::updateOrCreate(
+            [
+                'student_id' => $student->id,
+                'period' => $targetPeriod,
+            ],
+            [
+                'student_level' => $student->student_level,
+                'is_eligible' => $isEligible,
+                'payment_status' => $isEligible ? 'Paid' : 'Unpaid',
+            ]
+        );
+    }
+
+    /**
+     * Ensure the student's initial semester is recorded in semester history.
+     */
+    public function recordInitialSemesterHistory(Student $student, ?string $period = null): void
+    {
+        $student->loadMissing('studyProgram.faculty');
+        $resolvedPeriod = app(EligibilityService::class)->resolveWritePeriod($period);
+        $level = (string) ($student->student_level ?: 'Y1S1');
+        $code = $student->entitlement_code ?: Student::generateEntitlementCode($student);
+
+        StudentSemesterHistory::firstOrCreate(
+            [
+                'student_id' => $student->id,
+                'student_level' => $level,
+                'period' => $resolvedPeriod,
+            ],
+            [
+                'study_program_id' => $student->study_program_id,
+                'generation_id' => $student->generation_id,
+                'entitlement_code' => $code,
+                'promoted_from_level' => null,
+                'promoted_at' => $student->created_at ?? now(),
+            ]
+        );
+    }
+
+    /**
+     * Build chronological per-semester history (entitled, taken, remaining items) for a student.
+     *
+     * @return Collection<int, array<string, mixed>>
+     */
+    public function getSemesterHistory(Student $student): Collection
+    {
+        $student->loadMissing([
+            'studyProgram.faculty',
+            'generation',
+            'semesterHistories.studyProgram.faculty',
+            'eligibilities',
+            'distributionTransactions' => fn ($q) => $q
+                ->whereIn('status', ['completed', 'partial'])
+                ->with(['items.item.category', 'schedule'])
+                ->orderBy('pickup_time')
+                ->orderBy('id'),
+        ]);
+
+        $entries = $this->collectSemesterEntries($student);
+        if ($entries->isEmpty()) {
+            return collect();
+        }
+
+        $preloadedEntitlements = app(EntitlementService::class)
+            ->preloadActiveEntitlements(['items.item.category']);
+
+        $assignedTx = $this->assignTransactionsToSemesters($entries, $student->distributionTransactions);
+
+        return $entries->map(function (array $entry, int $index) use ($student, $preloadedEntitlements, $assignedTx): array {
+            $transactions = $assignedTx[$index] ?? collect();
+            $eligibility = $this->resolveEligibilityForEntry($student, $entry['period'], $entry['student_level']);
+
+            $entitlement = $entry['student_level'] === 'graduated'
+                ? null
+                : $this->resolveEntitlementForEntry($student, $entry, $preloadedEntitlements);
+
+            $items = $this->buildSemesterItems($student, $entitlement, $transactions, $eligibility['is_eligible']);
+
+            return [
+                'student_level' => $entry['student_level'],
+                'period' => $entry['period'],
+                'entitlement_code' => $entitlement?->code ?? $entry['entitlement_code'],
+                'study_program_name' => $entry['study_program']?->name ?? $student->studyProgram?->name,
+                'promoted_from_level' => $entry['promoted_from_level'],
+                'promoted_at' => $entry['promoted_at'],
+                'is_current' => $entry['student_level'] === $student->student_level,
+                'eligibility_known' => $eligibility['known'],
+                'is_eligible' => $eligibility['is_eligible'],
+                'payment_status' => $eligibility['payment_status'],
+                'items' => $items,
+                'total_entitled' => $items->sum('entitled_qty'),
+                'total_taken' => $items->sum('taken_qty'),
+                'total_remaining' => $items->sum('remaining_qty'),
+            ];
+        })->values();
+    }
+
+    private function resolveStudentLevelPeriod(Student $student, string $level, string $fallbackPeriod): string
+    {
+        $history = $student->semesterHistories
+            ->where('student_level', $level)
+            ->sortByDesc('id')
+            ->first();
+
+        if ($history && filled($history->period)) {
+            return $history->period;
+        }
+
+        $matchingElig = $student->eligibilities
+            ->where('student_level', $level)
+            ->where('period', '!=', 'default')
+            ->sortByDesc('id')
+            ->first();
+
+        if ($matchingElig && filled($matchingElig->period)) {
+            return $matchingElig->period;
+        }
+
+        $latestElig = $student->eligibilities
+            ->where('period', '!=', 'default')
+            ->sortByDesc('id')
+            ->first();
+
+        return ($latestElig && filled($latestElig->period)) ? $latestElig->period : $fallbackPeriod;
+    }
+
+    /**
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function collectSemesterEntries(Student $student): Collection
+    {
+        $entries = collect();
+        $seen = [];
+
+        $addEntry = function (array $candidate) use (&$entries, &$seen): void {
+            $level = (string) ($candidate['student_level'] ?? '');
+            $period = trim((string) ($candidate['period'] ?? ''));
+            if ($level === '') {
+                return;
+            }
+
+            $key = $level.'|'.$period;
+            if (isset($seen[$key])) {
+                return;
+            }
+
+            // Avoid duplicating a blank-period fallback if the same level already has a named period
+            if ($period === '' && $entries->contains(fn (array $row): bool => $row['student_level'] === $level)) {
+                return;
+            }
+
+            $seen[$key] = true;
+            $entries->push($candidate + ['period' => $period]);
+        };
+
+        foreach ($student->semesterHistories as $history) {
+            $addEntry([
+                'student_level' => $history->student_level,
+                'period' => $history->period,
+                'study_program_id' => $history->study_program_id ?? $student->study_program_id,
+                'study_program' => $history->studyProgram ?? $student->studyProgram,
+                'generation_id' => $history->generation_id ?? $student->generation_id,
+                'entitlement_code' => $history->entitlement_code,
+                'promoted_from_level' => $history->promoted_from_level,
+                'promoted_at' => $history->promoted_at,
+            ]);
+        }
+
+        foreach ($student->eligibilities->where('period', '!=', 'default')->sortBy('id') as $elig) {
+            $level = $elig->student_level ?: $student->student_level;
+            $addEntry([
+                'student_level' => $level,
+                'period' => $elig->period,
+                'study_program_id' => $student->study_program_id,
+                'study_program' => $student->studyProgram,
+                'generation_id' => $student->generation_id,
+                'entitlement_code' => null,
+                'promoted_from_level' => null,
+                'promoted_at' => $elig->created_at,
+            ]);
+        }
+
+        foreach ($student->distributionTransactions as $tx) {
+            $level = $tx->student_level_at_distribution ?: $student->student_level;
+            $period = $tx->entitlement_period ?: '';
+            $addEntry([
+                'student_level' => $level,
+                'period' => $period,
+                'study_program_id' => $student->study_program_id,
+                'study_program' => $student->studyProgram,
+                'generation_id' => $student->generation_id,
+                'entitlement_code' => null,
+                'promoted_from_level' => null,
+                'promoted_at' => $tx->pickup_time ?? $tx->created_at,
+            ]);
+        }
+
+        $currentLevel = (string) ($student->student_level ?? '');
+        if ($currentLevel !== '' && ! $entries->contains(fn (array $row): bool => $row['student_level'] === $currentLevel)) {
+            $defaultPeriod = app(EligibilityService::class)->defaultPeriod() ?? '';
+            $addEntry([
+                'student_level' => $currentLevel,
+                'period' => $defaultPeriod,
+                'study_program_id' => $student->study_program_id,
+                'study_program' => $student->studyProgram,
+                'generation_id' => $student->generation_id,
+                'entitlement_code' => $student->entitlement_code,
+                'promoted_from_level' => null,
+                'promoted_at' => $student->created_at,
+            ]);
+        }
+
+        $order = [
+            'Y1S1' => 1, 'Y1S2' => 2, 'Y2S1' => 3, 'Y2S2' => 4,
+            'Y3S1' => 5, 'Y3S2' => 6, 'Y4S1' => 7, 'Y4S2' => 8,
+            'graduated' => 99,
+        ];
+
+        return $entries->sortBy(function (array $row) use ($order): string {
+            $rank = str_pad((string) ($order[$row['student_level']] ?? 50), 2, '0', STR_PAD_LEFT);
+
+            return $rank.'|'.$row['period'];
+        })->values();
+    }
+
+    /**
+     * @param  Collection<int, array<string, mixed>>  $entries
+     * @param  Collection<int, DistributionTransaction>  $transactions
+     * @return array<int, Collection<int, DistributionTransaction>>
+     */
+    private function assignTransactionsToSemesters(Collection $entries, Collection $transactions): array
+    {
+        $buckets = [];
+
+        foreach ($transactions as $tx) {
+            $txPeriod = trim((string) ($tx->entitlement_period ?? ''));
+            $txLevel = trim((string) ($tx->student_level_at_distribution ?? ''));
+
+            $matchedIndex = null;
+
+            if ($txPeriod !== '' && $txLevel !== '') {
+                $matchedIndex = $entries->search(
+                    fn (array $e): bool => $e['period'] === $txPeriod && $e['student_level'] === $txLevel
+                );
+            }
+
+            if ($matchedIndex === false || $matchedIndex === null) {
+                if ($txPeriod !== '') {
+                    $matchedIndex = $entries->search(fn (array $e): bool => $e['period'] === $txPeriod);
+                }
+            }
+
+            if ($matchedIndex === false || $matchedIndex === null) {
+                if ($txLevel !== '') {
+                    $matchedIndex = $entries->search(fn (array $e): bool => $e['student_level'] === $txLevel);
+                }
+            }
+
+            if ($matchedIndex === false || $matchedIndex === null) {
+                $matchedIndex = $entries->keys()->last();
+            }
+
+            if ($matchedIndex !== null && $matchedIndex !== false) {
+                $buckets[$matchedIndex] ??= collect();
+                $buckets[$matchedIndex]->push($tx);
+            }
+        }
+
+        return $buckets;
+    }
+
+    /**
+     * @return array{known: bool, is_eligible: bool, payment_status: string}
+     */
+    private function resolveEligibilityForEntry(Student $student, string $period, string $level): array
+    {
+        $record = null;
+
+        if ($period !== '') {
+            $record = $student->eligibilities->firstWhere('period', $period);
+        }
+
+        if (! $record) {
+            $record = $student->eligibilities
+                ->where('student_level', $level)
+                ->where('period', '!=', 'default')
+                ->sortByDesc('id')
+                ->first();
+        }
+
+        if (! $record) {
+            return [
+                'known' => false,
+                'is_eligible' => false,
+                'payment_status' => 'Belum Tercatat',
+            ];
+        }
+
+        return [
+            'known' => true,
+            'is_eligible' => (bool) $record->is_eligible,
+            'payment_status' => $record->payment_status ?: ($record->is_eligible ? 'Paid' : 'Unpaid'),
+        ];
+    }
+
+    private function resolveEntitlementForEntry(
+        Student $student,
+        array $entry,
+        Collection $preloadedEntitlements
+    ): ?Entitlement {
+        $probe = $student;
+
+        if ($entry['study_program_id'] !== $student->study_program_id
+            || $entry['generation_id'] !== $student->generation_id
+            || $entry['student_level'] !== $student->student_level
+        ) {
+            $probe = $student->replicate(['entitlement_code']);
+            $probe->study_program_id = $entry['study_program_id'];
+            $probe->generation_id = $entry['generation_id'];
+            $probe->student_level = $entry['student_level'];
+            $probe->setRelation('studyProgram', $entry['study_program'] ?? $student->studyProgram);
+            $probe->entitlement_code = $entry['entitlement_code'] ?? Student::generateEntitlementCode($probe);
+        }
+
+        return app(EntitlementService::class)
+            ->resolveFromPreloaded($preloadedEntitlements, $probe, $entry['student_level']);
+    }
+
+    /**
+     * @param  Collection<int, DistributionTransaction>  $transactions
+     * @return Collection<int, array<string, mixed>>
+     */
+    private function buildSemesterItems(
+        Student $student,
+        ?Entitlement $entitlement,
+        Collection $transactions,
+        bool $isEligible
+    ): Collection {
+        $takenByBaseCode = [];
+
+        foreach ($transactions as $tx) {
+            foreach ($tx->items as $distItem) {
+                $item = $distItem->item;
+                if (! $item) {
+                    continue;
+                }
+
+                $baseCode = $item->base_code ?? $item->code;
+                $takenByBaseCode[$baseCode] ??= [
+                    'item' => $item,
+                    'qty' => 0,
+                    'details' => [],
+                ];
+
+                $takenByBaseCode[$baseCode]['qty'] += (int) $distItem->quantity;
+                $takenByBaseCode[$baseCode]['details'][] = [
+                    'quantity' => (int) $distItem->quantity,
+                    'size' => $distItem->actual_size ?? $distItem->expected_size ?? '-',
+                    'date' => $tx->pickup_time?->format('d/m/Y H:i') ?? $tx->created_at?->format('d/m/Y H:i') ?? '-',
+                    'schedule' => $tx->schedule?->name ?? 'Klaim Tertunda / Langsung',
+                ];
+            }
+        }
+
+        $rows = collect();
+        $handledCodes = [];
+
+        if ($entitlement) {
+            foreach ($entitlement->items as $ei) {
+                $item = $ei->item;
+                if (! $item) {
+                    continue;
+                }
+
+                if ($student->gender && $item->gender && $item->gender !== 'U' && $student->gender !== $item->gender) {
+                    continue;
+                }
+
+                $baseCode = $item->base_code ?? $item->code;
+                $handledCodes[$baseCode] = true;
+
+                $entitledQty = (int) $ei->quantity;
+                $takenData = $takenByBaseCode[$baseCode] ?? null;
+                $takenQty = (int) ($takenData['qty'] ?? 0);
+                $remainingQty = max(0, $entitledQty - $takenQty);
+
+                if ($takenQty >= $entitledQty) {
+                    $status = 'Complete';
+                    $badgeType = 'success';
+                } elseif ($takenQty > 0) {
+                    $status = 'Partial';
+                    $badgeType = 'warning';
+                } elseif (! $isEligible) {
+                    $status = 'Belum Bayar';
+                    $badgeType = 'danger';
+                } else {
+                    $status = 'Belum Diambil';
+                    $badgeType = 'neutral';
+                }
+
+                $rows->push([
+                    'item' => $item,
+                    'item_id' => $item->id,
+                    'item_name' => $item->name,
+                    'base_code' => $baseCode,
+                    'entitled_qty' => $entitledQty,
+                    'taken_qty' => $takenQty,
+                    'remaining_qty' => $remainingQty,
+                    'details' => $takenData['details'] ?? [],
+                    'status' => $status,
+                    'badge_type' => $badgeType,
+                    'is_extra' => false,
+                ]);
+            }
+        }
+
+        foreach ($takenByBaseCode as $baseCode => $takenData) {
+            if (isset($handledCodes[$baseCode])) {
+                continue;
+            }
+
+            $item = $takenData['item'];
+            $rows->push([
+                'item' => $item,
+                'item_id' => $item->id,
+                'item_name' => $item->name,
+                'base_code' => $baseCode,
+                'entitled_qty' => 0,
+                'taken_qty' => (int) $takenData['qty'],
+                'remaining_qty' => 0,
+                'details' => $takenData['details'],
+                'status' => 'Complete',
+                'badge_type' => 'success',
+                'is_extra' => true,
+            ]);
+        }
+
+        return $rows->values();
     }
 }

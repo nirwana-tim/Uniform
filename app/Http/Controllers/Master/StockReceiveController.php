@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Master;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StockReceiveRequest;
+use App\Http\Requests\UpdateStockReceiveReferenceRequest;
 use App\Models\Item;
 use App\Models\StockReceive;
 use App\Models\Vendor;
@@ -123,6 +124,15 @@ class StockReceiveController extends Controller
         $stockReceive->load(['vendor', 'items.item', 'items.variant']);
 
         return view('inventory.stock-receive.show', compact('stockReceive'));
+    }
+
+    public function updateReference(UpdateStockReceiveReferenceRequest $request, StockReceive $stockReceive): RedirectResponse
+    {
+        $this->stockService->updateReferenceNumber($stockReceive, $request->validated('reference_number'));
+
+        return redirect()
+            ->route('inventory.stock-receive.show', $stockReceive)
+            ->with('success', 'Reference No. penerimaan barang berhasil diperbarui.');
     }
 
     public function destroy(StockReceive $stockReceive): RedirectResponse
