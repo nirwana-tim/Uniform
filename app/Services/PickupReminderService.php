@@ -44,7 +44,7 @@ class PickupReminderService
         ?string $search = null
     ): Collection {
         $records = EligibilityRecord::query()
-            ->with(['student' => fn ($q) => $q->with(['studyProgram.faculty', 'generation', 'sizeProfile'])])
+            ->with(['student' => fn ($q) => $q->with(['studyProgram.faculty', 'generation', 'sizeProfile', 'semesterHistories.studyProgram.faculty'])])
             ->where('is_eligible', true)
             ->when(filled($period), fn ($q) => $q->where('period', $period))
             ->whereHas('student', function ($q) use ($studyProgramId, $generationId, $search) {
@@ -110,8 +110,32 @@ class PickupReminderService
                 continue;
             }
 
-            $originLevel = $record->student_level ?: $student->student_level;
-            $entitlement = $this->entitlementService->resolveFromPreloaded($preloadedEntitlements, $student, $originLevel);
+            $originLevel = $record->student_level ?: (
+                $student->semesterHistories
+                    ->where('period', $record->period)
+                    ->sortByDesc('id')
+                    ->first()?->student_level
+                ?? $student->student_level
+            );
+
+            $historyMatch = $student->semesterHistories
+                ->first(fn ($h) => $h->student_level === $originLevel && $h->period === $record->period)
+                ?? $student->semesterHistories->where('student_level', $originLevel)->sortByDesc('id')->first();
+
+            $probeStudent = $student;
+            if ($historyMatch && ($historyMatch->study_program_id !== $student->study_program_id
+                || $historyMatch->generation_id !== $student->generation_id
+                || $originLevel !== $student->student_level)
+            ) {
+                $probeStudent = $student->replicate(['entitlement_code']);
+                $probeStudent->study_program_id = $historyMatch->study_program_id ?? $student->study_program_id;
+                $probeStudent->generation_id = $historyMatch->generation_id ?? $student->generation_id;
+                $probeStudent->student_level = $originLevel;
+                $probeStudent->setRelation('studyProgram', $historyMatch->studyProgram ?? $student->studyProgram);
+                $probeStudent->entitlement_code = $historyMatch->entitlement_code ?: Student::generateEntitlementCode($probeStudent);
+            }
+
+            $entitlement = $this->entitlementService->resolveFromPreloaded($preloadedEntitlements, $probeStudent, $originLevel);
 
             if (! $entitlement || $entitlement->items->isEmpty()) {
                 continue;
@@ -123,10 +147,15 @@ class PickupReminderService
                 }
 
                 if ($record->period !== 'default' && filled($row->entitlement_period)) {
-                    return $row->entitlement_period === $record->period;
+                    if ($row->entitlement_period !== $record->period) {
+                        return false;
+                    }
+
+                    return $row->student_level_at_distribution === null
+                        || $row->student_level_at_distribution === $originLevel;
                 }
 
-                return $row->student_level_at_distribution === null || $row->student_level_at_distribution === $originLevel;
+                return $row->student_level_at_distribution === $originLevel;
             });
 
             $takenByBaseCode = $studentTaken->whereNotNull('base_code')

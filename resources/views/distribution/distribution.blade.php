@@ -77,111 +77,160 @@
                         @endphp
                         <div class="bg-white rounded-lg border border-amber-200 p-4 mb-4 last:mb-0">
                             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                                <div>
+                                <div class="flex flex-wrap items-center gap-2">
                                     <span class="text-sm font-semibold text-gray-900">Periode Asal: {{ $claim['period'] }}</span>
-                                    <span class="ml-2 text-xs text-gray-500">Tingkat: {{ $claim['student_level'] }}</span>
+                                    <span class="text-xs text-gray-500">Tingkat: {{ $claim['student_level'] }}</span>
+                                    @if(! $claimScheduleId)
+                                        <x-badge type="info">Klaim Langsung (Tanpa Jadwal)</x-badge>
+                                    @elseif(! $activeSchedule && $claim['schedule'])
+                                        <x-badge type="neutral">Jadwal Asal: {{ $claim['schedule']->name }}</x-badge>
+                                    @endif
                                 </div>
                                 <x-badge type="success">Eligible (Paid)</x-badge>
                             </div>
 
-                            @if($claimScheduleId)
-                                <form action="{{ route('distribution.process') }}" method="POST" class="backlog-form">
-                                    @csrf
-                                    <input type="hidden" name="student_id" value="{{ $student->id }}">
+                            <form action="{{ route('distribution.process') }}" method="POST" class="backlog-form">
+                                @csrf
+                                <input type="hidden" name="student_id" value="{{ $student->id }}">
+                                @if($claimScheduleId)
                                     <input type="hidden" name="schedule_id" value="{{ $claimScheduleId }}">
-                                    <input type="hidden" name="claim_period" value="{{ $claim['period'] }}">
-                                    <input type="hidden" name="claim_level" value="{{ $claim['student_level'] }}">
+                                @endif
+                                <input type="hidden" name="claim_period" value="{{ $claim['period'] }}">
+                                <input type="hidden" name="claim_level" value="{{ $claim['student_level'] }}">
 
-                                    <div class="overflow-x-auto">
-                                        <table class="min-w-full divide-y divide-gray-200 text-sm">
-                                            <thead class="bg-gray-50">
-                                                <tr>
-                                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Pilih</th>
-                                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Barang</th>
-                                                    <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Harga Buku (Rp)</th>
-                                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Ukuran</th>
-                                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Sisa Hak</th>
-                                                    <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Stok</th>
+                                <div class="overflow-x-auto">
+                                    <table class="min-w-full divide-y divide-gray-200 text-sm">
+                                        <thead class="bg-gray-50">
+                                            <tr>
+                                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Pilih</th>
+                                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Barang</th>
+                                                <th class="px-4 py-2 text-right text-xs font-medium text-gray-500 uppercase">Harga Buku (Rp)</th>
+                                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Ukuran</th>
+                                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Sisa Hak</th>
+                                                <th class="px-4 py-2 text-left text-xs font-medium text-gray-500 uppercase">Stok</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-gray-200">
+                                            @foreach($claim['pending_items'] as $pIdx => $pending)
+                                                @php
+                                                    $pItem = $pending['item'];
+                                                    $pBase = $pending['base_code'];
+                                                    $pVariants = $variantOptions[$pBase] ?? $pItem->variants ?? collect();
+                                                    $defaultSize = $studentSizes[$pBase]['size'] ?? ($pVariants->first()?->size ?? 'ALL');
+                                                    $pStockMap = $stockInfo[$pBase] ?? [];
+                                                    $pStock = (int) ($pStockMap[$defaultSize] ?? 0);
+                                                    $pTotalStock = (int) array_sum($pStockMap);
+                                                    $pOutOfStock = $pStock <= 0;
+                                                    $pPrice = (float) ($itemPrices[$pItem->id] ?? $pItem->selling_price ?? 0);
+                                                    $rowKey = $claimIdx.'-'.$pIdx;
+                                                @endphp
+                                                <tr data-backlog-row="{{ $rowKey }}" class="{{ $pTotalStock <= 0 ? 'bg-gray-50 opacity-60' : '' }}">
+                                                    <td class="px-4 py-2.5">
+                                                        <input type="checkbox"
+                                                            name="items[{{ $pIdx }}][item_id]"
+                                                            value="{{ $pItem->id }}"
+                                                            {{ $pOutOfStock ? 'disabled' : 'checked' }}
+                                                            data-row-key="{{ $rowKey }}"
+                                                            data-total-stock="{{ $pTotalStock }}"
+                                                            class="backlog-check rounded border-gray-300 text-primary-600 focus:ring-primary-500 disabled:opacity-40">
+                                                        <input type="hidden" name="items[{{ $pIdx }}][base_code]" value="{{ $pBase }}" class="backlog-field" data-row-key="{{ $rowKey }}">
+                                                        <input type="hidden" name="items[{{ $pIdx }}][expected_size]" value="{{ $defaultSize }}" class="backlog-field" data-row-key="{{ $rowKey }}">
+                                                    </td>
+                                                    <td class="px-4 py-2.5 font-medium text-gray-900">
+                                                        <div>{{ $pItem->name }} <span class="text-xs font-mono text-gray-400">({{ $pItem->code }})</span></div>
+                                                        @if($pTotalStock <= 0)
+                                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-700 mt-1">Out of Stock</span>
+                                                        @endif
+                                                    </td>
+                                                    <td class="px-4 py-2.5 text-right tabular-nums text-gray-700">
+                                                        Rp {{ number_format($pPrice, 0, ',', '.') }}
+                                                    </td>
+                                                    <td class="px-4 py-2.5">
+                                                        <select name="items[{{ $pIdx }}][actual_size]"
+                                                            class="backlog-size backlog-size-field border-gray-300 rounded-md text-xs focus:border-primary-500 focus:ring-primary-500"
+                                                            data-row-key="{{ $rowKey }}"
+                                                            data-variant-stocks='@json($pStockMap)'
+                                                            {{ $pTotalStock <= 0 ? 'disabled' : '' }}>
+                                                            @forelse($pVariants as $v)
+                                                                <option value="{{ $v->size }}" @selected($defaultSize == $v->size)>{{ $v->size_label ?? $v->size }}</option>
+                                                            @empty
+                                                                <option value="{{ $defaultSize }}">{{ $defaultSize }}</option>
+                                                            @endforelse
+                                                        </select>
+                                                    </td>
+                                                    <td class="px-4 py-2.5">
+                                                        <input type="number"
+                                                            name="items[{{ $pIdx }}][quantity]"
+                                                            value="{{ min($pending['remaining_qty'], max(1, $pStock)) }}"
+                                                            min="1"
+                                                            max="{{ max(1, min($pending['remaining_qty'], max(1, $pStock))) }}"
+                                                            data-remaining-max="{{ $pending['remaining_qty'] }}"
+                                                            data-row-key="{{ $rowKey }}"
+                                                            class="backlog-qty backlog-field w-16 border-gray-300 rounded-md text-xs focus:border-primary-500 focus:ring-primary-500">
+                                                        <span class="text-xs text-gray-500 ml-1">/ {{ $pending['entitled_qty'] }}</span>
+                                                    </td>
+                                                    <td class="px-4 py-2.5 whitespace-nowrap">
+                                                        <span class="text-xs font-medium {{ $pStock > 0 ? 'text-green-600' : 'text-red-600' }}"
+                                                              data-backlog-stock-display="{{ $rowKey }}">
+                                                            {{ $pStock }} pcs
+                                                        </span>
+                                                    </td>
                                                 </tr>
-                                            </thead>
-                                            <tbody class="divide-y divide-gray-200">
-                                                @foreach($claim['pending_items'] as $pIdx => $pending)
-                                                    @php
-                                                        $pItem = $pending['item'];
-                                                        $pBase = $pending['base_code'];
-                                                        $pVariants = $variantOptions[$pBase] ?? $pItem->variants ?? collect();
-                                                        $defaultSize = $studentSizes[$pBase]['size'] ?? ($pVariants->first()?->size ?? 'ALL');
-                                                        $pStockMap = $stockInfo[$pBase] ?? [];
-                                                        $pStock = (int) ($pStockMap[$defaultSize] ?? 0);
-                                                        $pPrice = (float) ($itemPrices[$pItem->id] ?? $pItem->selling_price ?? 0);
-                                                        $rowKey = $claimIdx.'-'.$pIdx;
-                                                    @endphp
-                                                    <tr data-backlog-row="{{ $rowKey }}">
-                                                        <td class="px-4 py-2.5">
-                                                            <input type="checkbox"
-                                                                name="items[{{ $pIdx }}][item_id]"
-                                                                value="{{ $pItem->id }}"
-                                                                checked
-                                                                data-row-key="{{ $rowKey }}"
-                                                                class="backlog-check rounded border-gray-300 text-primary-600 focus:ring-primary-500">
-                                                            <input type="hidden" name="items[{{ $pIdx }}][base_code]" value="{{ $pBase }}" class="backlog-field" data-row-key="{{ $rowKey }}">
-                                                            <input type="hidden" name="items[{{ $pIdx }}][expected_size]" value="{{ $defaultSize }}" class="backlog-field" data-row-key="{{ $rowKey }}">
-                                                        </td>
-                                                        <td class="px-4 py-2.5 font-medium text-gray-900">
-                                                            {{ $pItem->name }}
-                                                            <span class="text-xs font-mono text-gray-400">({{ $pItem->code }})</span>
-                                                        </td>
-                                                        <td class="px-4 py-2.5 text-right tabular-nums text-gray-700">
-                                                            Rp {{ number_format($pPrice, 0, ',', '.') }}
-                                                        </td>
-                                                        <td class="px-4 py-2.5">
-                                                            <select name="items[{{ $pIdx }}][actual_size]"
-                                                                class="backlog-size backlog-field border-gray-300 rounded-md text-xs focus:border-primary-500 focus:ring-primary-500"
-                                                                data-row-key="{{ $rowKey }}"
-                                                                data-variant-stocks='@json($pStockMap)'>
-                                                                @forelse($pVariants as $v)
-                                                                    <option value="{{ $v->size }}" @selected($defaultSize == $v->size)>{{ $v->size_label ?? $v->size }}</option>
-                                                                @empty
-                                                                    <option value="{{ $defaultSize }}">{{ $defaultSize }}</option>
-                                                                @endforelse
-                                                            </select>
-                                                        </td>
-                                                        <td class="px-4 py-2.5">
-                                                            <input type="number"
-                                                                name="items[{{ $pIdx }}][quantity]"
-                                                                value="{{ $pending['remaining_qty'] }}"
-                                                                min="1"
-                                                                max="{{ $pending['remaining_qty'] }}"
-                                                                data-remaining-max="{{ $pending['remaining_qty'] }}"
-                                                                data-row-key="{{ $rowKey }}"
-                                                                class="backlog-qty backlog-field w-16 border-gray-300 rounded-md text-xs focus:border-primary-500 focus:ring-primary-500">
-                                                            <span class="text-xs text-gray-500 ml-1">/ {{ $pending['entitled_qty'] }}</span>
-                                                        </td>
-                                                        <td class="px-4 py-2.5 whitespace-nowrap">
-                                                            <span class="text-xs font-medium {{ $pStock > 0 ? 'text-green-600' : 'text-red-600' }}"
-                                                                  data-backlog-stock-display="{{ $rowKey }}">
-                                                                {{ $pStock }} pcs
-                                                            </span>
-                                                        </td>
-                                                    </tr>
-                                                @endforeach
-                                            </tbody>
-                                        </table>
-                                    </div>
-
-                                    <div class="mt-3 flex justify-end">
-                                        <button type="submit" class="backlog-submit inline-flex items-center px-4 py-2 bg-primary-700 hover:bg-primary-800 text-white rounded-lg text-xs font-semibold uppercase tracking-wider transition disabled:opacity-50 disabled:cursor-not-allowed">
-                                            Serahkan Hak Tertunda ({{ $claim['period'] }})
-                                        </button>
-                                    </div>
-                                </form>
-                            @else
-                                <div class="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
-                                    Belum ditemukan jadwal distribusi untuk periode asal <strong>{{ $claim['period'] }}</strong>. Buat atau pilih jadwal distribusi aktif terlebih dahulu agar penyerahan hak tertunda dapat dicatat.
+                                            @endforeach
+                                        </tbody>
+                                    </table>
                                 </div>
-                            @endif
+
+                                <div class="mt-3 flex justify-end">
+                                    <button type="submit" class="backlog-submit inline-flex items-center px-4 py-2 bg-primary-700 hover:bg-primary-800 text-white rounded-lg text-xs font-semibold uppercase tracking-wider transition disabled:opacity-50 disabled:cursor-not-allowed">
+                                        Serahkan Hak Tertunda ({{ $claim['period'] }})
+                                    </button>
+                                </div>
+                            </form>
                         </div>
                     @endforeach
+                </div>
+            @endif
+
+            @if(isset($semesterHistories) && $semesterHistories->isNotEmpty())
+                <div class="bg-white rounded-xl border border-gray-200 shadow-sm mb-6 p-5">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h3 class="text-sm font-semibold text-gray-900">Riwayat Hak &amp; Status Pengambilan Per Semester</h3>
+                            <p class="text-xs text-gray-500">Ringkasan dinamis seluruh semester mahasiswa (hak, sudah diambil, sisa, serta status pembayaran).</p>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                        @foreach($semesterHistories->reverse() as $sem)
+                            <div class="rounded-lg border {{ $sem['is_current'] ? 'border-primary-200 bg-primary-50/20' : 'border-gray-200 bg-gray-50/50' }} p-3 text-xs">
+                                <div class="flex items-center justify-between gap-2 mb-1.5">
+                                    <span class="font-semibold text-gray-900">{{ $sem['student_level'] }} {{ filled($sem['period']) ? '· '.$sem['period'] : '' }}</span>
+                                    @if($sem['is_eligible'])
+                                        <x-badge type="success">Paid</x-badge>
+                                    @elseif($sem['eligibility_known'])
+                                        <x-badge type="danger">Unpaid</x-badge>
+                                    @else
+                                        <x-badge type="neutral">Belum Diatur</x-badge>
+                                    @endif
+                                </div>
+                                @if($sem['student_level'] === 'graduated')
+                                    <p class="text-gray-500">Status: Lulus (Graduated)</p>
+                                @else
+                                    <p class="text-gray-600">
+                                        Diambil: <strong class="text-green-700">{{ $sem['total_taken'] }}</strong> / {{ $sem['total_entitled'] }} pcs
+                                        @if($sem['total_remaining'] > 0)
+                                            &middot; Sisa: <strong class="{{ $sem['is_eligible'] ? 'text-amber-700' : 'text-red-600' }}">{{ $sem['total_remaining'] }} pcs</strong>
+                                        @else
+                                            &middot; <span class="text-green-700 font-medium">Lengkap</span>
+                                        @endif
+                                    </p>
+                                    @if(! $sem['is_eligible'] && $sem['total_remaining'] > 0)
+                                        <p class="text-[11px] text-red-600 mt-1">Periode ini masih Unpaid. Lunaskan di menu Eligibility agar sisa item dapat diserahkan.</p>
+                                    @endif
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
                 </div>
             @endif
 
@@ -495,11 +544,30 @@
 
                 function updateBacklogSubmitState() {
                     if (!bSubmit) return;
-                    const anyChecked = Array.from(bChecks).some(cb => cb.checked);
+                    const anyChecked = Array.from(bChecks).some(cb => cb.checked && !cb.disabled);
                     bSubmit.disabled = !anyChecked;
                 }
 
+                function syncRowEnabled(cb) {
+                    const rowKey = cb.dataset.rowKey;
+                    const rowFields = backlogForm.querySelectorAll(`.backlog-field[data-row-key="${rowKey}"]`);
+                    const sizeSelect = backlogForm.querySelector(`.backlog-size[data-row-key="${rowKey}"]`);
+                    const active = cb.checked && !cb.disabled;
+
+                    rowFields.forEach(function (el) {
+                        el.disabled = !active;
+                    });
+                    if (sizeSelect) {
+                        const totalStock = parseInt(cb.dataset.totalStock || '0', 10);
+                        sizeSelect.disabled = totalStock <= 0;
+                        if (active) {
+                            sizeSelect.disabled = false;
+                        }
+                    }
+                }
+
                 function syncBacklogRowStock(rowKey) {
+                    const cb = backlogForm.querySelector(`.backlog-check[data-row-key="${rowKey}"]`);
                     const sizeSelect = backlogForm.querySelector(`.backlog-size[data-row-key="${rowKey}"]`);
                     const qtyInput = backlogForm.querySelector(`.backlog-qty[data-row-key="${rowKey}"]`);
                     const stockBadge = backlogForm.querySelector(`[data-backlog-stock-display="${rowKey}"]`);
@@ -516,30 +584,39 @@
                         ? parseInt(stockMap[selectedSize] || '0', 10)
                         : 0;
 
+                    if (cb) {
+                        if (resolvedStock <= 0) {
+                            cb.checked = false;
+                            cb.disabled = true;
+                        } else {
+                            cb.disabled = false;
+                            cb.checked = true;
+                        }
+                        syncRowEnabled(cb);
+                    }
+
                     if (qtyInput) {
                         const remainingMax = parseInt(qtyInput.dataset.remainingMax || '1', 10);
-                        qtyInput.max = String(Math.max(1, Math.min(remainingMax, Math.max(1, resolvedStock))));
+                        const allowedMax = Math.max(1, Math.min(remainingMax, Math.max(1, resolvedStock)));
+                        qtyInput.max = String(allowedMax);
+                        if (parseInt(qtyInput.value || '1', 10) > allowedMax) {
+                            qtyInput.value = String(allowedMax);
+                        }
                     }
                     if (stockBadge) {
                         stockBadge.textContent = `${resolvedStock} pcs`;
                         stockBadge.classList.toggle('text-green-600', resolvedStock > 0);
                         stockBadge.classList.toggle('text-red-600', resolvedStock <= 0);
                     }
+                    updateBacklogSubmitState();
                 }
 
                 bChecks.forEach(function (cb) {
                     const rowKey = cb.dataset.rowKey;
-                    const rowFields = backlogForm.querySelectorAll(`.backlog-field[data-row-key="${rowKey}"]`);
                     const sizeSelect = backlogForm.querySelector(`.backlog-size[data-row-key="${rowKey}"]`);
 
-                    function syncRowEnabled() {
-                        rowFields.forEach(function (el) {
-                            el.disabled = !cb.checked;
-                        });
-                    }
-
                     cb.addEventListener('change', function () {
-                        syncRowEnabled();
+                        syncRowEnabled(cb);
                         updateBacklogSubmitState();
                     });
 
@@ -549,7 +626,7 @@
                         });
                     }
 
-                    syncRowEnabled();
+                    syncRowEnabled(cb);
                 });
 
                 updateBacklogSubmitState();

@@ -128,22 +128,38 @@ class Student extends Model
         return $this->hasMany(EligibilityRecord::class);
     }
 
-    public function eligibilityForPeriod(?string $period): ?EligibilityRecord
+    public function eligibilityForPeriod(?string $period, ?string $studentLevel = null): ?EligibilityRecord
     {
         if (! filled($period)) {
             return $this->eligibilityRecords()->first();
         }
 
         if ($this->relationLoaded('eligibilities')) {
+            if (filled($studentLevel)) {
+                return $this->eligibilities->first(
+                    fn (EligibilityRecord $record): bool => $record->period === $period && $record->student_level === $studentLevel
+                ) ?? $this->eligibilities->first(
+                    fn (EligibilityRecord $record): bool => $record->period === $period && $record->student_level === null
+                );
+            }
+
             return $this->eligibilities->firstWhere('period', $period);
+        }
+
+        if (filled($studentLevel)) {
+            return $this->eligibilities()
+                ->where('period', $period)
+                ->where(fn ($q) => $q->where('student_level', $studentLevel)->orWhereNull('student_level'))
+                ->orderByRaw('CASE WHEN student_level = ? THEN 0 ELSE 1 END', [$studentLevel])
+                ->first();
         }
 
         return $this->eligibilities()->where('period', $period)->first();
     }
 
-    public function isEligibleForPeriod(?string $period): bool
+    public function isEligibleForPeriod(?string $period, ?string $studentLevel = null): bool
     {
-        $record = $this->eligibilityForPeriod($period);
+        $record = $this->eligibilityForPeriod($period, $studentLevel);
 
         return (bool) ($record?->is_eligible ?? false);
     }

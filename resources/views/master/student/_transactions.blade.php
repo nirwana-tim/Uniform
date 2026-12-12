@@ -14,7 +14,16 @@
                 <tbody class="bg-white divide-y divide-gray-200">
                     @foreach($student->distributionTransactions as $tx)
                         <tr>
-                            <td class="px-4 py-2 text-sm text-gray-900">{{ $tx->schedule->name ?? '-' }}</td>
+                            <td class="px-4 py-2 text-sm text-gray-900">
+                                @if($tx->schedule)
+                                    {{ $tx->schedule->name }}
+                                @elseif($tx->is_backlog_claim)
+                                    <span>Klaim Backlog</span>
+                                    <span class="text-xs text-gray-500">({{ $tx->student_level_at_distribution ?: '-' }}{{ $tx->entitlement_period ? ' · '.$tx->entitlement_period : '' }})</span>
+                                @else
+                                    -
+                                @endif
+                            </td>
                             <td class="px-4 py-2 text-sm">
                                 @if($tx->status === 'completed')
                                     <x-badge type="success">Completed</x-badge>

@@ -5,6 +5,7 @@ namespace App\Services\Finance;
 use App\Models\DistributionSchedule;
 use App\Models\EligibilityRecord;
 use App\Models\Student;
+use App\Models\StudentSemesterHistory;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
@@ -18,9 +19,10 @@ class EligibilityService
             'studyProgram.faculty',
             'generation',
             'eligibilityRecords',
+            'semesterHistories:id,student_id,student_level,period',
             'eligibilities' => function ($q) use ($period) {
                 if (filled($period)) {
-                    $q->where('period', $period);
+                    $q->where('period', $period)->orderByDesc('id');
                 }
             },
         ])
@@ -36,19 +38,40 @@ class EligibilityService
             ->withQueryString();
     }
 
-    public function toggle(Student $student, ?string $period = null): string
+    public function toggle(Student $student, ?string $period = null, ?string $studentLevel = null): string
     {
         $targetPeriod = $this->resolveWritePeriod($period);
+        $explicitLevel = filled($studentLevel) ? trim((string) $studentLevel) : null;
 
-        return DB::transaction(function () use ($student, $targetPeriod) {
-            $record = EligibilityRecord::where('student_id', $student->id)
+        return DB::transaction(function () use ($student, $targetPeriod, $explicitLevel) {
+            $historicalLevel = $explicitLevel ?? StudentSemesterHistory::query()
+                ->where('student_id', $student->id)
                 ->where('period', $targetPeriod)
-                ->lockForUpdate()
-                ->first();
+                ->orderByDesc('id')
+                ->value('student_level');
+
+            $resolvedLevel = $historicalLevel ?: ($student->student_level ?: 'Y1S1');
+
+            $recordQuery = EligibilityRecord::where('student_id', $student->id)
+                ->where('period', $targetPeriod);
+
+            if ($explicitLevel !== null) {
+                $recordQuery->orderByRaw('CASE WHEN student_level = ? THEN 0 WHEN student_level IS NULL THEN 1 ELSE 2 END', [$explicitLevel]);
+            }
+
+            $record = $recordQuery->lockForUpdate()->first();
+
+            if ($record && $explicitLevel !== null && $record->student_level !== null && $record->student_level !== $explicitLevel) {
+                $record = EligibilityRecord::where('student_id', $student->id)
+                    ->where('period', $targetPeriod)
+                    ->where('student_level', $explicitLevel)
+                    ->lockForUpdate()
+                    ->first();
+            }
 
             if ($record && $record->is_eligible) {
                 $record->update([
-                    'student_level' => $record->student_level ?: $student->student_level,
+                    'student_level' => $record->student_level ?: $resolvedLevel,
                     'is_eligible' => false,
                     'payment_status' => 'Unpaid',
                 ]);
@@ -58,7 +81,7 @@ class EligibilityService
 
             if ($record) {
                 $record->update([
-                    'student_level' => $record->student_level ?: $student->student_level,
+                    'student_level' => $record->student_level ?: $resolvedLevel,
                     'is_eligible' => true,
                     'payment_status' => 'Paid',
                 ]);
@@ -66,7 +89,7 @@ class EligibilityService
                 EligibilityRecord::create([
                     'student_id' => $student->id,
                     'period' => $targetPeriod,
-                    'student_level' => $student->student_level,
+                    'student_level' => $resolvedLevel,
                     'is_eligible' => true,
                     'payment_status' => 'Paid',
                 ]);
@@ -117,9 +140,17 @@ class EligibilityService
             return ($startYear + 1).'/'.($endYear + 1).' Ganjil';
         }
 
-        $computed = $this->computedCurrentPeriod();
+        if (preg_match('/^(\d{4})\/(\d{4})$/', $base, $matches)) {
+            return "{$matches[1]}/{$matches[2]} Genap";
+        }
 
-        return $computed !== $base ? $computed : $base.' (Berikutnya)';
+        if (preg_match('/^(.*)\s+\(Tahap\s+(\d+)\)$/u', $base, $matches)) {
+            $nextStage = ((int) $matches[2]) + 1;
+
+            return trim($matches[1])." (Tahap {$nextStage})";
+        }
+
+        return $base.' (Tahap 2)';
     }
 
     private function computedCurrentPeriod(): string
@@ -154,8 +185,16 @@ class EligibilityService
             ->pluck('period')
             ->all();
 
+        $fromHistories = StudentSemesterHistory::query()
+            ->whereNotNull('period')
+            ->where('period', '!=', '')
+            ->where('period', '!=', 'default')
+            ->distinct()
+            ->pluck('period')
+            ->all();
+
         $merged = array_values(array_unique(array_filter(
-            array_map(fn ($value) => trim((string) $value), array_merge($fromEligibility, $fromSchedules)),
+            array_map(fn ($value) => trim((string) $value), array_merge($fromEligibility, $fromSchedules, $fromHistories)),
             fn (string $value) => $value !== ''
         )));
         rsort($merged);

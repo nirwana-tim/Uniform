@@ -4,6 +4,9 @@
         $record = $activePeriod
             ? $student->eligibilities->firstWhere('period', $activePeriod)
             : $student->eligibilityRecords;
+        $recordLevel = $record?->student_level
+            ?? ($activePeriod ? $student->semesterHistories->firstWhere('period', $activePeriod)?->student_level : null)
+            ?? $student->student_level;
         $isEligible = $record && $record->is_eligible;
         $paymentStatus = $record ? $record->payment_status : 'Unpaid';
     @endphp
@@ -15,7 +18,12 @@
             {{ $student->studyProgram?->name ?? '-' }} ({{ $student->studyProgram?->faculty?->code ?? '-' }})
         </td>
         <td class="px-6 py-4 whitespace-nowrap text-sm">
-            <x-badge type="primary">{{ $activePeriod ?: ($record?->period ?: '-') }}</x-badge>
+            <div class="flex flex-wrap items-center gap-1.5">
+                <x-badge type="primary">{{ $activePeriod ?: ($record?->period ?: '-') }}</x-badge>
+                @if(filled($recordLevel))
+                    <x-badge type="info">{{ $recordLevel }}</x-badge>
+                @endif
+            </div>
         </td>
         <td class="px-6 py-4 whitespace-nowrap text-sm">
             @if($isEligible)
@@ -34,6 +42,9 @@
                 @csrf
                 @if($activePeriod)
                     <input type="hidden" name="period" value="{{ $activePeriod }}">
+                @endif
+                @if(filled($recordLevel))
+                    <input type="hidden" name="student_level" value="{{ $recordLevel }}">
                 @endif
                 @if($isEligible)
                     <button type="submit" class="inline-flex items-center px-2.5 py-1 border border-red-300 text-red-700 hover:bg-red-50 rounded-md text-xs font-semibold uppercase tracking-widest transition">

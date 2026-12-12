@@ -67,7 +67,7 @@ class EligibilityImport extends StringValueBinder implements ToCollection, WithC
                 $statusBayar = strtolower(trim((string) $record['status_bayar']));
                 $isEligible = in_array($statusBayar, ['lunas', 'paid', 'bayar', 'ya', '1', 'true', 'yes', 'sudah'], true);
                 $period = filled($record['periode_sy']) ? $record['periode_sy'] : $defaultPeriod;
-                $level = $record['level'] ?: $student->student_level;
+                $level = $record['level'] ?: ($student->student_level ?: 'Y1S1');
 
                 $rows[] = [
                     'student_id' => $student->id,
@@ -98,8 +98,8 @@ class EligibilityImport extends StringValueBinder implements ToCollection, WithC
             if ($rows !== []) {
                 EligibilityRecord::upsert(
                     $rows,
-                    ['student_id', 'period'],
-                    ['student_level', 'is_eligible', 'payment_status', 'updated_at']
+                    ['student_id', 'period', 'student_level'],
+                    ['is_eligible', 'payment_status', 'updated_at']
                 );
             }
 

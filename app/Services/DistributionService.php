@@ -36,18 +36,25 @@ class DistributionService
             ->first();
     }
 
-    public function getStudentEligibility(Student $student, ?string $period = null): ?EligibilityRecord
+    public function getStudentEligibility(Student $student, ?string $period = null, ?string $studentLevel = null): ?EligibilityRecord
     {
         if (filled($period)) {
-            return $student->eligibilities()->where('period', $period)->first();
+            $query = $student->eligibilities()->where('period', $period);
+
+            if (filled($studentLevel)) {
+                $query->where(fn ($q) => $q->where('student_level', $studentLevel)->orWhereNull('student_level'))
+                    ->orderByRaw('CASE WHEN student_level = ? THEN 0 ELSE 1 END', [$studentLevel]);
+            }
+
+            return $query->orderByDesc('id')->first();
         }
 
         return $student->eligibilityRecords()->latest('id')->first();
     }
 
-    public function isStudentEligible(Student $student, ?string $period = null): bool
+    public function isStudentEligible(Student $student, ?string $period = null, ?string $studentLevel = null): bool
     {
-        $eligibility = $this->getStudentEligibility($student, $period);
+        $eligibility = $this->getStudentEligibility($student, $period, $studentLevel);
 
         return (bool) ($eligibility && $eligibility->is_eligible);
     }
@@ -60,7 +67,7 @@ class DistributionService
     /**
      * Discover pending backlog claims from earlier eligible periods (Poin 22).
      * Even if the student is Unpaid in the current semester, any eligible past period with unfulfilled
-     * items remains claimable anytime at Rp 0 extra cost to the student.
+     * items remains claimable anytime at Rp 0 extra cost to the student, regardless of schedule presence.
      *
      * @return Collection<int, array{
      *     period: string,
@@ -70,8 +77,10 @@ class DistributionService
      *     pending_items: Collection<int, array{item: Item, base_code: string, entitled_qty: int, taken_qty: int, remaining_qty: int}>
      * }>
      */
-    public function getPendingBacklogClaims(Student $student, ?string $excludePeriod = null): Collection
+    public function getPendingBacklogClaims(Student $student, ?string $excludePeriod = null, ?string $excludeLevel = null): Collection
     {
+        $student->loadMissing(['studyProgram.faculty', 'generation', 'semesterHistories.studyProgram.faculty']);
+
         $eligibleRecords = $student->eligibilities()
             ->where('is_eligible', true)
             ->orderBy('id')
@@ -81,42 +90,64 @@ class DistributionService
             return collect();
         }
 
+        $hasNamedPeriod = $eligibleRecords->contains(fn (EligibilityRecord $rec): bool => $rec->period !== 'default');
         $claims = collect();
         $preloadedEntitlements = $this->entitlementService->preloadActiveEntitlements(['items.item.variants']);
 
+        $allTakenRows = DB::table('distribution_items as di')
+            ->join('distribution_transactions as dt', 'dt.id', '=', 'di.transaction_id')
+            ->join('items as i', 'i.id', '=', 'di.item_id')
+            ->where('dt.student_id', $student->id)
+            ->whereIn('dt.status', ['completed', 'partial'])
+            ->whereNull('dt.deleted_at')
+            ->whereNotNull('i.base_code')
+            ->get([
+                'dt.entitlement_period',
+                'dt.student_level_at_distribution',
+                'i.base_code',
+                'di.quantity',
+            ]);
+
         foreach ($eligibleRecords as $record) {
-            if ($record->period === 'default') {
+            if ($record->period === 'default' && $hasNamedPeriod) {
                 continue;
             }
+
+            $historicalProfile = $this->resolveHistoricalProfileForRecord(
+                $student,
+                $record->period,
+                $record->student_level
+            );
+            $originLevel = $historicalProfile['level'];
+            $probeStudent = $historicalProfile['probe'];
 
             if ($excludePeriod !== null && $record->period === $excludePeriod) {
-                continue;
+                if ($excludeLevel === null || $excludeLevel === $originLevel) {
+                    continue;
+                }
             }
 
-            $originLevel = $record->student_level ?: $student->student_level;
-            $entitlement = $this->entitlementService->resolveFromPreloaded($preloadedEntitlements, $student, $originLevel);
+            $entitlement = $this->entitlementService->resolveFromPreloaded($preloadedEntitlements, $probeStudent, $originLevel);
 
             if (! $entitlement || $entitlement->items->isEmpty()) {
                 continue;
             }
 
-            $takenByBaseCode = DB::table('distribution_items as di')
-                ->join('distribution_transactions as dt', 'dt.id', '=', 'di.transaction_id')
-                ->join('items as i', 'i.id', '=', 'di.item_id')
-                ->where('dt.student_id', $student->id)
-                ->whereIn('dt.status', ['completed', 'partial'])
-                ->whereNull('dt.deleted_at')
-                ->where(function ($q) use ($record, $originLevel) {
-                    $q->where('dt.entitlement_period', $record->period)
-                        ->orWhere(function ($q2) use ($originLevel) {
-                            $q2->whereNull('dt.entitlement_period')
-                                ->where('dt.student_level_at_distribution', $originLevel);
-                        });
+            $takenByBaseCode = $allTakenRows
+                ->filter(function ($row) use ($record, $originLevel): bool {
+                    if (filled($row->entitlement_period)) {
+                        if ($row->entitlement_period !== $record->period) {
+                            return false;
+                        }
+
+                        return $row->student_level_at_distribution === null
+                            || $row->student_level_at_distribution === $originLevel;
+                    }
+
+                    return $row->student_level_at_distribution === $originLevel;
                 })
-                ->whereNotNull('i.base_code')
-                ->groupBy('i.base_code')
-                ->select('i.base_code', DB::raw('SUM(di.quantity) as total_qty'))
-                ->pluck('total_qty', 'base_code');
+                ->groupBy('base_code')
+                ->map(fn (Collection $group): int => (int) $group->sum('quantity'));
 
             $pendingItems = collect();
 
@@ -150,14 +181,27 @@ class DistributionService
                 continue;
             }
 
-            // Find the missed schedule from that origin period (if any)
+            $facultyIds = array_values(array_unique(array_filter([
+                $probeStudent->studyProgram?->faculty_id,
+                $student->studyProgram?->faculty_id,
+            ])));
+            $prodiIds = array_values(array_unique(array_filter([
+                $probeStudent->study_program_id,
+                $student->study_program_id,
+            ])));
+            $generationIds = array_values(array_unique(array_filter([
+                $probeStudent->generation_id,
+                $student->generation_id,
+            ])));
+
+            // Find the missed schedule from that origin period (if any; optional for backlog claim).
             $missedSchedule = DistributionSchedule::query()
                 ->where('period', $record->period)
                 ->where('date', '<=', today())
                 ->where(fn ($q) => $q->whereNull('student_level')->orWhere('student_level', $originLevel))
-                ->where(fn ($q) => $q->whereNull('faculty_id')->orWhere('faculty_id', $student->studyProgram?->faculty_id))
-                ->where(fn ($q) => $q->whereNull('study_program_id')->orWhere('study_program_id', $student->study_program_id))
-                ->where(fn ($q) => $q->whereNull('generation_id')->orWhere('generation_id', $student->generation_id))
+                ->where(fn ($q) => $q->whereNull('faculty_id')->orWhereIn('faculty_id', $facultyIds ?: [0]))
+                ->where(fn ($q) => $q->whereNull('study_program_id')->orWhereIn('study_program_id', $prodiIds ?: [0]))
+                ->where(fn ($q) => $q->whereNull('generation_id')->orWhereIn('generation_id', $generationIds ?: [0]))
                 ->orderByDesc('date')
                 ->first();
 
@@ -166,9 +210,9 @@ class DistributionService
                     ->whereNull('period')
                     ->where('date', '<=', today())
                     ->where(fn ($q) => $q->whereNull('student_level')->orWhere('student_level', $originLevel))
-                    ->where(fn ($q) => $q->whereNull('faculty_id')->orWhere('faculty_id', $student->studyProgram?->faculty_id))
-                    ->where(fn ($q) => $q->whereNull('study_program_id')->orWhere('study_program_id', $student->study_program_id))
-                    ->where(fn ($q) => $q->whereNull('generation_id')->orWhere('generation_id', $student->generation_id))
+                    ->where(fn ($q) => $q->whereNull('faculty_id')->orWhereIn('faculty_id', $facultyIds ?: [0]))
+                    ->where(fn ($q) => $q->whereNull('study_program_id')->orWhereIn('study_program_id', $prodiIds ?: [0]))
+                    ->where(fn ($q) => $q->whereNull('generation_id')->orWhereIn('generation_id', $generationIds ?: [0]))
                     ->orderByDesc('date')
                     ->first();
             }
@@ -220,7 +264,7 @@ class DistributionService
 
     public function processDistribution(
         Student $student,
-        DistributionSchedule $schedule,
+        ?DistributionSchedule $schedule,
         User $staff,
         array $items,
         ?string $manualNote = null,
@@ -231,8 +275,13 @@ class DistributionService
             throw new \InvalidArgumentException('Minimal harus ada 1 item yang didistribusikan.');
         }
 
+        if (! $schedule && ! filled($claimPeriod) && ! filled($claimLevel)) {
+            throw new \InvalidArgumentException('Jadwal distribusi wajib dipilih untuk pengambilan reguler.');
+        }
+
         return DB::transaction(function () use ($student, $schedule, $staff, $items, $manualNote, $claimPeriod, $claimLevel) {
             Student::whereKey($student->id)->lockForUpdate()->first();
+            $student->loadMissing(['studyProgram.faculty', 'generation', 'semesterHistories.studyProgram.faculty']);
 
             if ($student->trashed() || in_array($student->status, ['non_active', 'leave'], true)) {
                 throw new \Exception('Mahasiswa berstatus Non-Aktif / Cuti / DO tidak dapat melakukan pengambilan barang baru.');
@@ -242,31 +291,55 @@ class DistributionService
                 ->lockForUpdate()
                 ->get();
 
-            $targetPeriod = filled($claimPeriod) ? trim((string) $claimPeriod) : $schedule->period;
-            $eligibility = filled($targetPeriod)
-                ? $eligibilityRecords->firstWhere('period', $targetPeriod)
-                : $eligibilityRecords->sortByDesc('id')->first();
+            $targetPeriod = filled($claimPeriod) ? trim((string) $claimPeriod) : $schedule?->period;
+            $requestedLevel = filled($claimLevel) ? trim((string) $claimLevel) : null;
+
+            $eligibility = null;
+            if (filled($targetPeriod)) {
+                if ($requestedLevel !== null) {
+                    $eligibility = $eligibilityRecords->first(
+                        fn (EligibilityRecord $rec): bool => $rec->period === $targetPeriod && $rec->student_level === $requestedLevel
+                    ) ?? $eligibilityRecords->first(
+                        fn (EligibilityRecord $rec): bool => $rec->period === $targetPeriod && $rec->student_level === null
+                    );
+                } else {
+                    $scheduleLevel = $schedule?->student_level ?: $student->student_level;
+                    $eligibility = $scheduleLevel
+                        ? ($eligibilityRecords->first(
+                            fn (EligibilityRecord $rec): bool => $rec->period === $targetPeriod && $rec->student_level === $scheduleLevel
+                        ) ?? $eligibilityRecords->first(
+                            fn (EligibilityRecord $rec): bool => $rec->period === $targetPeriod && $rec->student_level === null
+                        ))
+                        : $eligibilityRecords->firstWhere('period', $targetPeriod);
+                }
+            } else {
+                $eligibility = $requestedLevel !== null
+                    ? $eligibilityRecords->where('student_level', $requestedLevel)->sortByDesc('id')->first()
+                    : $eligibilityRecords->sortByDesc('id')->first();
+            }
 
             if (! $eligibility || ! $eligibility->is_eligible) {
                 throw new \Exception('Mahasiswa ini belum memenuhi syarat distribusi pada periode ini. Status pembayaran belum lunas.');
             }
 
-            $isBacklogClaim = filled($claimPeriod)
-                && (($schedule->period && $claimPeriod !== $schedule->period)
-                    || ($claimLevel && $claimLevel !== $student->student_level)
-                    || ($schedule->date && Carbon::parse($schedule->date)->lt(today())));
+            $isBacklogClaim = ! $schedule
+                || (filled($claimPeriod)
+                    && (($schedule->period && $claimPeriod !== $schedule->period)
+                        || ($claimLevel && $claimLevel !== $student->student_level)
+                        || ($schedule->date && Carbon::parse($schedule->date)->lt(today()))))
+                || (filled($claimLevel) && $claimLevel !== $student->student_level);
 
-            if (! $isBacklogClaim && ! $schedule->is_active) {
+            if ($schedule && ! $isBacklogClaim && ! $schedule->is_active) {
                 throw new \Exception('Jadwal distribusi sudah tidak aktif. Silakan hubungi admin.');
             }
 
-            if ($schedule->date && Carbon::parse($schedule->date)->isFuture()) {
+            if ($schedule && $schedule->date && Carbon::parse($schedule->date)->isFuture()) {
                 throw new \Exception('Jadwal distribusi "'.$schedule->name.'" belum dimulai.');
             }
 
-            if (! $isBacklogClaim) {
+            if ($schedule && ! $isBacklogClaim) {
                 $isApplicable = DistributionSchedule::whereKey($schedule->id)
-                    ->forStudent($student)
+                    ->forStudentIncludingHistory($student)
                     ->exists();
                 if (! $isApplicable) {
                     throw new \Exception(
@@ -276,51 +349,64 @@ class DistributionService
                 }
             }
 
-            $effectiveLevel = $isBacklogClaim
-                ? ($eligibility->student_level ?: ($schedule->student_level ?: $student->student_level))
-                : ($claimLevel ?: $schedule->student_level ?: $student->student_level);
-            $entitlementPeriod = $targetPeriod ?: $schedule->period;
+            $fallbackEffectiveLevel = $isBacklogClaim
+                ? ($eligibility->student_level ?: $requestedLevel ?: $schedule?->student_level ?: $student->student_level)
+                : ($requestedLevel ?: $schedule?->student_level ?: $student->student_level);
+
+            $historicalProfile = $this->resolveHistoricalProfileForRecord(
+                $student,
+                $targetPeriod,
+                $fallbackEffectiveLevel
+            );
+            $effectiveLevel = $historicalProfile['level'];
+            $probeStudent = $historicalProfile['probe'];
+
+            $entitlementPeriod = $targetPeriod ?: $schedule?->period;
             $pickupPeriod = $isBacklogClaim
-                ? ($schedule->period && $schedule->period !== $entitlementPeriod
+                ? (($schedule?->period && $schedule->period !== $entitlementPeriod)
                     ? $schedule->period
                     : app(EligibilityService::class)->resolveWritePeriod())
                 : $schedule->period;
 
-            $scheduleRows = DB::table('dist_schedule_items')
-                ->leftJoin('items', 'dist_schedule_items.item_id', '=', 'items.id')
-                ->where('dist_schedule_items.schedule_id', $schedule->id)
-                ->get(['dist_schedule_items.item_id', 'items.base_code']);
+            $scheduleItemIds = [];
+            $scheduleAllowedItems = collect();
+            if ($schedule) {
+                $scheduleRows = DB::table('dist_schedule_items')
+                    ->leftJoin('items', 'dist_schedule_items.item_id', '=', 'items.id')
+                    ->where('dist_schedule_items.schedule_id', $schedule->id)
+                    ->get(['dist_schedule_items.item_id', 'items.base_code']);
 
-            $scheduleItemIds = $scheduleRows->pluck('item_id')
-                ->map(fn ($id) => (int) $id)
-                ->unique()
-                ->values()
-                ->all();
-            $scheduleBaseCodes = $scheduleRows->pluck('base_code')
-                ->filter()
-                ->unique()
-                ->values()
-                ->all();
-            $scheduleAllowedItems = Item::with('variants')
-                ->where(function ($query) use ($scheduleItemIds, $scheduleBaseCodes) {
-                    $query->whereIn('id', $scheduleItemIds);
+                $scheduleItemIds = $scheduleRows->pluck('item_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->unique()
+                    ->values()
+                    ->all();
+                $scheduleBaseCodes = $scheduleRows->pluck('base_code')
+                    ->filter()
+                    ->unique()
+                    ->values()
+                    ->all();
+                $scheduleAllowedItems = Item::with('variants')
+                    ->where(function ($query) use ($scheduleItemIds, $scheduleBaseCodes) {
+                        $query->whereIn('id', $scheduleItemIds);
 
-                    if ($scheduleBaseCodes !== []) {
-                        $query->orWhereIn('base_code', $scheduleBaseCodes);
-                    }
-                })
-                ->get()
-                ->keyBy('id');
+                        if ($scheduleBaseCodes !== []) {
+                            $query->orWhereIn('base_code', $scheduleBaseCodes);
+                        }
+                    })
+                    ->get()
+                    ->keyBy('id');
+            }
             $submittedItemIds = array_values(array_unique(array_filter(array_map(
                 fn ($row) => (int) ($row['item_id'] ?? 0),
                 $items
             ))));
             $invalidItemIds = $isBacklogClaim ? [] : array_diff($submittedItemIds, $scheduleItemIds);
             if (! empty($invalidItemIds)) {
-                throw new \Exception('Terdapat barang yang tidak termasuk dalam jadwal distribusi "'.$schedule->name.'".');
+                throw new \Exception('Terdapat barang yang tidak termasuk dalam jadwal distribusi "'.$schedule?->name.'".');
             }
 
-            $entitlement = $this->getEntitlementForStudent($student, $isBacklogClaim ? null : $schedule, $effectiveLevel);
+            $entitlement = $this->getEntitlementForStudent($probeStudent, $isBacklogClaim ? null : $schedule, $effectiveLevel);
             if ($isBacklogClaim) {
                 if (! $entitlement || $entitlement->items->isEmpty()) {
                     throw new \Exception('Mahasiswa tidak memiliki hak seragam (entitlement) aktif untuk periode klaim tertunda tersebut.');
@@ -390,12 +476,12 @@ class DistributionService
             $existingTransactions = $context['existingTransactions'];
 
             if ($existingTransactions && ! $hasPendingEntitlement) {
-                throw new \Exception('Mahasiswa ini sudah melakukan pengambilan pada jadwal "'.$schedule->name.'". Tidak boleh mengambil ulang.');
+                throw new \Exception('Mahasiswa ini sudah melakukan pengambilan pada jadwal "'.($schedule?->name ?? '-').'". Tidak boleh mengambil ulang.');
             }
 
             $transaction = DistributionTransaction::create([
                 'student_id' => $student->id,
-                'schedule_id' => $schedule->id,
+                'schedule_id' => $schedule?->id,
                 'period' => $pickupPeriod,
                 'entitlement_period' => $entitlementPeriod,
                 'student_level_at_distribution' => $effectiveLevel,
@@ -686,7 +772,7 @@ class DistributionService
      */
     private function preloadDistributionContext(
         Student $student,
-        DistributionSchedule $schedule,
+        ?DistributionSchedule $schedule,
         array $items,
         Collection $allowedItems,
         ?Entitlement $entitlement,
@@ -739,22 +825,39 @@ class DistributionService
             ->where('dt.student_id', $student->id)
             ->where('dt.status', '!=', 'cancelled')
             ->whereNull('dt.deleted_at')
-            ->when(filled($entitlementPeriod) || filled($effectiveLevel), function ($q) use ($entitlementPeriod, $effectiveLevel) {
-                $q->where(function ($scope) use ($entitlementPeriod, $effectiveLevel) {
+            ->when(filled($entitlementPeriod) || filled($effectiveLevel), function ($q) use ($entitlementPeriod, $effectiveLevel, $schedule) {
+                $q->where(function ($scope) use ($entitlementPeriod, $effectiveLevel, $schedule) {
                     if (filled($entitlementPeriod)) {
-                        $scope->where('dt.entitlement_period', $entitlementPeriod)
-                            ->orWhere(function ($legacy) use ($effectiveLevel) {
-                                $legacy->whereNull('dt.entitlement_period');
-                                if (filled($effectiveLevel)) {
-                                    $legacy->where(function ($lv) use ($effectiveLevel) {
-                                        $lv->where('dt.student_level_at_distribution', $effectiveLevel)
-                                            ->orWhereNull('dt.student_level_at_distribution');
-                                    });
-                                }
-                            });
+                        $scope->where(function ($matched) use ($entitlementPeriod, $effectiveLevel) {
+                            $matched->where('dt.entitlement_period', $entitlementPeriod);
+                            if (filled($effectiveLevel)) {
+                                $matched->where(function ($lv) use ($effectiveLevel) {
+                                    $lv->where('dt.student_level_at_distribution', $effectiveLevel)
+                                        ->orWhereNull('dt.student_level_at_distribution');
+                                });
+                            }
+                        })->orWhere(function ($legacy) use ($effectiveLevel, $schedule) {
+                            $legacy->whereNull('dt.entitlement_period');
+                            if (filled($effectiveLevel)) {
+                                $legacy->where(function ($lv) use ($effectiveLevel, $schedule) {
+                                    $lv->where('dt.student_level_at_distribution', $effectiveLevel);
+                                    if ($schedule) {
+                                        $lv->orWhere(function ($untagged) use ($schedule) {
+                                            $untagged->whereNull('dt.student_level_at_distribution')
+                                                ->where('dt.schedule_id', $schedule->id);
+                                        });
+                                    }
+                                });
+                            }
+                        });
                     } elseif (filled($effectiveLevel)) {
-                        $scope->where('dt.student_level_at_distribution', $effectiveLevel)
-                            ->orWhereNull('dt.student_level_at_distribution');
+                        $scope->where('dt.student_level_at_distribution', $effectiveLevel);
+                        if ($schedule) {
+                            $scope->orWhere(function ($untagged) use ($schedule) {
+                                $untagged->whereNull('dt.student_level_at_distribution')
+                                    ->where('dt.schedule_id', $schedule->id);
+                            });
+                        }
                     }
                 });
             })
@@ -768,7 +871,7 @@ class DistributionService
                 'items.base_code',
             ]);
 
-        $existingTransactions = $isBacklogClaim
+        $existingTransactions = ($isBacklogClaim || ! $schedule)
             ? false
             : $historyRows->contains(
                 fn ($row) => (int) $row->schedule_id === (int) $schedule->id
@@ -823,6 +926,54 @@ class DistributionService
             'distributedByBaseCode' => $distributedByBaseCode,
             'existingTransactions' => $existingTransactions,
         ];
+    }
+
+    /**
+     * Resolve historical level & study program/generation profile for a period/level record
+     * so cross-semester claims resolve the student's historical entitlement package accurately.
+     *
+     * @return array{level: string, probe: Student}
+     */
+    private function resolveHistoricalProfileForRecord(Student $student, ?string $period = null, ?string $explicitLevel = null): array
+    {
+        $student->loadMissing(['studyProgram.faculty', 'generation', 'semesterHistories.studyProgram.faculty']);
+        $histories = $student->semesterHistories;
+
+        $matchedHistory = null;
+        if (filled($explicitLevel) && filled($period)) {
+            $matchedHistory = $histories->first(
+                fn ($h) => $h->student_level === $explicitLevel && $h->period === $period
+            );
+        }
+        if (! $matchedHistory && filled($explicitLevel)) {
+            $matchedHistory = $histories->where('student_level', $explicitLevel)->sortByDesc('id')->first();
+        }
+        if (! $matchedHistory && filled($period)) {
+            $matchedHistory = $histories->where('period', $period)->sortByDesc('id')->first();
+        }
+
+        $originLevel = (filled($explicitLevel) ? trim((string) $explicitLevel) : null)
+            ?? $matchedHistory?->student_level
+            ?? ($student->student_level ?: 'Y1S1');
+
+        $historyProdiId = $matchedHistory?->study_program_id ?? $student->study_program_id;
+        $historyGenId = $matchedHistory?->generation_id ?? $student->generation_id;
+
+        if ($historyProdiId !== $student->study_program_id
+            || $historyGenId !== $student->generation_id
+            || $originLevel !== $student->student_level
+        ) {
+            $probe = $student->replicate(['entitlement_code']);
+            $probe->study_program_id = $historyProdiId;
+            $probe->generation_id = $historyGenId;
+            $probe->student_level = $originLevel;
+            $probe->setRelation('studyProgram', $matchedHistory?->studyProgram ?? $student->studyProgram);
+            $probe->entitlement_code = $matchedHistory?->entitlement_code ?: Student::generateEntitlementCode($probe);
+
+            return ['level' => $originLevel, 'probe' => $probe];
+        }
+
+        return ['level' => $originLevel, 'probe' => $student];
     }
 
     /**

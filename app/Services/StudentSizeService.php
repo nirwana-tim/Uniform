@@ -11,6 +11,7 @@ use App\Models\SizeEventSubmission;
 use App\Models\Student;
 use App\Models\StudentSizeItem;
 use App\Models\StudentSizeProfile;
+use App\Services\Master\StudentService;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -31,27 +32,40 @@ class StudentSizeService
      */
     public function getEntitlementItems(Student $student): \Illuminate\Database\Eloquent\Collection
     {
+        $student->loadMissing(['studyProgram.faculty', 'generation', 'semesterHistories.studyProgram.faculty']);
+
+        $items = collect();
         $entitlement = app(EntitlementService::class)->getEntitlement($student, null, true);
 
-        if (! $entitlement) {
-            return new \Illuminate\Database\Eloquent\Collection;
+        if ($entitlement) {
+            $entitlement->loadMissing('items.item.category');
+            $items = $items->concat($entitlement->items->pluck('item'));
         }
 
-        $entitlement->loadMissing('items.item.category');
+        $histories = app(StudentService::class)->getSemesterHistory($student);
+        foreach ($histories as $semester) {
+            if (($semester['total_remaining'] ?? 0) <= 0) {
+                continue;
+            }
 
-        $items = $entitlement->items
-            ->pluck('item')
-            ->filter(function ($i) use ($student) {
-                if (! $i || ! $i->base_code) {
-                    return false;
+            foreach ($semester['items'] ?? [] as $row) {
+                if (($row['remaining_qty'] ?? 0) > 0 && ! empty($row['item'])) {
+                    $items->push($row['item']);
                 }
+            }
+        }
 
-                if ($student->gender && $i->gender && $i->gender !== 'U' && $student->gender !== $i->gender) {
-                    return false;
-                }
+        $items = $items->filter(function ($i) use ($student) {
+            if (! $i || ! $i->base_code) {
+                return false;
+            }
 
-                return true;
-            });
+            if ($student->gender && $i->gender && $i->gender !== 'U' && $student->gender !== $i->gender) {
+                return false;
+            }
+
+            return true;
+        });
 
         if ($items->isEmpty()) {
             return new \Illuminate\Database\Eloquent\Collection;

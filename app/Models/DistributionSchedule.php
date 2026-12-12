@@ -49,6 +49,48 @@ class DistributionSchedule extends Model
             ->where(fn (Builder $q) => $q->whereNull('generation_id')->orWhere('generation_id', $student->generation_id));
     }
 
+    public function scopeForStudentIncludingHistory(Builder $query, Student $student): Builder
+    {
+        $student->loadMissing(['studyProgram', 'semesterHistories.studyProgram']);
+
+        $levels = collect([$student->student_level])
+            ->merge($student->semesterHistories->pluck('student_level'))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+
+        $programIds = collect([$student->study_program_id])
+            ->merge($student->semesterHistories->pluck('study_program_id'))
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $facultyIds = collect([$student->studyProgram?->faculty_id])
+            ->merge($student->semesterHistories->pluck('studyProgram.faculty_id'))
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        $generationIds = collect([$student->generation_id])
+            ->merge($student->semesterHistories->pluck('generation_id'))
+            ->filter()
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        return $query
+            ->where(fn (Builder $q) => $q->whereNull('student_level')->orWhereIn('student_level', $levels))
+            ->where(fn (Builder $q) => $q->whereNull('faculty_id')->orWhereIn('faculty_id', $facultyIds))
+            ->where(fn (Builder $q) => $q->whereNull('study_program_id')->orWhereIn('study_program_id', $programIds))
+            ->where(fn (Builder $q) => $q->whereNull('generation_id')->orWhereIn('generation_id', $generationIds));
+    }
+
     public function scopeUpcomingForStudent(Builder $query, Student $student): Builder
     {
         return $query

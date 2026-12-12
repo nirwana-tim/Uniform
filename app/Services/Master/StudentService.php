@@ -516,23 +516,43 @@ class StudentService
     }
 
     /**
-     * Set or update eligibility status for a student on the target SY period.
+     * Set or update eligibility status for a student on the target SY period & level.
      */
-    public function setEligibilityStatus(Student $student, bool $isEligible, ?string $period = null): EligibilityRecord
-    {
+    public function setEligibilityStatus(
+        Student $student,
+        bool $isEligible,
+        ?string $period = null,
+        ?string $studentLevel = null
+    ): EligibilityRecord {
         $targetPeriod = app(EligibilityService::class)->resolveWritePeriod($period);
+        $targetLevel = filled($studentLevel) ? trim((string) $studentLevel) : ($student->student_level ?: 'Y1S1');
 
-        return EligibilityRecord::updateOrCreate(
-            [
-                'student_id' => $student->id,
-                'period' => $targetPeriod,
-            ],
-            [
-                'student_level' => $student->student_level,
+        $existing = EligibilityRecord::where('student_id', $student->id)
+            ->where('period', $targetPeriod)
+            ->where(function ($q) use ($targetLevel) {
+                $q->where('student_level', $targetLevel)
+                    ->orWhereNull('student_level');
+            })
+            ->orderByRaw('CASE WHEN student_level = ? THEN 0 ELSE 1 END', [$targetLevel])
+            ->first();
+
+        if ($existing) {
+            $existing->update([
+                'student_level' => $existing->student_level ?: $targetLevel,
                 'is_eligible' => $isEligible,
                 'payment_status' => $isEligible ? 'Paid' : 'Unpaid',
-            ]
-        );
+            ]);
+
+            return $existing;
+        }
+
+        return EligibilityRecord::create([
+            'student_id' => $student->id,
+            'period' => $targetPeriod,
+            'student_level' => $targetLevel,
+            'is_eligible' => $isEligible,
+            'payment_status' => $isEligible ? 'Paid' : 'Unpaid',
+        ]);
     }
 
     /**
@@ -800,11 +820,17 @@ class StudentService
     {
         $record = null;
 
-        if ($period !== '') {
+        if ($period !== '' && $level !== '') {
+            $record = $student->eligibilities->first(
+                fn (EligibilityRecord $elig): bool => $elig->period === $period && $elig->student_level === $level
+            ) ?? $student->eligibilities->first(
+                fn (EligibilityRecord $elig): bool => $elig->period === $period && $elig->student_level === null
+            );
+        } elseif ($period !== '') {
             $record = $student->eligibilities->firstWhere('period', $period);
         }
 
-        if (! $record) {
+        if (! $record && $level !== '') {
             $record = $student->eligibilities
                 ->where('student_level', $level)
                 ->where('period', '!=', 'default')

@@ -959,7 +959,7 @@ class ReportService
         $preloadedEntitlements = $entitlementService->preloadActiveEntitlements(['items.item']);
 
         $txs = DistributionTransaction::with([
-            'student' => fn ($q) => $q->withTrashed()->with(['studyProgram.faculty', 'eligibilities']),
+            'student' => fn ($q) => $q->withTrashed()->with(['studyProgram.faculty', 'eligibilities', 'semesterHistories.studyProgram.faculty']),
             'schedule',
             'items.item',
         ])
@@ -980,24 +980,67 @@ class ReportService
             ->orderByDesc('pickup_time')
             ->get();
 
+        // When filtered by pickup period, ensure earlier partial installments sharing the same
+        // entitlement_period + student_level are included so cumulative progress is exact.
+        if (filled($period) && $txs->isNotEmpty()) {
+            $crossPairs = $txs
+                ->filter(fn (DistributionTransaction $t): bool => filled($t->entitlement_period) && $t->entitlement_period !== $period)
+                ->map(fn (DistributionTransaction $t): array => [
+                    'student_id' => $t->student_id,
+                    'entitlement_period' => $t->entitlement_period,
+                ])
+                ->unique(fn (array $pair): string => $pair['student_id'].'|'.$pair['entitlement_period'])
+                ->values();
+
+            if ($crossPairs->isNotEmpty()) {
+                $existingTxIds = $txs->pluck('id')->all();
+                $extraTxs = DistributionTransaction::with([
+                    'student' => fn ($q) => $q->withTrashed()->with(['studyProgram.faculty', 'eligibilities', 'semesterHistories.studyProgram.faculty']),
+                    'schedule',
+                    'items.item',
+                ])
+                    ->whereIn('status', ['completed', 'partial'])
+                    ->whereNotIn('id', $existingTxIds)
+                    ->where(function ($q) use ($crossPairs) {
+                        foreach ($crossPairs as $pair) {
+                            $q->orWhere(function ($sub) use ($pair) {
+                                $sub->where('student_id', $pair['student_id'])
+                                    ->where('entitlement_period', $pair['entitlement_period']);
+                            });
+                        }
+                    })
+                    ->get();
+
+                $txs = $txs->concat($extraTxs)->sortByDesc('pickup_time')->values();
+            }
+        }
+
         $receivedStudentKeys = [];
         $groupedTxs = [];
 
         foreach ($txs as $tx) {
             $txPeriod = $tx->period ?: ($tx->schedule?->period ?: '-');
             $entPeriod = $tx->entitlement_period ?: $txPeriod;
-            $receivedStudentKeys[$tx->student_id.'|'.$entPeriod] = true;
-            $receivedStudentKeys[$tx->student_id.'|'.$txPeriod] = true;
+            $levelRaw = $tx->student_level_at_distribution ?: $tx->student?->student_level;
+            $levelKey = (string) ($levelRaw ?? '');
 
-            $groupKey = $tx->student_id.'|'.$entPeriod.'|'.$txPeriod;
+            $receivedStudentKeys[$tx->student_id.'|'.$entPeriod.'|'.$levelKey] = true;
+            $receivedStudentKeys[$tx->student_id.'|'.$txPeriod.'|'.$levelKey] = true;
+            if ($levelKey === '') {
+                $receivedStudentKeys[$tx->student_id.'|'.$entPeriod] = true;
+                $receivedStudentKeys[$tx->student_id.'|'.$txPeriod] = true;
+            }
+
+            $groupKey = $tx->student_id.'|'.$entPeriod.'|'.$levelKey;
             $groupedTxs[$groupKey] ??= [
                 'student' => $tx->student,
                 'nim' => $tx->display_student_nim,
                 'name' => $tx->display_student_name,
                 'study_program_name' => $tx->display_study_program,
                 'period' => $txPeriod,
+                'pickup_periods' => [],
                 'entitlement_period' => $entPeriod,
-                'student_level_raw' => $tx->student_level_at_distribution ?: $tx->student?->student_level,
+                'student_level_raw' => $levelRaw,
                 'student_level_label' => $tx->student_level_label,
                 'is_backlog_claim' => (bool) $tx->is_backlog_claim,
                 'pickup_times' => [],
@@ -1005,6 +1048,11 @@ class ReportService
                 'taken_by_base_code' => [],
                 'received_chunks' => [],
             ];
+
+            if ($txPeriod !== '-' && ! in_array($txPeriod, $groupedTxs[$groupKey]['pickup_periods'], true)) {
+                $groupedTxs[$groupKey]['pickup_periods'][] = $txPeriod;
+            }
+            $groupedTxs[$groupKey]['period'] = implode(', ', $groupedTxs[$groupKey]['pickup_periods']) ?: $txPeriod;
 
             if ($tx->pickup_time) {
                 $groupedTxs[$groupKey]['pickup_times'][] = $tx->pickup_time;
@@ -1051,12 +1099,33 @@ class ReportService
                 ->map(fn (array $chunk): string => "{$chunk['name']} ({$chunk['size']}) ×{$chunk['qty']}")
                 ->implode(', ');
 
+            $targetLevel = $group['student_level_raw'] ?: $student?->student_level;
             $eligRecord = $student
-                ? $student->eligibilities->firstWhere('period', $group['entitlement_period'])
+                ? ($student->eligibilities->first(
+                    fn ($e) => $e->period === $group['entitlement_period']
+                        && ($e->student_level === $targetLevel || $e->student_level === null)
+                ) ?? $student->eligibilities->firstWhere('period', $group['entitlement_period']))
                 : null;
             $targetLevel = $group['student_level_raw'] ?: $eligRecord?->student_level ?: $student?->student_level;
-            $entitlement = $student
-                ? $entitlementService->resolveFromPreloaded($preloadedEntitlements, $student, $targetLevel)
+            $probeStudent = $student;
+            if ($student && $targetLevel) {
+                $hist = $student->semesterHistories
+                    ->first(fn ($h) => $h->student_level === $targetLevel && $h->period === $group['entitlement_period'])
+                    ?? $student->semesterHistories->where('student_level', $targetLevel)->sortByDesc('id')->first();
+                if ($hist && ($hist->study_program_id !== $student->study_program_id
+                    || $hist->generation_id !== $student->generation_id
+                    || $targetLevel !== $student->student_level)
+                ) {
+                    $probeStudent = $student->replicate(['entitlement_code']);
+                    $probeStudent->study_program_id = $hist->study_program_id ?? $student->study_program_id;
+                    $probeStudent->generation_id = $hist->generation_id ?? $student->generation_id;
+                    $probeStudent->student_level = $targetLevel;
+                    $probeStudent->setRelation('studyProgram', $hist->studyProgram ?? $student->studyProgram);
+                    $probeStudent->entitlement_code = $hist->entitlement_code ?: Student::generateEntitlementCode($probeStudent);
+                }
+            }
+            $entitlement = $probeStudent
+                ? $entitlementService->resolveFromPreloaded($preloadedEntitlements, $probeStudent, $targetLevel)
                 : null;
 
             $comparison = $this->compareStudentEntitlementVsReceived(
@@ -1112,7 +1181,7 @@ class ReportService
 
         // 2. Append Eligible students who have NOT picked up yet for this period
         $eligibleRecords = EligibilityRecord::query()
-            ->with(['student' => fn ($q) => $q->withTrashed()->with(['studyProgram.faculty'])])
+            ->with(['student' => fn ($q) => $q->withTrashed()->with(['studyProgram.faculty', 'semesterHistories.studyProgram.faculty'])])
             ->where('is_eligible', true)
             ->when(filled($period), fn ($q) => $q->where('period', $period))
             ->whereHas('student', function ($q) use ($studyProgramId, $generationId) {
@@ -1129,17 +1198,40 @@ class ReportService
                 continue;
             }
 
-            $key = $student->id.'|'.$rec->period;
-            if (isset($receivedStudentKeys[$key])) {
+            $lvl = $rec->student_level ?: (
+                $student->semesterHistories->where('period', $rec->period)->sortByDesc('id')->first()?->student_level
+                ?? $student->student_level
+            );
+            $exactKey = $student->id.'|'.$rec->period.'|'.(string) ($lvl ?? '');
+            $untaggedKey = $student->id.'|'.$rec->period.'|';
+            $legacyKey = $student->id.'|'.$rec->period;
+            if (isset($receivedStudentKeys[$exactKey]) || isset($receivedStudentKeys[$untaggedKey]) || isset($receivedStudentKeys[$legacyKey])) {
                 continue;
             }
 
-            $lvl = $rec->student_level ?: $student->student_level;
             $levelLabel = preg_match('/^Y(\d+)S(\d+)$/i', (string) $lvl, $m)
                 ? 'Year '.$m[1].' Sem '.$m[2]
                 : (string) ($lvl ?? '-');
 
-            $entitlement = $entitlementService->resolveFromPreloaded($preloadedEntitlements, $student, $lvl);
+            $probeStudent = $student;
+            if ($lvl) {
+                $hist = $student->semesterHistories
+                    ->first(fn ($h) => $h->student_level === $lvl && $h->period === $rec->period)
+                    ?? $student->semesterHistories->where('student_level', $lvl)->sortByDesc('id')->first();
+                if ($hist && ($hist->study_program_id !== $student->study_program_id
+                    || $hist->generation_id !== $student->generation_id
+                    || $lvl !== $student->student_level)
+                ) {
+                    $probeStudent = $student->replicate(['entitlement_code']);
+                    $probeStudent->study_program_id = $hist->study_program_id ?? $student->study_program_id;
+                    $probeStudent->generation_id = $hist->generation_id ?? $student->generation_id;
+                    $probeStudent->student_level = $lvl;
+                    $probeStudent->setRelation('studyProgram', $hist->studyProgram ?? $student->studyProgram);
+                    $probeStudent->entitlement_code = $hist->entitlement_code ?: Student::generateEntitlementCode($probeStudent);
+                }
+            }
+
+            $entitlement = $entitlementService->resolveFromPreloaded($preloadedEntitlements, $probeStudent, $lvl);
             $comparison = $this->compareStudentEntitlementVsReceived($student, $entitlement, [], []);
 
             $rows->push([

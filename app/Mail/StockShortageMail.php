@@ -19,8 +19,11 @@ class StockShortageMail extends Mailable
 
     public function envelope(): Envelope
     {
+        $label = $this->transaction->schedule?->name
+            ?? ($this->transaction->is_backlog_claim ? 'Klaim Hak Tertunda' : 'Distribusi');
+
         return new Envelope(
-            subject: 'Peringatan Stok Kurang — '.$this->transaction->schedule?->name,
+            subject: 'Peringatan Stok Kurang — '.$label,
         );
     }
 

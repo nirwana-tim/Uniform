@@ -38,7 +38,12 @@ class EligibilityController extends Controller
     public function toggle(Request $request, Student $student): RedirectResponse
     {
         $period = $request->input('period');
-        $message = $this->eligibilityService->toggle($student, $period);
+        $studentLevel = $request->input('student_level');
+        $message = $this->eligibilityService->toggle(
+            $student,
+            $period,
+            is_string($studentLevel) ? $studentLevel : null
+        );
 
         return redirect()->back()->with('success', $message);
     }

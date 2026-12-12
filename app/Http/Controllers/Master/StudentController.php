@@ -159,7 +159,11 @@ class StudentController extends Controller
                 'total_qty' => $items->sum('quantity'),
                 'details' => $items->map(fn ($di) => [
                     'quantity' => $di->quantity,
-                    'schedule' => $di->transaction?->schedule?->name ?? '-',
+                    'schedule' => $di->transaction?->schedule?->name ?? (
+                        $di->transaction?->is_backlog_claim
+                            ? 'Klaim Backlog ('.($di->transaction->student_level_at_distribution ?: '-').' · '.($di->transaction->entitlement_period ?: '-').')'
+                            : '-'
+                    ),
                     'date' => $di->transaction?->pickup_time?->format('d/m/Y H:i:s') ?? '-',
                     'size' => $di->actual_size ?? $di->expected_size ?? '-',
                 ]),

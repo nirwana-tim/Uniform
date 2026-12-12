@@ -64,8 +64,12 @@
                     <p class="text-sm text-gray-600 mb-4">Tidak ada jadwal aktif saat ini. Pilih jadwal yang sudah lewat untuk melanjutkan distribusi.</p>
 
                     @if($expiredSchedules->isEmpty())
-                        <div class="text-center py-8">
+                        <div class="text-center py-8 space-y-3">
                             <p class="text-gray-500">Tidak ada jadwal yang tersedia.</p>
+                            <a href="{{ route('distribution.scan.student', $student->nim) }}"
+                               class="inline-flex items-center px-4 py-2 border border-primary-500 text-primary-700 hover:bg-primary-50 rounded-lg text-sm font-medium transition">
+                                Lihat Histori &amp; Status Hak Mahasiswa
+                            </a>
                         </div>
                     @else
                         <div class="space-y-3">
