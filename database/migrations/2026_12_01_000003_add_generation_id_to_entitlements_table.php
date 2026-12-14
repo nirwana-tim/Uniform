@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -61,7 +62,13 @@ return new class extends Migration
             });
         }
 
-        if (! $indexes->contains(fn (array $idx): bool => $idx['name'] === 'entitlements_code_student_level_unique')) {
+        $hasDuplicates = DB::table('entitlements')
+            ->select('code', 'student_level')
+            ->groupBy('code', 'student_level')
+            ->havingRaw('COUNT(*) > 1')
+            ->exists();
+
+        if (! $hasDuplicates && ! $indexes->contains(fn (array $idx): bool => $idx['name'] === 'entitlements_code_student_level_unique')) {
             Schema::table('entitlements', function (Blueprint $table) {
                 $table->unique(['code', 'student_level'], 'entitlements_code_student_level_unique');
             });

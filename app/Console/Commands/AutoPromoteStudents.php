@@ -27,7 +27,7 @@ class AutoPromoteStudents extends Command
     private const SEMESTERS = ['Y1S1', 'Y1S2', 'Y2S1', 'Y2S2', 'Y3S1', 'Y3S2', 'Y4S1', 'Y4S2'];
 
     private array $semesterMap = [
-        '' => 'Y1S1',
+        '' => 'Y1S2',
         'Y1S1' => 'Y1S2',
         'Y1S2' => 'Y2S1',
         'Y2S1' => 'Y2S2',
@@ -82,13 +82,19 @@ class AutoPromoteStudents extends Command
         Student::with('generation')
             ->where(function ($q) use ($targetSemester) {
                 if ($targetSemester) {
-                    $q->where('current_semester', $targetSemester);
+                    $q->where('student_level', $targetSemester)
+                        ->orWhere(function ($fallback) use ($targetSemester) {
+                            $fallback->where(fn ($l) => $l->whereNull('student_level')->orWhere('student_level', ''))
+                                ->where('current_semester', $targetSemester);
+                        });
                 } else {
-                    $q->whereIn('current_semester', self::SEMESTERS)
-                        ->orWhereNull('current_semester')
-                        ->orWhere('current_semester', '');
+                    $q->whereIn('student_level', self::SEMESTERS)
+                        ->orWhereNull('student_level')
+                        ->orWhere('student_level', '')
+                        ->orWhereIn('current_semester', self::SEMESTERS);
                 }
             })
+            ->where(fn ($q) => $q->whereNull('student_level')->orWhereNotIn('student_level', ['graduated', 'GRADUATED']))
             ->whereIn('status', ['active', 'leave'])
             ->chunkById(100, function ($chunk) use ($targetLevelId, $dryRun, &$groupedStudentIds, &$totalEligible, &$previewRows) {
                 foreach ($chunk as $student) {
@@ -103,7 +109,7 @@ class AutoPromoteStudents extends Command
                             $student->student_level,
                             $next,
                             $student->current_semester ?? '-',
-                            $this->semesterMap[$student->current_semester ?? ''] ?? '?',
+                            $next,
                             $genId ?? 'auto',
                         );
                     } else {
@@ -161,16 +167,17 @@ class AutoPromoteStudents extends Command
             throw $e;
         }
 
-        $this->info(sprintf("\n%d students promoted successfully.", $totalEligible));
+        $this->info(sprintf("\n%d students promoted successfully.", $promotedTotal));
 
         return self::SUCCESS;
     }
 
     private function resolveNextSemester(Student $student): string
     {
-        $sem = $student->current_semester ?? '';
+        $level = strtoupper(trim((string) ($student->student_level ?? '')));
+        $sem = $level !== '' ? $level : strtoupper(trim((string) ($student->current_semester ?? '')));
 
-        return $this->semesterMap[$sem] ?? 'Y1S1';
+        return $this->semesterMap[$sem] ?? 'Y1S2';
     }
 
     private function isPromotionDue(): bool

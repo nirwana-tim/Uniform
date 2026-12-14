@@ -80,7 +80,11 @@ class ItemSizeController extends Controller
 
     public function destroy(ItemSize $itemSize): RedirectResponse
     {
-        $this->sizeService->destroy($itemSize);
+        try {
+            $this->sizeService->destroy($itemSize);
+        } catch (\RuntimeException $e) {
+            return redirect()->route('master-data.item-size.index')->with('error', $e->getMessage());
+        }
 
         return redirect()->route('master-data.item-size.index')->with('success', 'Ukuran item berhasil dihapus.');
     }

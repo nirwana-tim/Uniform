@@ -37,17 +37,19 @@ class UserService
      */
     public function store(array $data): User
     {
-        $user = User::create([
-            'name' => $data['name'],
-            'email' => $data['email'],
-            'password' => $data['password'],
-            'must_change_password' => true,
-            'is_active' => true,
-        ]);
+        return DB::transaction(function () use ($data): User {
+            $user = User::create([
+                'name' => $data['name'],
+                'email' => $data['email'],
+                'password' => $data['password'],
+                'must_change_password' => true,
+                'is_active' => true,
+            ]);
 
-        $user->assignRole($data['role']);
+            $user->assignRole($data['role']);
 
-        return $user;
+            return $user;
+        });
     }
 
     /**
@@ -55,24 +57,26 @@ class UserService
      */
     public function update(User $user, array $data): User
     {
-        if (isset($data['name'])) {
-            $user->name = $data['name'];
-        }
-        if (isset($data['email'])) {
-            $user->email = $data['email'];
-        }
-        if (! empty($data['password'])) {
-            $user->password = $data['password'];
-            $user->must_change_password = true;
-        }
+        return DB::transaction(function () use ($user, $data): User {
+            if (isset($data['name'])) {
+                $user->name = $data['name'];
+            }
+            if (isset($data['email'])) {
+                $user->email = $data['email'];
+            }
+            if (! empty($data['password'])) {
+                $user->password = $data['password'];
+                $user->must_change_password = true;
+            }
 
-        if (isset($data['role']) && $data['role'] !== $user->getRoleNames()->first()) {
-            $user->syncRoles([$data['role']]);
-        }
+            if (isset($data['role']) && $data['role'] !== $user->getRoleNames()->first()) {
+                $user->syncRoles([$data['role']]);
+            }
 
-        $user->save();
+            $user->save();
 
-        return $user;
+            return $user;
+        });
     }
 
     /**

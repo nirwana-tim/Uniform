@@ -43,6 +43,11 @@ return new class extends Migration
         if (! $indexes->contains(fn (array $idx): bool => $idx['name'] === 'eligibility_records_student_period_unique')) {
             Schema::table('eligibility_records', function (Blueprint $table) {
                 $table->unique(['student_id', 'period'], 'eligibility_records_student_period_unique');
+            });
+        }
+
+        if (! $indexes->contains(fn (array $idx): bool => $idx['name'] === 'eligibility_records_period_idx')) {
+            Schema::table('eligibility_records', function (Blueprint $table) {
                 $table->index('period', 'eligibility_records_period_idx');
             });
         }

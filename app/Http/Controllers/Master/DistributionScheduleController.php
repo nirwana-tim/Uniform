@@ -57,7 +57,9 @@ class DistributionScheduleController extends Controller
     public function fetchItems(Request $request): JsonResponse
     {
         $studyProgramId = $request->input('study_program_id') === 'all' ? -1 : $request->integer('study_program_id');
-        $checkedIds = $request->has('checked_ids') ? explode(',', $request->checked_ids) : [];
+        $checkedIds = $request->filled('checked_ids')
+            ? array_values(array_filter(explode(',', (string) $request->input('checked_ids')), fn (string $id): bool => $id !== ''))
+            : [];
 
         [$items, $checkedIds] = $this->scheduleService->fetchItems(
             $studyProgramId,

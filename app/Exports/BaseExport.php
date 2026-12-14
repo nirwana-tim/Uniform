@@ -183,11 +183,16 @@ abstract class BaseExport
 
     protected function setDropdown(Worksheet $sheet, string $range, array $options): void
     {
-        if (empty($options)) {
+        $cleanOptions = array_values(array_unique(array_filter(array_map(
+            fn ($opt): string => trim(str_replace(['"', ','], '', (string) $opt)),
+            $options
+        ), fn (string $v): bool => $v !== '')));
+
+        if ($cleanOptions === []) {
             return;
         }
 
-        $joined = implode(',', array_map(fn ($opt) => str_replace('"', '', (string) $opt), $options));
+        $joined = implode(',', $cleanOptions);
         if (strlen($joined) > 250) {
             return;
         }

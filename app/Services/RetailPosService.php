@@ -39,7 +39,7 @@ class RetailPosService
 
         $variants = ItemVariant::query()
             ->with(['item.category'])
-            ->whereHas('item')
+            ->whereHas('item', fn ($q) => $q->where('is_active', true))
             ->when($escaped, function ($q) use ($escaped) {
                 $q->where(function ($sub) use ($escaped) {
                     $sub->where('sku', 'like', "%{$escaped}%")
@@ -129,6 +129,14 @@ class RetailPosService
 
                 if (! $item || ! $variant || (int) $variant->item_id !== $item->id) {
                     throw new \RuntimeException('Barang atau varian ukuran tidak valid.');
+                }
+
+                if (! $item->is_active) {
+                    throw new \RuntimeException("Barang {$item->name} sedang nonaktif dan tidak dapat dijual.");
+                }
+
+                if ($qty <= 0) {
+                    throw new \RuntimeException('Jumlah item penjualan minimal 1.');
                 }
 
                 $pairKey = $item->id.'-'.$variant->id;

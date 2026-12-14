@@ -264,22 +264,27 @@ class StockOpnameService
                 $newBatches = StockBatch::query()
                     ->where('id', '>', $maxBatchId)
                     ->whereNull('stock_receive_item_id')
-                    ->where('created_at', $now)
                     ->whereIn('item_id', $surplusItemIds)
                     ->whereIn('variant_id', $surplusVariantIds)
                     ->orderBy('id')
-                    ->get(['id', 'item_id', 'variant_id'])
-                    ->keyBy(fn (StockBatch $stockBatch): string => $stockBatch->item_id.'-'.$stockBatch->variant_id);
+                    ->get(['id', 'item_id', 'variant_id']);
+
+                $batchQueue = [];
+                foreach ($newBatches as $stockBatch) {
+                    $batchQueue[$stockBatch->item_id.'-'.$stockBatch->variant_id][] = $stockBatch->id;
+                }
 
                 $movementRows = [];
                 foreach ($surplusMeta as $meta) {
+                    $pairKey = $meta['item_id'].'-'.$meta['variant_id'];
+                    $batchIdForMovement = $batchQueue[$pairKey] !== [] ? array_shift($batchQueue[$pairKey]) : null;
                     $movementRows[] = [
                         'item_id' => $meta['item_id'],
                         'variant_id' => $meta['variant_id'],
                         'type' => 'IN',
                         'quantity' => $meta['quantity'],
                         'hpp' => $meta['unit_hpp'],
-                        'stock_batch_id' => $newBatches->get($meta['item_id'].'-'.$meta['variant_id'])?->id,
+                        'stock_batch_id' => $batchIdForMovement,
                         'reference_type' => StockOpname::class,
                         'reference_id' => $batch->id,
                         'notes' => "Stock Opname adjustment (surplus) - {$batch->reference_number}",
@@ -297,13 +302,19 @@ class StockOpnameService
                     ->where('reference_id', $batch->id)
                     ->where('type', 'IN')
                     ->orderBy('id')
-                    ->get(['id', 'item_id', 'variant_id'])
-                    ->keyBy(fn (StockMovement $movement): string => $movement->item_id.'-'.$movement->variant_id);
+                    ->get(['id', 'item_id', 'variant_id']);
+
+                $movementQueue = [];
+                foreach ($newMovements as $movement) {
+                    $movementQueue[$movement->item_id.'-'.$movement->variant_id][] = $movement->id;
+                }
 
                 foreach ($surplusMeta as $meta) {
+                    $pairKey = $meta['item_id'].'-'.$meta['variant_id'];
+                    $movementIdForAdj = $movementQueue[$pairKey] !== [] ? array_shift($movementQueue[$pairKey]) : null;
                     $adjustmentRows[] = [
                         'stock_opname_id' => $batch->id,
-                        'stock_movement_id' => $newMovements->get($meta['item_id'].'-'.$meta['variant_id'])?->id,
+                        'stock_movement_id' => $movementIdForAdj,
                         'type' => 'surplus',
                         'quantity' => $meta['quantity'],
                         'reason' => 'Surplus',

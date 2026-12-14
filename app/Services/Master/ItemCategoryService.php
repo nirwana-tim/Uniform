@@ -26,6 +26,10 @@ class ItemCategoryService
 
     public function destroy(ItemCategory $category): void
     {
+        if ($category->items()->exists()) {
+            throw new \RuntimeException('Kategori barang tidak dapat dihapus karena masih digunakan pada master barang.');
+        }
+
         $category->delete();
         CacheKeyRegistry::forgetReportLookup();
     }

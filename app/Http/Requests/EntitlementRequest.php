@@ -25,7 +25,12 @@ class EntitlementRequest extends FormRequest
                 'max:50',
                 Rule::unique('entitlements')
                     ->where(function ($q) use ($generationId) {
-                        $q->where('student_level', $this->input('student_level'));
+                        $studentLevel = $this->input('student_level');
+                        if ($studentLevel !== null && $studentLevel !== '') {
+                            $q->where('student_level', $studentLevel);
+                        } else {
+                            $q->whereNull('student_level');
+                        }
                         if ($generationId !== null) {
                             $q->where('generation_id', $generationId);
                         } else {

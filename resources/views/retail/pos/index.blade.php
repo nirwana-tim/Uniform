@@ -234,10 +234,6 @@
                                 <input type="text" name="notes" x-model="notes" placeholder="Catatan transaksi..." class="w-full border-gray-300 rounded-md text-sm">
                             </div>
 
-                            @if ($errors->any())
-                                <x-alert type="error">{{ $errors->first() }}</x-alert>
-                            @endif
-
                             <div class="flex items-center justify-between pt-2 border-t border-gray-100">
                                 <span class="text-sm font-semibold text-gray-700">Total Bayar</span>
                                 <span class="text-xl font-bold text-primary-700" x-text="fmt(total)"></span>

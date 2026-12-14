@@ -9,19 +9,88 @@ use App\Models\Student;
 use App\Models\StudentGeneration;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\ToCollection;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Concerns\WithValidation;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 
-class EntitlementImport implements ToCollection, WithHeadingRow, WithValidation
+class EntitlementImport extends StringValueBinder implements SkipsEmptyRows, ToCollection, WithCustomValueBinder, WithHeadingRow, WithMultipleSheets, WithValidation
 {
     private int $importedCount = 0;
 
     private int $totalRows = 0;
 
+    public function sheets(): array
+    {
+        $parent = $this;
+
+        return [
+            0 => new class($parent) extends StringValueBinder implements SkipsEmptyRows, ToCollection, WithCustomValueBinder, WithHeadingRow, WithValidation
+            {
+                public function __construct(private EntitlementImport $parent) {}
+
+                public function headingRow(): int
+                {
+                    return $this->parent->headingRow();
+                }
+
+                public function isEmptyWhen(array $row): bool
+                {
+                    return $this->parent->isEmptyWhen($row);
+                }
+
+                public function prepareForValidation(array $data, int $index): array
+                {
+                    return $this->parent->prepareForValidation($data, $index);
+                }
+
+                public function collection(Collection $rows): void
+                {
+                    $this->parent->collection($rows);
+                }
+
+                public function rules(): array
+                {
+                    return $this->parent->rules();
+                }
+            },
+        ];
+    }
+
     public function headingRow(): int
     {
         return 4;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    public function isEmptyWhen(array $row): bool
+    {
+        $hasCode = trim((string) ($row['entitlement_code'] ?? $row['prodi_level'] ?? '')) !== '';
+        $hasLevel = trim((string) ($row['student_level'] ?? $row['tipe'] ?? '')) !== '';
+        $hasGen = trim((string) ($row['generation'] ?? $row['angkatan'] ?? '')) !== '';
+
+        return ! ($hasCode || $hasLevel || $hasGen);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public function prepareForValidation(array $data, int $index): array
+    {
+        foreach ($data as $key => $value) {
+            if (is_string($value)) {
+                $trimmed = trim($value);
+                $data[$key] = $trimmed === '' ? null : $trimmed;
+            }
+        }
+
+        return $data;
     }
 
     public function getTotalRows(): int
@@ -46,7 +115,13 @@ class EntitlementImport implements ToCollection, WithHeadingRow, WithValidation
 
     public function collection(Collection $rows): void
     {
-        $this->totalRows = $this->countRows($rows);
+        $rows = $rows->filter(function ($row): bool {
+            $arr = $row instanceof Collection ? $row->toArray() : (array) $row;
+
+            return ! $this->isEmptyWhen($arr);
+        })->values();
+
+        $this->totalRows = $rows->count();
         $this->importedCount = 0;
 
         if ($rows->isEmpty()) {
@@ -89,10 +164,19 @@ class EntitlementImport implements ToCollection, WithHeadingRow, WithValidation
 
                 $studentLevel = $this->resolveStudentLevel($rawType);
 
-                $codes = ($studentsByLevel->get($generation->id.'|'.$studentLevel) ?? collect())
+                $explicitCode = strtoupper(trim((string) ($row['entitlement_code'] ?? $row['prodi_level'] ?? '')));
+                $levelCodes = ($studentsByLevel->get($generation->id.'|'.$studentLevel) ?? collect())
                     ->pluck('entitlement_code')
                     ->unique()
                     ->values();
+
+                if ($explicitCode !== '' && $levelCodes->contains($explicitCode)) {
+                    $codes = collect([$explicitCode]);
+                } elseif ($explicitCode !== '' && preg_match('/^[A-Z0-9_-]{3,}$/', $explicitCode) === 1) {
+                    $codes = collect([$explicitCode]);
+                } else {
+                    $codes = $levelCodes;
+                }
 
                 if ($codes->isEmpty()) {
                     continue;
@@ -200,8 +284,9 @@ class EntitlementImport implements ToCollection, WithHeadingRow, WithValidation
             str_contains($type, 'year 3 sem 2') || str_contains($type, 'y3s2') => 'Y3S2',
             str_contains($type, 'year 4 sem 1') || str_contains($type, 'y4s1') => 'Y4S1',
             str_contains($type, 'year 4 sem 2') || str_contains($type, 'y4s2') => 'Y4S2',
+            str_contains($type, 'graduated') || str_contains($type, 'lulus') => 'graduated',
             str_contains($type, 'continuing') => 'Y2S1',
-            default => 'Y2S1',
+            default => throw new \InvalidArgumentException("Student level '{$rawType}' tidak dikenali pada import hak barang."),
         };
     }
 

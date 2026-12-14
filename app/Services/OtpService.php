@@ -53,8 +53,15 @@ class OtpService
                 return 'invalid';
             }
 
+            if (! $recentOtp->expires_at || $recentOtp->expires_at->isPast()) {
+                $recentOtp->update(['used_at' => now()]);
+
+                return 'expired';
+            }
+
             if ((int) $recentOtp->attempts >= $maxAttempts) {
                 OtpCode::where('user_id', $user->id)
+                    ->where('email', $email)
                     ->where('type', $type)
                     ->whereNull('used_at')
                     ->update(['used_at' => now()]);
@@ -62,11 +69,12 @@ class OtpService
                 return 'locked';
             }
 
-            if (! $recentOtp->expires_at || $recentOtp->expires_at->isPast() || ! hash_equals((string) $recentOtp->code, $providedHash)) {
+            if (! hash_equals((string) $recentOtp->code, $providedHash)) {
                 $recentOtp->increment('attempts');
 
                 if ((int) $recentOtp->attempts >= $maxAttempts) {
                     OtpCode::where('user_id', $user->id)
+                        ->where('email', $email)
                         ->where('type', $type)
                         ->whereNull('used_at')
                         ->update(['used_at' => now()]);

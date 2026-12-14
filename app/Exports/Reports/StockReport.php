@@ -31,6 +31,7 @@ class StockReport extends BaseExport implements FromQuery, WithChunkReading, Wit
     public function query(): Builder
     {
         $movementTotals = DB::table('stock_movements')
+            ->whereNull('deleted_at')
             ->select(
                 'item_id',
                 'variant_id',

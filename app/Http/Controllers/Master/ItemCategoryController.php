@@ -74,7 +74,11 @@ class ItemCategoryController extends Controller
 
     public function destroy(ItemCategory $itemCategory): RedirectResponse
     {
-        $this->categoryService->destroy($itemCategory);
+        try {
+            $this->categoryService->destroy($itemCategory);
+        } catch (\RuntimeException $e) {
+            return redirect()->route('master-data.item-category.index')->with('error', $e->getMessage());
+        }
 
         return redirect()->route('master-data.item-category.index')->with('success', 'Kategori item berhasil dihapus.');
     }

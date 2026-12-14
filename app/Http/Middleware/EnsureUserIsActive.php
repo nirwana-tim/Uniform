@@ -28,7 +28,7 @@ class EnsureUserIsActive
             }
 
             return redirect()->route('login')->withErrors([
-                'login' => 'Akun Anda telah dinonaktifkan. Hubungi administrator.',
+                'email' => 'Akun Anda telah dinonaktifkan. Hubungi administrator.',
             ]);
         }
 

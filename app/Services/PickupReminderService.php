@@ -67,6 +67,18 @@ class PickupReminderService
             return collect();
         }
 
+        if (blank($period)) {
+            $studentsWithNamedPeriod = $records
+                ->filter(fn (EligibilityRecord $r): bool => filled($r->period) && $r->period !== 'default')
+                ->pluck('student_id')
+                ->unique()
+                ->flip();
+
+            $records = $records->reject(
+                fn (EligibilityRecord $r): bool => $r->period === 'default' && $studentsWithNamedPeriod->has($r->student_id)
+            )->values();
+        }
+
         $studentIds = $records->pluck('student_id')->unique()->values()->all();
 
         $takenRows = DB::table('distribution_items as di')
@@ -191,9 +203,11 @@ class PickupReminderService
                     $sizeLabel = '-';
                     if ($student->sizeProfile) {
                         $catCode = $item->category?->code;
-                        $sizeLabel = $catCode === 'SHO'
-                            ? ($student->sizeProfile->sepatu_size ?: '-')
-                            : ($student->sizeProfile->baju_size ?: '-');
+                        $sizeLabel = match ($catCode) {
+                            'SHO' => $student->sizeProfile->sepatu_size ?: '-',
+                            'UNF' => $student->sizeProfile->baju_size ?: '-',
+                            default => '-',
+                        };
                     }
 
                     $pendingItems[] = [

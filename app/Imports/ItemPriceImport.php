@@ -10,16 +10,41 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException as IlluminateValidationException;
 use Maatwebsite\Excel\Concerns\ToCollection;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Validators\Failure;
 use Maatwebsite\Excel\Validators\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 
-class ItemPriceImport implements ToCollection, WithHeadingRow
+class ItemPriceImport extends StringValueBinder implements ToCollection, WithCustomValueBinder, WithHeadingRow, WithMultipleSheets
 {
     private int $importedCount = 0;
 
     private int $totalRows = 0;
+
+    public function sheets(): array
+    {
+        $parent = $this;
+
+        return [
+            0 => new class($parent) extends StringValueBinder implements ToCollection, WithCustomValueBinder, WithHeadingRow
+            {
+                public function __construct(private ItemPriceImport $parent) {}
+
+                public function headingRow(): int
+                {
+                    return $this->parent->headingRow();
+                }
+
+                public function collection(Collection $rows): void
+                {
+                    $this->parent->collection($rows);
+                }
+            },
+        ];
+    }
 
     public function headingRow(): int
     {
@@ -61,6 +86,7 @@ class ItemPriceImport implements ToCollection, WithHeadingRow
                 $effectiveDate = $record['tanggal_efektif']
                     ?: $this->resolveEffectiveDate($record['tahun_akademik'] ?? null);
 
+                $dedupeKey = $itemId.'|'.$effectiveDate;
                 $rowData = [
                     'item_id' => $itemId,
                     'academic_year' => $record['tahun_akademik'],
@@ -72,17 +98,19 @@ class ItemPriceImport implements ToCollection, WithHeadingRow
                 ];
 
                 if ($record['has_hpp']) {
-                    $rowsWithHpp[] = $rowData;
+                    unset($rowsWithoutHpp[$dedupeKey]);
+                    $rowsWithHpp[$dedupeKey] = $rowData;
                 } else {
-                    $rowsWithoutHpp[] = $rowData;
+                    unset($rowsWithHpp[$dedupeKey]);
+                    $rowsWithoutHpp[$dedupeKey] = $rowData;
                 }
-
-                $this->importedCount++;
             }
+
+            $this->importedCount = count($rowsWithHpp) + count($rowsWithoutHpp);
 
             if ($rowsWithoutHpp !== []) {
                 ItemPrice::upsert(
-                    $rowsWithoutHpp,
+                    array_values($rowsWithoutHpp),
                     ['item_id', 'effective_date'],
                     ['academic_year', 'selling_price', 'updated_at']
                 );
@@ -90,7 +118,7 @@ class ItemPriceImport implements ToCollection, WithHeadingRow
 
             if ($rowsWithHpp !== []) {
                 ItemPrice::upsert(
-                    $rowsWithHpp,
+                    array_values($rowsWithHpp),
                     ['item_id', 'effective_date'],
                     ['academic_year', 'selling_price', 'hpp', 'updated_at']
                 );
@@ -114,10 +142,17 @@ class ItemPriceImport implements ToCollection, WithHeadingRow
             return $term === 'genap' ? "{$endYear}-01-01" : "{$startYear}-07-01";
         }
 
-        $timestamp = strtotime($tahunAkademik);
+        $trimmed = trim($tahunAkademik);
+        if (preg_match('/^\d{4}$/', $trimmed) === 1) {
+            return "{$trimmed}-01-01";
+        }
 
-        if ($timestamp !== false) {
-            return date('Y-m-d', $timestamp);
+        if (preg_match('/[-\\/a-zA-Z]/', $trimmed) === 1) {
+            $timestamp = strtotime($trimmed);
+
+            if ($timestamp !== false) {
+                return date('Y-m-d', $timestamp);
+            }
         }
 
         return now()->startOfYear()->toDateString();
@@ -157,7 +192,7 @@ class ItemPriceImport implements ToCollection, WithHeadingRow
             }
 
             $records[] = [
-                'row' => $index + 1,
+                'row' => $index + $this->headingRow() + 1,
                 'kode_barang' => $kodeBarang,
                 'tahun_akademik' => $tahunAkademik,
                 'raw_tanggal_efektif' => $rawDate,

@@ -13,8 +13,6 @@ class VendorRequest extends FormRequest
 
     public function rules(): array
     {
-        $vendorId = $this->route('vendor')?->id;
-
         return [
             'name' => 'required|string|max:255',
             'email' => 'nullable|email|max:255',

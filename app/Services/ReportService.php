@@ -24,8 +24,12 @@ class ReportService
             ->whereIn('status', ['completed', 'partial']);
 
         if ($period) {
-            $query->whereHas('schedule', function ($q) use ($period) {
-                $q->where('period', $period);
+            $query->where(function ($q) use ($period) {
+                $q->where('period', $period)
+                    ->orWhere('entitlement_period', $period)
+                    ->orWhereHas('schedule', function ($sq) use ($period) {
+                        $sq->where('period', $period);
+                    });
             });
         }
 
@@ -54,8 +58,12 @@ class ReportService
             ->groupBy('students.study_program_id', 'study_programs.name');
 
         if ($period) {
-            $query->whereHas('schedule', function ($q) use ($period) {
-                $q->where('period', $period);
+            $query->where(function ($q) use ($period) {
+                $q->where('distribution_transactions.period', $period)
+                    ->orWhere('distribution_transactions.entitlement_period', $period)
+                    ->orWhereHas('schedule', function ($sq) use ($period) {
+                        $sq->where('period', $period);
+                    });
             });
         }
 
@@ -173,14 +181,25 @@ class ReportService
             ->when($generationId, fn ($q) => $q->where('students.generation_id', $generationId));
 
         if ($period) {
-            $receivedSub->where(function ($q) use ($period) {
-                $q->where('distribution_transactions.period', $period)
-                    ->orWhere('distribution_transactions.entitlement_period', $period)
-                    ->orWhereExists(function ($sub) use ($period) {
-                        $sub->select(DB::raw(1))
-                            ->from('distribution_schedules')
-                            ->whereColumn('distribution_schedules.id', '=', 'distribution_transactions.schedule_id')
-                            ->where('distribution_schedules.period', '=', $period);
+            $receivedSub->whereExists(function ($eligSub) use ($period) {
+                $eligSub->select(DB::raw(1))
+                    ->from('eligibility_records')
+                    ->whereColumn('eligibility_records.student_id', '=', 'students.id')
+                    ->where('eligibility_records.is_eligible', 1)
+                    ->where('eligibility_records.period', '=', $period);
+            })->where(function ($q) use ($period) {
+                $q->where('distribution_transactions.entitlement_period', $period)
+                    ->orWhere(function ($legacy) use ($period) {
+                        $legacy->whereNull('distribution_transactions.entitlement_period')
+                            ->where(function ($sub) use ($period) {
+                                $sub->where('distribution_transactions.period', $period)
+                                    ->orWhereExists(function ($sSub) use ($period) {
+                                        $sSub->select(DB::raw(1))
+                                            ->from('distribution_schedules')
+                                            ->whereColumn('distribution_schedules.id', '=', 'distribution_transactions.schedule_id')
+                                            ->where('distribution_schedules.period', '=', $period);
+                                    });
+                            });
                     });
             });
         }
@@ -225,7 +244,7 @@ class ReportService
                 'study_programs.name as study_program_name',
                 DB::raw('COALESCE(eligible.total_eligible, 0) as total_eligible'),
                 DB::raw('COALESCE(received.total_received, 0) as total_received'),
-                DB::raw('GREATEST(0, COALESCE(eligible.total_eligible, 0) - COALESCE(received.total_received, 0)) as not_received')
+                DB::raw('CASE WHEN COALESCE(eligible.total_eligible, 0) > COALESCE(received.total_received, 0) THEN COALESCE(eligible.total_eligible, 0) - COALESCE(received.total_received, 0) ELSE 0 END as not_received')
             )
             ->leftJoinSub($eligibleSub, 'eligible', 'eligible.study_program_id', '=', 'study_programs.id')
             ->leftJoinSub($receivedSub, 'received', 'received.study_program_id', '=', 'study_programs.id')
@@ -285,32 +304,38 @@ class ReportService
             ->select(
                 'reference_id',
                 'item_id',
-                'variant_id',
+                DB::raw('COALESCE(variant_id, 0) as variant_key'),
                 DB::raw('SUM(quantity * hpp) / NULLIF(SUM(quantity), 0) as fifo_hpp')
             )
             ->where('reference_type', StockOpname::class)
             ->where('type', 'OUT')
             ->whereNull('deleted_at')
-            ->groupBy('reference_id', 'item_id', 'variant_id');
+            ->groupBy('reference_id', 'item_id', DB::raw('COALESCE(variant_id, 0)'));
+
+        $rowHppSql = 'COALESCE(NULLIF(fifo_mov.fifo_hpp, 0), NULLIF(stock_balances.last_hpp, 0), items.hpp, 0)';
+        $lossQtySql = 'CASE WHEN (stock_opname_items.physical_quantity - stock_opname_items.system_quantity) < 0 THEN (stock_opname_items.system_quantity - stock_opname_items.physical_quantity) ELSE 0 END';
+        $surplusQtySql = 'CASE WHEN (stock_opname_items.physical_quantity - stock_opname_items.system_quantity) > 0 THEN (stock_opname_items.physical_quantity - stock_opname_items.system_quantity) ELSE 0 END';
 
         $query = StockOpnameItem::select(
             'items.name as item_name',
             'item_categories.label as category_name',
             'item_categories.code as category_code',
-            DB::raw('COALESCE(AVG(NULLIF(fifo_mov.fifo_hpp, 0)), AVG(NULLIF(stock_balances.last_hpp, 0)), MAX(items.hpp), 0) as hpp'),
-            DB::raw('SUM(CASE WHEN (stock_opname_items.physical_quantity - stock_opname_items.system_quantity) < 0 THEN (stock_opname_items.system_quantity - stock_opname_items.physical_quantity) ELSE 0 END) as qty_loss'),
-            DB::raw('SUM(CASE WHEN (stock_opname_items.physical_quantity - stock_opname_items.system_quantity) > 0 THEN (stock_opname_items.physical_quantity - stock_opname_items.system_quantity) ELSE 0 END) as qty_surplus')
+            DB::raw("COALESCE(SUM(CASE WHEN ({$lossQtySql}) > 0 THEN ({$lossQtySql}) * ({$rowHppSql}) ELSE 0 END) / NULLIF(SUM({$lossQtySql}), 0), AVG(NULLIF(fifo_mov.fifo_hpp, 0)), AVG(NULLIF(stock_balances.last_hpp, 0)), MAX(items.hpp), 0) as hpp"),
+            DB::raw("SUM({$lossQtySql}) as qty_loss"),
+            DB::raw("SUM({$surplusQtySql}) as qty_surplus"),
+            DB::raw("SUM(({$lossQtySql}) * ({$rowHppSql})) as total_loss_value"),
+            DB::raw("SUM(({$surplusQtySql}) * ({$rowHppSql})) as total_surplus_value")
         )
             ->join('items', 'stock_opname_items.item_id', '=', 'items.id')
             ->leftJoin('item_categories', 'items.category_id', '=', 'item_categories.id')
             ->leftJoinSub($fifoMovementSub, 'fifo_mov', function ($join) {
                 $join->on('fifo_mov.reference_id', '=', 'stock_opname_items.stock_opname_id')
                     ->on('fifo_mov.item_id', '=', 'stock_opname_items.item_id')
-                    ->on('fifo_mov.variant_id', '=', 'stock_opname_items.variant_id');
+                    ->whereRaw('fifo_mov.variant_key = COALESCE(stock_opname_items.variant_id, 0)');
             })
             ->leftJoin('stock_balances', function ($join) {
                 $join->on('stock_balances.item_id', '=', 'stock_opname_items.item_id')
-                    ->on('stock_balances.variant_id', '=', 'stock_opname_items.variant_id');
+                    ->whereRaw('COALESCE(stock_balances.variant_id, 0) = COALESCE(stock_opname_items.variant_id, 0)');
             })
             ->groupBy('items.id', 'items.name', 'item_categories.label', 'item_categories.code')
             ->orderBy('items.name');
@@ -331,8 +356,8 @@ class ReportService
 
     public function getDashboardViewData(): array
     {
-        $minDist = DB::table('distribution_transactions')->whereNull('deleted_at')->whereNotNull('pickup_time')->min('pickup_time');
-        $maxDist = DB::table('distribution_transactions')->whereNull('deleted_at')->whereNotNull('pickup_time')->max('pickup_time');
+        $minDist = DB::table('distribution_transactions')->whereNull('deleted_at')->selectRaw('MIN(COALESCE(pickup_time, created_at)) as d')->value('d');
+        $maxDist = DB::table('distribution_transactions')->whereNull('deleted_at')->selectRaw('MAX(COALESCE(pickup_time, created_at)) as d')->value('d');
         $minRetail = DB::table('retail_sales')->whereNull('deleted_at')->where('status', 'completed')->min('sold_at');
         $maxRetail = DB::table('retail_sales')->whereNull('deleted_at')->where('status', 'completed')->max('sold_at');
 
@@ -361,8 +386,8 @@ class ReportService
             ->select('i.category_id', DB::raw('SUM(di.quantity) as total_sold'))
             ->whereIn('dt.status', ['completed', 'partial'])
             ->whereNull('dt.deleted_at')
-            ->when($start, fn ($q) => $q->where('dt.pickup_time', '>=', $start))
-            ->when($end, fn ($q) => $q->where('dt.pickup_time', '<=', $end))
+            ->when($start, fn ($q) => $q->whereRaw('COALESCE(dt.pickup_time, dt.created_at) >= ?', [$start]))
+            ->when($end, fn ($q) => $q->whereRaw('COALESCE(dt.pickup_time, dt.created_at) <= ?', [$end]))
             ->when($categoryId, fn ($q) => $q->where('i.category_id', $categoryId))
             ->when($itemId, fn ($q) => $q->where('di.item_id', $itemId));
 
@@ -429,8 +454,8 @@ class ReportService
             )
             ->whereIn('dt.status', ['completed', 'partial'])
             ->whereNull('dt.deleted_at')
-            ->when($start, fn ($q) => $q->where('dt.pickup_time', '>=', $start))
-            ->when($end, fn ($q) => $q->where('dt.pickup_time', '<=', $end))
+            ->when($start, fn ($q) => $q->whereRaw('COALESCE(dt.pickup_time, dt.created_at) >= ?', [$start]))
+            ->when($end, fn ($q) => $q->whereRaw('COALESCE(dt.pickup_time, dt.created_at) <= ?', [$end]))
             ->when($categoryId, fn ($q) => $q->where('i.category_id', $categoryId))
             ->when($itemId, fn ($q) => $q->where('di.item_id', $itemId))
             ->groupBy('i.id', 'i.name')
@@ -513,7 +538,7 @@ class ReportService
             return ["DATE_FORMAT({$col}, '%Y-%m') as month_val", "DATE_FORMAT({$col}, '%b-%y') as month_label"];
         };
 
-        [$distMonthVal, $distMonthLabel] = $formatMonth('dt.pickup_time');
+        [$distMonthVal, $distMonthLabel] = $formatMonth('COALESCE(dt.pickup_time, dt.created_at)');
         $distMonthly = DB::table('distribution_items as di')
             ->join('distribution_transactions as dt', 'dt.id', '=', 'di.transaction_id')
             ->join('items as i', 'i.id', '=', 'di.item_id')
@@ -525,8 +550,8 @@ class ReportService
             )
             ->whereIn('dt.status', ['completed', 'partial'])
             ->whereNull('dt.deleted_at')
-            ->when($start, fn ($q) => $q->where('dt.pickup_time', '>=', $start))
-            ->when($end, fn ($q) => $q->where('dt.pickup_time', '<=', $end))
+            ->when($start, fn ($q) => $q->whereRaw('COALESCE(dt.pickup_time, dt.created_at) >= ?', [$start]))
+            ->when($end, fn ($q) => $q->whereRaw('COALESCE(dt.pickup_time, dt.created_at) <= ?', [$end]))
             ->when($categoryId, fn ($q) => $q->where('i.category_id', $categoryId))
             ->when($itemId, fn ($q) => $q->where('di.item_id', $itemId))
             ->groupBy('month_val', 'month_label')
@@ -709,8 +734,8 @@ class ReportService
             ->whereNull('dt.deleted_at')
             ->where('di.quantity', '>', 0)
             ->when(filled($category), fn ($q) => $q->where('ic.code', $category))
-            ->when(filled($startDate), fn ($q) => $q->where('dt.pickup_time', '>=', $startDate.' 00:00:00'))
-            ->when(filled($endDate), fn ($q) => $q->where('dt.pickup_time', '<=', $endDate.' 23:59:59'))
+            ->when(filled($startDate), fn ($q) => $q->whereRaw('COALESCE(dt.pickup_time, dt.created_at) >= ?', [$startDate.' 00:00:00']))
+            ->when(filled($endDate), fn ($q) => $q->whereRaw('COALESCE(dt.pickup_time, dt.created_at) <= ?', [$endDate.' 23:59:59']))
             ->select(
                 'i.name as item_name',
                 'i.code as item_code',
@@ -804,7 +829,7 @@ class ReportService
         $entitlementService = app(EntitlementService::class);
 
         $students = Student::withTrashed()
-            ->with(['studyProgram.faculty', 'generation', 'studentLevel', 'eligibilities'])
+            ->with(['studyProgram.faculty', 'generation', 'studentLevel', 'eligibilities', 'semesterHistories'])
             ->when($studyProgramId, fn ($q) => $q->where('study_program_id', $studyProgramId))
             ->when($generationId, fn ($q) => $q->where('generation_id', $generationId))
             ->where(function ($q) use ($period) {
@@ -857,8 +882,20 @@ class ReportService
                 ? $student->eligibilities->firstWhere('period', $period)
                 : $student->eligibilities->where('is_eligible', true)->sortByDesc('id')->first();
 
+            $targetPeriod = $eligRecord?->period ?: $period;
             $targetLevel = $eligRecord?->student_level ?: $student->student_level;
-            $entitlement = $entitlementService->resolveFromPreloaded($preloadedEntitlements, $student, $targetLevel);
+            $probeStudent = $student;
+            if ($targetLevel && $targetLevel !== $student->student_level) {
+                $hist = $student->semesterHistories
+                    ->first(fn ($h) => $h->student_level === $targetLevel && (! $targetPeriod || $h->period === $targetPeriod))
+                    ?? $student->semesterHistories->where('student_level', $targetLevel)->sortByDesc('id')->first();
+                if ($hist && ($hist->study_program_id !== $student->study_program_id || $hist->generation_id !== $student->generation_id)) {
+                    $probeStudent = $student->replicate(['entitlement_code']);
+                    $probeStudent->study_program_id = $hist->study_program_id ?? $student->study_program_id;
+                    $probeStudent->generation_id = $hist->generation_id ?? $student->generation_id;
+                }
+            }
+            $entitlement = $entitlementService->resolveFromPreloaded($preloadedEntitlements, $probeStudent, $targetLevel);
 
             $studentTaken = $takenRows->get($student->id, collect());
             $takenByKey = [];
@@ -1021,7 +1058,18 @@ class ReportService
         foreach ($txs as $tx) {
             $txPeriod = $tx->period ?: ($tx->schedule?->period ?: '-');
             $entPeriod = $tx->entitlement_period ?: $txPeriod;
-            $levelRaw = $tx->student_level_at_distribution ?: $tx->student?->student_level;
+            $matchedElig = $tx->student
+                ? ($tx->student->eligibilities->first(fn ($e) => $e->period === $entPeriod && filled($e->student_level))
+                    ?? $tx->student->eligibilities->firstWhere('period', $entPeriod))
+                : null;
+            $matchedHist = ($tx->student && ! $tx->student_level_at_distribution && ! $matchedElig?->student_level)
+                ? $tx->student->semesterHistories->firstWhere('period', $entPeriod)
+                : null;
+            $levelRaw = $tx->student_level_at_distribution
+                ?: $matchedElig?->student_level
+                ?: $tx->schedule?->student_level
+                ?: $matchedHist?->student_level
+                ?: $tx->student?->student_level;
             $levelKey = (string) ($levelRaw ?? '');
 
             $receivedStudentKeys[$tx->student_id.'|'.$entPeriod.'|'.$levelKey] = true;

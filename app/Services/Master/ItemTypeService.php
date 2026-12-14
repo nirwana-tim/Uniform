@@ -24,6 +24,10 @@ class ItemTypeService
 
     public function destroy(ItemType $itemType): void
     {
+        if ($itemType->items()->exists()) {
+            throw new \RuntimeException('Tipe barang tidak dapat dihapus karena masih digunakan pada master barang.');
+        }
+
         $itemType->delete();
     }
 }

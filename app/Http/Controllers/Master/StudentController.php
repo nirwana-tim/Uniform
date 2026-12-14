@@ -266,10 +266,16 @@ class StudentController extends Controller
 
     public function export(Request $request): BinaryFileResponse
     {
+        $validated = $request->validate([
+            'q' => ['nullable', 'string', 'max:255'],
+            'study_program_id' => ['nullable', 'integer', 'min:1'],
+            'generation_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+
         return (new StudentExport(
-            search: $request->input('q'),
-            studyProgramId: $request->input('study_program_id'),
-            generationId: $request->input('generation_id'),
+            search: $validated['q'] ?? null,
+            studyProgramId: isset($validated['study_program_id']) ? (int) $validated['study_program_id'] : null,
+            generationId: isset($validated['generation_id']) ? (int) $validated['generation_id'] : null,
         ))->download('students-'.now()->format('Ymd').'.xlsx');
     }
 

@@ -8,17 +8,20 @@ use App\Models\Vendor;
 use App\Services\StockService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException as IlluminateValidationException;
 use Maatwebsite\Excel\Concerns\ToCollection;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Validators\Failure;
 use Maatwebsite\Excel\Validators\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 
-class StockReceiveImport implements ToCollection, WithHeadingRow, WithMultipleSheets
+class StockReceiveImport extends StringValueBinder implements ToCollection, WithCustomValueBinder, WithHeadingRow, WithMultipleSheets
 {
     private int $importedCount = 0;
 
@@ -72,27 +75,29 @@ class StockReceiveImport implements ToCollection, WithHeadingRow, WithMultipleSh
             }
         }
 
-        foreach ($groups as $group) {
-            $vendor = $vendors[trim($group['vendor_name'])];
+        DB::transaction(function () use ($groups, $vendors, $stockService) {
+            foreach ($groups as $group) {
+                $vendor = $vendors[trim($group['vendor_name'])];
 
-            $data = [
-                'vendor_id' => $vendor->id,
-                'receive_date' => $group['receive_date'],
-                'reference_number' => $group['reference_number'],
-                'notes' => $group['notes'],
-                'items' => $group['resolved_items'],
-            ];
+                $data = [
+                    'vendor_id' => $vendor->id,
+                    'receive_date' => $group['receive_date'],
+                    'reference_number' => $group['reference_number'],
+                    'notes' => $group['notes'],
+                    'items' => $group['resolved_items'],
+                ];
 
-            $stockService->receiveStock($data);
-            $this->importedCount += count($data['items']);
-        }
+                $stockService->receiveStock($data);
+                $this->importedCount += count($data['items']);
+            }
+        });
     }
 
     public function sheets(): array
     {
         $parent = $this;
 
-        return [0 => new class($parent) implements ToCollection, WithHeadingRow
+        return [0 => new class($parent) extends StringValueBinder implements ToCollection, WithCustomValueBinder, WithHeadingRow
         {
             private StockReceiveImport $parent;
 
@@ -142,7 +147,7 @@ class StockReceiveImport implements ToCollection, WithHeadingRow, WithMultipleSh
             $rawDate = $values['receive_date'] ?? $values['tanggal'] ?? $values['tanggal_terima'] ?? $values['tgl_terima'] ?? null;
 
             $records[] = [
-                'row' => $index + 1,
+                'row' => $index + $this->headingRow() + 1,
                 'kode_barang' => $this->clean($values['item_code'] ?? $values['kode_barang'] ?? null),
                 'sku' => $this->clean($values['size_sku'] ?? $values['sku'] ?? $values['sku_varian'] ?? $values['varian_sku'] ?? null),
                 'quantity' => $this->parseNumeric($values['qty'] ?? $values['quantity'] ?? null),
@@ -199,6 +204,19 @@ class StockReceiveImport implements ToCollection, WithHeadingRow, WithMultipleSh
                     'notes' => $record['notes'],
                     'items' => [],
                 ];
+            } elseif (
+                strcasecmp(trim((string) $groups[$key]['vendor_name']), trim((string) $record['vendor'])) !== 0
+                || $groups[$key]['receive_date'] !== $record['tanggal']
+            ) {
+                throw new ValidationException(
+                    IlluminateValidationException::withMessages([]),
+                    [new Failure(
+                        $record['row'],
+                        'nomor_ref',
+                        ["Reference No '{$ref}' pada baris {$record['row']} memiliki vendor atau tanggal berbeda dengan baris sebelumnya."],
+                        $record
+                    )]
+                );
             }
 
             $groups[$key]['items'][] = $record;

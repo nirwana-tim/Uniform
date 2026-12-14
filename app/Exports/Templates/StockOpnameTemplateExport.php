@@ -73,7 +73,7 @@ class StockOpnameTemplateExport extends BaseExport implements FromArray, WithCus
         $sheet->setAutoFilter('A'.$headerRow.':'.$lastCol.$headerRow);
 
         $this->setDropdown($sheet, 'A5:A500', Item::pluck('code')->toArray());
-        $this->setDropdown($sheet, 'B5:B500', ItemVariant::pluck('size_label')->toArray());
+        $this->setDropdown($sheet, 'B5:B500', ItemVariant::distinct()->pluck('size_label')->toArray());
 
         return null;
     }

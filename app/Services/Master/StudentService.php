@@ -36,6 +36,10 @@ class StudentService
                 ->resolveFromNim($data['nim'])?->id;
         }
 
+        if (! isset($data['current_semester']) && isset($data['student_level'])) {
+            $data['current_semester'] = $data['student_level'];
+        }
+
         return DB::transaction(function () use ($data, $bajuSize, $sepatuSize, $isEligible, $eligibilityPeriod) {
             $student = Student::create($data);
 
@@ -70,6 +74,11 @@ class StudentService
                     ->resolveFromNim($data['nim'])?->id;
             }
 
+            $oldLevel = $student->student_level;
+            if (isset($data['student_level']) && ! array_key_exists('current_semester', $data)) {
+                $data['current_semester'] = $data['student_level'];
+            }
+
             $student->update($data);
 
             if (filled($bajuSize) || filled($sepatuSize)) {
@@ -84,6 +93,14 @@ class StudentService
                         $userUpdates['name'] = $data['name'];
                     }
                     if (filled($data['email_kampus'] ?? null)) {
+                        $emailTaken = User::where('email', $data['email_kampus'])
+                            ->where('id', '!=', $user->id)
+                            ->exists();
+                        if ($emailTaken) {
+                            throw ValidationException::withMessages([
+                                'email_kampus' => 'Email kampus sudah digunakan oleh akun lain.',
+                            ]);
+                        }
                         $userUpdates['email'] = $data['email_kampus'];
                     }
                     if (! empty($data['password'])) {
@@ -119,6 +136,9 @@ class StudentService
             if ($isEligible !== null) {
                 $this->setEligibilityStatus($student, $isEligible, $eligibilityPeriod);
                 $this->recordInitialSemesterHistory($student, $eligibilityPeriod);
+            } elseif (isset($data['student_level']) && $data['student_level'] !== $oldLevel) {
+                $period = app(EligibilityService::class)->resolveWritePeriod($eligibilityPeriod);
+                $this->recordInitialSemesterHistory($student, $period);
             }
 
             return $student;
@@ -202,6 +222,10 @@ class StudentService
 
     public function resetPassword(Student $student): array
     {
+        if (! $student->user_id) {
+            throw new \RuntimeException('Mahasiswa belum memiliki akun login.');
+        }
+
         return DB::transaction(function () use ($student) {
             $password = "Uniform@{$student->nim}";
 
@@ -261,6 +285,10 @@ class StudentService
             $count = 0;
 
             foreach ($students as $student) {
+                if ($student->status === 'non_active') {
+                    continue;
+                }
+
                 $currentLevel = strtoupper(trim((string) ($student->student_level ?? '')));
                 $currentSem = strtoupper(trim((string) ($student->current_semester ?? '')));
 

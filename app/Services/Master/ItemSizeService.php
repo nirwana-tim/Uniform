@@ -3,6 +3,7 @@
 namespace App\Services\Master;
 
 use App\Models\ItemSize;
+use App\Models\ItemVariant;
 use Illuminate\Database\QueryException;
 use Illuminate\Validation\ValidationException;
 
@@ -43,7 +44,7 @@ class ItemSizeService
         try {
             $size = ItemSize::create($data);
         } catch (QueryException $e) {
-            if (str_contains($e->getMessage(), 'Duplicate entry')) {
+            if ($this->isUniqueConstraintViolation($e)) {
                 throw ValidationException::withMessages([
                     'label' => "Kode ukuran '{$code}' sudah terpakai. Silakan coba lagi.",
                 ]);
@@ -69,7 +70,21 @@ class ItemSizeService
 
     public function destroy(ItemSize $itemSize): void
     {
+        if (ItemVariant::where('size_id', $itemSize->id)->exists()) {
+            throw new \RuntimeException('Ukuran tidak dapat dihapus karena masih digunakan oleh varian barang.');
+        }
+
         $itemSize->delete();
+    }
+
+    private function isUniqueConstraintViolation(QueryException $e): bool
+    {
+        $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
+        $msg = strtolower($e->getMessage());
+
+        return in_array($sqlState, ['23000', '23505'], true)
+            || str_contains($msg, 'duplicate entry')
+            || str_contains($msg, 'unique constraint');
     }
 
     public function toggleTag(ItemSize $itemSize, string $field, bool $value): ItemSize

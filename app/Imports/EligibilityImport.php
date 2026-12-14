@@ -13,15 +13,38 @@ use Illuminate\Validation\ValidationException as IlluminateValidationException;
 use Maatwebsite\Excel\Concerns\ToCollection;
 use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Validators\Failure;
 use Maatwebsite\Excel\Validators\ValidationException;
 use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 
-class EligibilityImport extends StringValueBinder implements ToCollection, WithCustomValueBinder, WithHeadingRow
+class EligibilityImport extends StringValueBinder implements ToCollection, WithCustomValueBinder, WithHeadingRow, WithMultipleSheets
 {
     private int $importedCount = 0;
 
     private int $totalRows = 0;
+
+    public function sheets(): array
+    {
+        $parent = $this;
+
+        return [
+            0 => new class($parent) extends StringValueBinder implements ToCollection, WithCustomValueBinder, WithHeadingRow
+            {
+                public function __construct(private EligibilityImport $parent) {}
+
+                public function headingRow(): int
+                {
+                    return $this->parent->headingRow();
+                }
+
+                public function collection(Collection $rows): void
+                {
+                    $this->parent->collection($rows);
+                }
+            },
+        ];
+    }
 
     public function headingRow(): int
     {
@@ -69,7 +92,8 @@ class EligibilityImport extends StringValueBinder implements ToCollection, WithC
                 $period = filled($record['periode_sy']) ? $record['periode_sy'] : $defaultPeriod;
                 $level = $record['level'] ?: ($student->student_level ?: 'Y1S1');
 
-                $rows[] = [
+                $dedupeKey = $student->id.'|'.$period.'|'.$level;
+                $rows[$dedupeKey] = [
                     'student_id' => $student->id,
                     'period' => $period,
                     'student_level' => $level,
@@ -79,7 +103,7 @@ class EligibilityImport extends StringValueBinder implements ToCollection, WithC
                     'updated_at' => $now,
                 ];
 
-                $historyRows[] = [
+                $historyRows[$dedupeKey] = [
                     'student_id' => $student->id,
                     'student_level' => $level,
                     'period' => $period,
@@ -91,20 +115,20 @@ class EligibilityImport extends StringValueBinder implements ToCollection, WithC
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];
-
-                $this->importedCount++;
             }
+
+            $this->importedCount = count($rows);
 
             if ($rows !== []) {
                 EligibilityRecord::upsert(
-                    $rows,
+                    array_values($rows),
                     ['student_id', 'period', 'student_level'],
                     ['is_eligible', 'payment_status', 'updated_at']
                 );
             }
 
             if ($historyRows !== []) {
-                StudentSemesterHistory::insertOrIgnore($historyRows);
+                StudentSemesterHistory::insertOrIgnore(array_values($historyRows));
             }
         });
     }
@@ -141,7 +165,7 @@ class EligibilityImport extends StringValueBinder implements ToCollection, WithC
             }
 
             $records[] = [
-                'row' => $index + 1,
+                'row' => $index + $this->headingRow() + 1,
                 'nim' => $nim,
                 'periode_sy' => $periodeSy,
                 'level' => $level,

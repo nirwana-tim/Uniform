@@ -57,6 +57,8 @@ class EligibilityService
 
             if ($explicitLevel !== null) {
                 $recordQuery->orderByRaw('CASE WHEN student_level = ? THEN 0 WHEN student_level IS NULL THEN 1 ELSE 2 END', [$explicitLevel]);
+            } else {
+                $recordQuery->orderByDesc('id');
             }
 
             $record = $recordQuery->lockForUpdate()->first();

@@ -49,6 +49,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (! Schema::hasColumn('item_sizes', 'is_baju') || ! Schema::hasColumn('item_sizes', 'is_sepatu')) {
+            return;
+        }
+
         DB::table('item_sizes')
             ->where('is_baju', true)
             ->orWhere('is_sepatu', true)

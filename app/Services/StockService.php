@@ -530,7 +530,10 @@ class StockService
 
         DB::table($table)
             ->whereIn('id', array_keys($quantities))
-            ->update([$column => DB::raw('CASE id'.$cases.' END')]);
+            ->update([
+                $column => DB::raw('CASE id'.$cases.' END'),
+                'updated_at' => now(),
+            ]);
     }
 
     public function getPendingDemandCounts(): Collection
@@ -849,10 +852,41 @@ class StockService
             StockBatch::whereIn('stock_receive_item_id', $itemIds)->delete();
 
             if ($newQuantities !== []) {
-                StockBalance::whereIn('id', array_keys($newQuantities))->update([
-                    'quantity' => DB::raw($this->caseWhenSql('id', $newQuantities)),
-                    'updated_at' => now(),
-                ]);
+                $balanceModels = $balances->keyBy('id');
+                $affectedPairs = $items
+                    ->map(fn ($item) => ['item_id' => $item->item_id, 'variant_id' => $item->variant_id])
+                    ->unique(fn ($pair) => $pair['item_id'].'-'.$pair['variant_id'])
+                    ->values();
+
+                $remainingHpps = [];
+                foreach ($affectedPairs as $pair) {
+                    $latestBatchHpp = StockBatch::query()
+                        ->where('item_id', $pair['item_id'])
+                        ->where('variant_id', $pair['variant_id'])
+                        ->where('quantity_remaining', '>', 0)
+                        ->orderByDesc('received_date')
+                        ->orderByDesc('id')
+                        ->value('unit_hpp');
+
+                    $balance = $balances[$pair['item_id'].'-'.$pair['variant_id']] ?? null;
+                    if ($balance) {
+                        $remainingHpps[$balance->id] = $latestBatchHpp !== null
+                            ? (float) $latestBatchHpp
+                            : (float) (Item::whereKey($pair['item_id'])->value('hpp') ?? 0);
+                    }
+                }
+
+                $now = now();
+                foreach ($newQuantities as $balanceId => $newQty) {
+                    $updateData = [
+                        'quantity' => $newQty,
+                        'updated_at' => $now,
+                    ];
+                    if (array_key_exists($balanceId, $remainingHpps)) {
+                        $updateData['last_hpp'] = $newQty > 0 ? $remainingHpps[$balanceId] : 0;
+                    }
+                    StockBalance::whereKey($balanceId)->update($updateData);
+                }
             }
 
             $receive->items()->delete();

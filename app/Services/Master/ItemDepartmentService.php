@@ -37,7 +37,7 @@ class ItemDepartmentService
         try {
             $department = ItemDepartment::create($data);
         } catch (QueryException $e) {
-            if (str_contains($e->getMessage(), 'Duplicate entry')) {
+            if ($this->isUniqueConstraintViolation($e)) {
                 throw ValidationException::withMessages([
                     'label' => "Kode departemen '{$code}' sudah terpakai. Silakan coba lagi.",
                 ]);
@@ -59,6 +59,20 @@ class ItemDepartmentService
 
     public function destroy(ItemDepartment $itemDepartment): void
     {
+        if ($itemDepartment->items()->exists()) {
+            throw new \RuntimeException('Departemen barang tidak dapat dihapus karena masih digunakan pada master barang.');
+        }
+
         $itemDepartment->delete();
+    }
+
+    private function isUniqueConstraintViolation(QueryException $e): bool
+    {
+        $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
+        $msg = strtolower($e->getMessage());
+
+        return in_array($sqlState, ['23000', '23505'], true)
+            || str_contains($msg, 'duplicate entry')
+            || str_contains($msg, 'unique constraint');
     }
 }

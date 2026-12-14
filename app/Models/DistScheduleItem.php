@@ -11,7 +11,7 @@ class DistScheduleItem extends Model
 
     public function schedule(): BelongsTo
     {
-        return $this->belongsTo(DistributionSchedule::class, 'schedule_id');
+        return $this->belongsTo(DistributionSchedule::class, 'schedule_id')->withTrashed();
     }
 
     public function item(): BelongsTo

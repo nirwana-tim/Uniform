@@ -103,18 +103,22 @@ class StudentImport extends StringValueBinder implements ToCollection, WithCusto
         $rows = [];
 
         foreach ($records as $record) {
+            $studyProgram = $this->resolveStudyProgram($record['program']);
+            $generation = $this->resolveProgramLevel($record['nim']);
+
             $rows[] = [
                 'nim' => $record['nim'],
                 'name' => $record['name'],
                 'gender' => $record['gender'],
                 'email_kampus' => $record['email_kampus'],
                 'email_pribadi' => $record['email_pribadi'],
-                'study_program_id' => $record['study_program']->id,
-                'generation_id' => $this->resolveProgramLevel($record['nim'])->id,
+                'study_program_id' => $studyProgram->id,
+                'generation_id' => $generation->id,
                 'student_level' => $record['student_level'],
+                'current_semester' => $record['student_level'],
                 'entitlement_code' => ($record['student_level'] ?? 'Y1S1')
-                    .($record['study_program']->faculty->code ?? 'FHS')
-                    .$record['study_program']->code,
+                    .($studyProgram->faculty->code ?? 'FHS')
+                    .$studyProgram->code,
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
@@ -131,6 +135,7 @@ class StudentImport extends StringValueBinder implements ToCollection, WithCusto
                 'study_program_id',
                 'generation_id',
                 'student_level',
+                'current_semester',
                 'entitlement_code',
                 'updated_at',
             ]
@@ -319,7 +324,7 @@ class StudentImport extends StringValueBinder implements ToCollection, WithCusto
             StudentSizeItem::upsert(
                 $sizeRows,
                 ['size_profile_id', 'item_id'],
-                ['size', 'change_count', 'updated_at']
+                ['size', 'updated_at']
             );
         }
     }
@@ -442,9 +447,6 @@ class StudentImport extends StringValueBinder implements ToCollection, WithCusto
                 }
             }
 
-            $record['study_program'] = $this->resolveStudyProgram($record['program']);
-            $record['program_level'] = $this->resolveProgramLevel($record['nim']);
-
             $rawType = $record['student_type_raw'] ?? '';
             $type = strtolower($rawType);
 
@@ -512,7 +514,7 @@ class StudentImport extends StringValueBinder implements ToCollection, WithCusto
 
         $owners = [];
 
-        $students = Student::query()
+        $students = Student::withTrashed()
             ->where(function ($query) use ($emails) {
                 $query->whereIn(DB::raw('LOWER(email_kampus)'), $emails)
                     ->orWhereIn(DB::raw('LOWER(email_pribadi)'), $emails);

@@ -128,28 +128,32 @@ class ImportService
         ?string $opnameDate = null,
         ?string $period = null
     ): StockOpnameImport {
-        if (! $stockOpnameId) {
-            $cleanRef = trim((string) $referenceNumber);
-
-            if ($cleanRef === '') {
-                throw new \InvalidArgumentException('Silakan pilih batch Stock Opname atau masukkan Reference No. secara manual.');
+        if ($stockOpnameId) {
+            $batch = StockOpname::query()->findOrFail($stockOpnameId);
+            if ($batch->status === 'approved') {
+                throw new \InvalidArgumentException('Batch stock opname sudah di-approve dan tidak dapat di-import ulang.');
             }
 
-            $resolvedPeriod = filled($period)
-                ? trim((string) $period)
-                : app(EligibilityService::class)->resolveWritePeriod();
-
-            $batch = StockOpname::create([
-                'reference_number' => $cleanRef,
-                'opname_date' => filled($opnameDate) ? $opnameDate : now()->toDateString(),
-                'period' => $resolvedPeriod,
-                'notes' => 'Created from import',
-                'status' => 'draft',
-                'created_by' => $userId,
-            ]);
-            $stockOpnameId = $batch->id;
+            return new StockOpnameImport((int) $stockOpnameId);
         }
 
-        return new StockOpnameImport((int) $stockOpnameId);
+        $cleanRef = trim((string) $referenceNumber);
+
+        if ($cleanRef === '') {
+            throw new \InvalidArgumentException('Silakan pilih batch Stock Opname atau masukkan Reference No. secara manual.');
+        }
+
+        $resolvedPeriod = filled($period)
+            ? trim((string) $period)
+            : app(EligibilityService::class)->resolveWritePeriod();
+
+        return new StockOpnameImport(null, [
+            'reference_number' => $cleanRef,
+            'opname_date' => filled($opnameDate) ? $opnameDate : now()->toDateString(),
+            'period' => $resolvedPeriod,
+            'notes' => 'Created from import',
+            'status' => 'counted',
+            'created_by' => $userId,
+        ]);
     }
 }

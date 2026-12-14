@@ -16,18 +16,23 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException as IlluminateValidationException;
 use Maatwebsite\Excel\Concerns\ToCollection;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
 use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Validators\Failure;
 use Maatwebsite\Excel\Validators\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 
-class ItemImport implements ToCollection, WithHeadingRow, WithMultipleSheets
+class ItemImport extends StringValueBinder implements ToCollection, WithCustomValueBinder, WithHeadingRow, WithMultipleSheets
 {
     private int $importedCount = 0;
 
     private int $totalRows = 0;
 
     private array $sizeCodes = [];
+
+    /** @var array<string, int> */
+    private array $sizeIdsByCode = [];
 
     public function headingRow(): int
     {
@@ -36,7 +41,9 @@ class ItemImport implements ToCollection, WithHeadingRow, WithMultipleSheets
 
     public function __construct()
     {
-        $this->sizeCodes = ItemSize::pluck('code', 'label')->toArray();
+        $sizes = ItemSize::query()->get(['id', 'code', 'label']);
+        $this->sizeCodes = $sizes->pluck('code', 'label')->toArray();
+        $this->sizeIdsByCode = $sizes->pluck('id', 'code')->toArray();
     }
 
     public function collection(Collection $rows): void
@@ -59,8 +66,8 @@ class ItemImport implements ToCollection, WithHeadingRow, WithMultipleSheets
         DB::transaction(function () use ($records) {
             $categoryByLabel = ItemCategory::query()->get()->keyBy(fn (ItemCategory $cat): string => strtolower(trim((string) $cat->label)))->all();
             $categoryByCode = ItemCategory::query()->get()->keyBy(fn (ItemCategory $cat): string => strtolower(trim((string) $cat->code)))->all();
-            $typeByCode = ItemType::query()->get()->keyBy(fn (ItemType $type): string => strtoupper((string) $type->code))->all();
-            $typeByLabel = ItemType::query()->get()->keyBy('label')->all();
+            $typeByCode = ItemType::query()->get()->keyBy(fn (ItemType $type): string => strtoupper(trim((string) $type->code)))->all();
+            $typeByLabel = ItemType::query()->get()->keyBy(fn (ItemType $type): string => strtolower(trim((string) $type->label)))->all();
             $departmentByLabel = ItemDepartment::query()->get()->keyBy(fn (ItemDepartment $dept): string => strtolower(trim((string) $dept->label)))->all();
             $departmentByCode = ItemDepartment::query()->get()->keyBy(fn (ItemDepartment $dept): string => strtolower(trim((string) $dept->code)))->all();
 
@@ -169,6 +176,7 @@ class ItemImport implements ToCollection, WithHeadingRow, WithMultipleSheets
 
                     $variantRows[] = [
                         'item_id' => $itemId,
+                        'size_id' => $this->sizeIdsByCode[$sizeCode] ?? null,
                         'size' => $sizeCode,
                         'size_label' => $sizeLabel,
                         'sku' => $code.'-'.$sizeCode,
@@ -181,6 +189,7 @@ class ItemImport implements ToCollection, WithHeadingRow, WithMultipleSheets
                 if (! $variantCreated) {
                     $variantRows[] = [
                         'item_id' => $itemId,
+                        'size_id' => $this->sizeIdsByCode['01'] ?? null,
                         'size' => '01',
                         'size_label' => 'All Size',
                         'sku' => $code.'-01',
@@ -208,7 +217,7 @@ class ItemImport implements ToCollection, WithHeadingRow, WithMultipleSheets
                 ItemVariant::upsert(
                     $variantRows,
                     ['sku'],
-                    ['item_id', 'size', 'size_label', 'updated_at']
+                    ['item_id', 'size_id', 'size', 'size_label', 'updated_at']
                 );
             }
 
@@ -222,7 +231,7 @@ class ItemImport implements ToCollection, WithHeadingRow, WithMultipleSheets
     {
         $parent = $this;
 
-        return [0 => new class($parent) implements ToCollection, WithHeadingRow
+        return [0 => new class($parent) extends StringValueBinder implements ToCollection, WithCustomValueBinder, WithHeadingRow
         {
             private ItemImport $parent;
 
@@ -271,7 +280,7 @@ class ItemImport implements ToCollection, WithHeadingRow, WithMultipleSheets
             }
 
             $record = [
-                'row' => $index + 1,
+                'row' => $index + $this->headingRow() + 1,
                 'kategori' => $this->clean($values['category'] ?? $values['kategori'] ?? null),
                 'gender' => strtoupper($this->clean($values['gender'] ?? null) ?? ''),
                 'nama' => $this->clean($values['item_name'] ?? $values['nama_item'] ?? $values['nama'] ?? null),
@@ -364,7 +373,9 @@ class ItemImport implements ToCollection, WithHeadingRow, WithMultipleSheets
             return null;
         }
 
-        return $byCode[strtoupper($value)] ?? $byLabel[$value] ?? null;
+        $trimmed = trim($value);
+
+        return $byCode[strtoupper($trimmed)] ?? $byLabel[strtolower($trimmed)] ?? null;
     }
 
     /**

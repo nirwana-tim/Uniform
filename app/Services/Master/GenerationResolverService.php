@@ -17,17 +17,13 @@ class GenerationResolverService
             return null;
         }
 
-        $generation = StudentGeneration::where('code', $code)->first();
-        if (! $generation) {
-            $yearPrefix = '20'.substr($code, 0, 2);
-            $yearSuffix = '20'.substr($code, 2, 2);
-            $generation = StudentGeneration::create([
-                'code' => $code,
-                'name' => $yearPrefix.'/'.$yearSuffix,
-            ]);
-        }
+        $yearPrefix = '20'.substr($code, 0, 2);
+        $yearSuffix = '20'.substr($code, 2, 2);
 
-        return $generation;
+        return StudentGeneration::firstOrCreate(
+            ['code' => $code],
+            ['name' => $yearPrefix.'/'.$yearSuffix]
+        );
     }
 
     public function parseCodeFromNim(string $nim): ?string

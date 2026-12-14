@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class DistributionStockAudit extends Model
 {
+    public const UPDATED_AT = null;
+
     protected function casts(): array
     {
         return [

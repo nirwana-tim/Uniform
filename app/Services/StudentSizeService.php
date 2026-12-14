@@ -359,7 +359,7 @@ class StudentSizeService
 
         $existing = StudentSizeItem::where('size_profile_id', $profile->id)
             ->whereIn('item_id', $itemIds)
-            ->get(['item_id', 'change_count', 'created_at'])
+            ->get(['item_id', 'size', 'change_count', 'created_at'])
             ->keyBy('item_id');
 
         $now = now();
@@ -367,12 +367,16 @@ class StudentSizeService
 
         foreach ($itemIds as $itemId) {
             $current = $existing->get($itemId);
+            $changed = $current !== null && $current->size !== $code;
+            $changeCount = $changed
+                ? (int) $current->change_count + 1
+                : (int) ($current?->change_count ?? 0);
 
             $rows[] = [
                 'size_profile_id' => $profile->id,
                 'item_id' => $itemId,
                 'size' => $code,
-                'change_count' => (int) ($current?->change_count ?? 0) + 1,
+                'change_count' => $changeCount,
                 'created_at' => $current?->created_at ?? $now,
                 'updated_at' => $now,
             ];
@@ -421,12 +425,26 @@ class StudentSizeService
             Log::warning('Opsi ukuran sepatu kosong; ukuran diterima apa adanya.', ['event_id' => $event->id, 'size' => $sepatu]);
         }
 
-        if (! empty($baju) && ! empty($options['baju']) && ! in_array($baju, $options['baju'], true)) {
-            throw new \RuntimeException('Ukuran Baju tidak tersedia pada event ini.');
+        if (! empty($baju) && ! empty($options['baju'])) {
+            $matchedBaju = ItemSize::query()
+                ->where('is_baju', true)
+                ->where(fn ($q) => $q->where('label', $baju)->orWhere('code', $baju))
+                ->value('label') ?? $baju;
+            if (! in_array($matchedBaju, $options['baju'], true)) {
+                throw new \RuntimeException('Ukuran Baju tidak tersedia pada event ini.');
+            }
+            $baju = $matchedBaju;
         }
 
-        if (! empty($sepatu) && ! empty($options['sepatu']) && ! in_array($sepatu, $options['sepatu'], true)) {
-            throw new \RuntimeException('Ukuran Sepatu tidak tersedia pada event ini.');
+        if (! empty($sepatu) && ! empty($options['sepatu'])) {
+            $matchedSepatu = ItemSize::query()
+                ->where('is_sepatu', true)
+                ->where(fn ($q) => $q->where('label', $sepatu)->orWhere('code', $sepatu))
+                ->value('label') ?? $sepatu;
+            if (! in_array($matchedSepatu, $options['sepatu'], true)) {
+                throw new \RuntimeException('Ukuran Sepatu tidak tersedia pada event ini.');
+            }
+            $sepatu = $matchedSepatu;
         }
 
         DB::transaction(function () use ($student, $baju, $sepatu, $event) {

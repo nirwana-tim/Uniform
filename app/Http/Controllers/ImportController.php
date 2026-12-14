@@ -100,6 +100,10 @@ class ImportController extends Controller
             $filePath = $file->storeAs('imports', $fileName, 'local');
         }
 
+        $fallbackRoute = $validated['import_type'] === 'stock_opname'
+            ? route('inventory.stock-opname.index')
+            : route('import.index');
+
         try {
             $batch = $this->importService->processImport(
                 $validated['import_type'],
@@ -110,6 +114,9 @@ class ImportController extends Controller
                 $validated['opname_date'] ?? null,
                 $validated['period'] ?? null,
             );
+        } catch (\Throwable $e) {
+            return redirect($fallbackRoute)
+                ->with('error', 'Import gagal diproses: '.$e->getMessage());
         } finally {
             // Clean up temporary import file after processing even when processImport fails
             if ($filePath && Storage::disk('local')->exists($filePath)) {

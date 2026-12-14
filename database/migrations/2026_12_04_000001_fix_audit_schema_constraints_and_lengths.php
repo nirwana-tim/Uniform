@@ -70,6 +70,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (Schema::hasTable('stock_opname_adjustments')) {
+            $this->replaceForeignKey('stock_opname_adjustments', 'stock_opname_id', 'stock_opnames', 'restrict');
+        }
+
         if (Schema::hasTable('eligibility_records')) {
             $this->replaceForeignKey('eligibility_records', 'student_id', 'students', 'cascade');
         }

@@ -72,7 +72,11 @@ class ItemTypeController extends Controller
 
     public function destroy(ItemType $itemType): RedirectResponse
     {
-        $this->typeService->destroy($itemType);
+        try {
+            $this->typeService->destroy($itemType);
+        } catch (\RuntimeException $e) {
+            return redirect()->route('master-data.item-type.index')->with('error', $e->getMessage());
+        }
 
         return redirect()->route('master-data.item-type.index')->with('success', 'Tipe item berhasil dihapus.');
     }

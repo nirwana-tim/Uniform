@@ -37,21 +37,27 @@ class LossReport extends BaseExport implements FromCollection, WithCustomStartCe
             ->select(
                 'reference_id',
                 'item_id',
-                'variant_id',
+                DB::raw('COALESCE(variant_id, 0) as variant_key'),
                 DB::raw('SUM(quantity * hpp) / NULLIF(SUM(quantity), 0) as fifo_hpp')
             )
             ->where('reference_type', StockOpname::class)
             ->where('type', 'OUT')
             ->whereNull('deleted_at')
-            ->groupBy('reference_id', 'item_id', 'variant_id');
+            ->groupBy('reference_id', 'item_id', DB::raw('COALESCE(variant_id, 0)'));
+
+        $rowHppSql = 'COALESCE(NULLIF(fifo_mov.fifo_hpp, 0), NULLIF(stock_balances.last_hpp, 0), items.hpp, 0)';
+        $lossQtySql = 'CASE WHEN (stock_opname_items.physical_quantity - stock_opname_items.system_quantity) < 0 THEN (stock_opname_items.system_quantity - stock_opname_items.physical_quantity) ELSE 0 END';
+        $surplusQtySql = 'CASE WHEN (stock_opname_items.physical_quantity - stock_opname_items.system_quantity) > 0 THEN (stock_opname_items.physical_quantity - stock_opname_items.system_quantity) ELSE 0 END';
 
         $query = StockOpnameItem::select(
             'items.name as item_name',
             'item_categories.label as category_name',
             'item_categories.code as category_code',
-            DB::raw('COALESCE(AVG(NULLIF(fifo_mov.fifo_hpp, 0)), AVG(NULLIF(stock_balances.last_hpp, 0)), MAX(items.hpp), 0) as hpp'),
-            DB::raw('SUM(CASE WHEN (stock_opname_items.physical_quantity - stock_opname_items.system_quantity) < 0 THEN (stock_opname_items.system_quantity - stock_opname_items.physical_quantity) ELSE 0 END) as qty_loss'),
-            DB::raw('SUM(CASE WHEN (stock_opname_items.physical_quantity - stock_opname_items.system_quantity) > 0 THEN (stock_opname_items.physical_quantity - stock_opname_items.system_quantity) ELSE 0 END) as qty_surplus'),
+            DB::raw("COALESCE(SUM(CASE WHEN ({$lossQtySql}) > 0 THEN ({$lossQtySql}) * ({$rowHppSql}) ELSE 0 END) / NULLIF(SUM({$lossQtySql}), 0), AVG(NULLIF(fifo_mov.fifo_hpp, 0)), AVG(NULLIF(stock_balances.last_hpp, 0)), MAX(items.hpp), 0) as hpp"),
+            DB::raw("SUM({$lossQtySql}) as qty_loss"),
+            DB::raw("SUM({$surplusQtySql}) as qty_surplus"),
+            DB::raw("SUM(({$lossQtySql}) * ({$rowHppSql})) as total_loss_value"),
+            DB::raw("SUM(({$surplusQtySql}) * ({$rowHppSql})) as total_surplus_value"),
             DB::raw('COUNT(DISTINCT stock_opname_items.stock_opname_id) as opname_count')
         )
             ->join('items', 'stock_opname_items.item_id', '=', 'items.id')
@@ -59,11 +65,11 @@ class LossReport extends BaseExport implements FromCollection, WithCustomStartCe
             ->leftJoinSub($fifoMovementSub, 'fifo_mov', function ($join) {
                 $join->on('fifo_mov.reference_id', '=', 'stock_opname_items.stock_opname_id')
                     ->on('fifo_mov.item_id', '=', 'stock_opname_items.item_id')
-                    ->on('fifo_mov.variant_id', '=', 'stock_opname_items.variant_id');
+                    ->whereRaw('fifo_mov.variant_key = COALESCE(stock_opname_items.variant_id, 0)');
             })
             ->leftJoin('stock_balances', function ($join) {
                 $join->on('stock_balances.item_id', '=', 'stock_opname_items.item_id')
-                    ->on('stock_balances.variant_id', '=', 'stock_opname_items.variant_id');
+                    ->whereRaw('COALESCE(stock_balances.variant_id, 0) = COALESCE(stock_opname_items.variant_id, 0)');
             })
             ->whereHas('stockOpname', function ($q) {
                 $q->where('status', 'approved');
@@ -99,10 +105,10 @@ class LossReport extends BaseExport implements FromCollection, WithCustomStartCe
     public function map($item): array
     {
         $this->row++;
-        $hpp = $item->hpp ?? 0;
+        $hpp = (float) ($item->hpp ?? 0);
 
-        $totalLoss = $item->qty_loss * $hpp;
-        $totalSurplus = $item->qty_surplus * $hpp;
+        $totalLoss = (float) ($item->total_loss_value ?? ($item->qty_loss * $hpp));
+        $totalSurplus = (float) ($item->total_surplus_value ?? ($item->qty_surplus * $hpp));
         $netLoss = $totalSurplus - $totalLoss;
 
         return [

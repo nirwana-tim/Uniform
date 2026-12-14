@@ -304,13 +304,19 @@ class DistributionService
                     );
                 } else {
                     $scheduleLevel = $schedule?->student_level ?: $student->student_level;
-                    $eligibility = $scheduleLevel
-                        ? ($eligibilityRecords->first(
-                            fn (EligibilityRecord $rec): bool => $rec->period === $targetPeriod && $rec->student_level === $scheduleLevel
-                        ) ?? $eligibilityRecords->first(
-                            fn (EligibilityRecord $rec): bool => $rec->period === $targetPeriod && $rec->student_level === null
-                        ))
-                        : $eligibilityRecords->firstWhere('period', $targetPeriod);
+                    $eligibility = $eligibilityRecords->first(
+                        fn (EligibilityRecord $rec): bool => $rec->period === $targetPeriod && $rec->student_level === $scheduleLevel
+                    ) ?? $eligibilityRecords->first(
+                        fn (EligibilityRecord $rec): bool => $rec->period === $targetPeriod && $rec->student_level === null
+                    );
+
+                    if (! $eligibility && filled($claimPeriod)) {
+                        $eligibility = $eligibilityRecords
+                            ->where('period', $targetPeriod)
+                            ->sortByDesc('is_eligible')
+                            ->sortByDesc('id')
+                            ->first();
+                    }
                 }
             } else {
                 $eligibility = $requestedLevel !== null
@@ -323,10 +329,7 @@ class DistributionService
             }
 
             $isBacklogClaim = ! $schedule
-                || (filled($claimPeriod)
-                    && (($schedule->period && $claimPeriod !== $schedule->period)
-                        || ($claimLevel && $claimLevel !== $student->student_level)
-                        || ($schedule->date && Carbon::parse($schedule->date)->lt(today()))))
+                || (filled($claimPeriod) && $schedule->period && $claimPeriod !== $schedule->period)
                 || (filled($claimLevel) && $claimLevel !== $student->student_level);
 
             if ($schedule && ! $isBacklogClaim && ! $schedule->is_active) {
@@ -598,22 +601,28 @@ class DistributionService
                 $sellingPrice = $context['prices']->get($item->id)
                     ?? (float) $item->selling_price;
 
-                $distributionRows[$index] = [
-                    'transaction_id' => $transaction->id,
-                    'item_id' => $item->id,
-                    'variant_id' => $variant?->id,
-                    'expected_size' => $itemData['expected_size'] ?? $itemData['actual_size'],
-                    'actual_size' => $itemData['actual_size'],
-                    'quantity' => $effectiveQty,
-                    'hpp' => 0,
-                    'unit_price' => $sellingPrice,
-                    'selling_price_at_distribution' => $sellingPrice,
-                ];
+                if ($effectiveQty > 0) {
+                    $distributionRows[$index] = [
+                        'transaction_id' => $transaction->id,
+                        'item_id' => $item->id,
+                        'variant_id' => $variant?->id,
+                        'expected_size' => $itemData['expected_size'] ?? $itemData['actual_size'],
+                        'actual_size' => $itemData['actual_size'],
+                        'quantity' => $effectiveQty,
+                        'hpp' => 0,
+                        'unit_price' => $sellingPrice,
+                        'selling_price_at_distribution' => $sellingPrice,
+                    ];
 
-                $oldSize = $itemData['old_size'] ?? $itemData['expected_size'] ?? null;
-                if ($oldSize && $oldSize !== $itemData['actual_size'] && $oldSize !== '-') {
-                    $this->logSizeChange($student, $item, $oldSize, $itemData['actual_size'], $staff);
+                    $oldSize = $itemData['old_size'] ?? $itemData['expected_size'] ?? null;
+                    if ($oldSize && $oldSize !== $itemData['actual_size'] && $oldSize !== '-') {
+                        $this->logSizeChange($student, $item, $oldSize, $itemData['actual_size'], $staff);
+                    }
                 }
+            }
+
+            if ($distributionRows === []) {
+                throw new \Exception(implode(' | ', $autoNotes) ?: 'Stok barang yang dipilih tidak mencukupi.');
             }
 
             if ($fifoRequests !== []) {
@@ -836,8 +845,14 @@ class DistributionService
                                         ->orWhereNull('dt.student_level_at_distribution');
                                 });
                             }
-                        })->orWhere(function ($legacy) use ($effectiveLevel, $schedule) {
-                            $legacy->whereNull('dt.entitlement_period');
+                        })->orWhere(function ($legacy) use ($entitlementPeriod, $effectiveLevel, $schedule) {
+                            $legacy->whereNull('dt.entitlement_period')
+                                ->where(function ($periodScope) use ($entitlementPeriod, $schedule) {
+                                    $periodScope->where('dt.period', $entitlementPeriod);
+                                    if ($schedule) {
+                                        $periodScope->orWhere('dt.schedule_id', $schedule->id);
+                                    }
+                                });
                             if (filled($effectiveLevel)) {
                                 $legacy->where(function ($lv) use ($effectiveLevel, $schedule) {
                                     $lv->where('dt.student_level_at_distribution', $effectiveLevel);
@@ -909,7 +924,10 @@ class DistributionService
         $effectiveDate = now()->toDateString();
 
         $prices = ItemPrice::whereIn('item_id', $relevantIds)
-            ->where('effective_date', '<=', $effectiveDate)
+            ->where(function ($q) use ($effectiveDate) {
+                $q->where('effective_date', '<=', $effectiveDate)
+                    ->orWhereNull('effective_date');
+            })
             ->orderByDesc('effective_date')
             ->orderByDesc('id')
             ->get()
@@ -1106,7 +1124,7 @@ class DistributionService
                 'changed_by' => $staff->id,
                 'changed_at' => now(),
             ]);
-        } else {
+        } elseif ($sizeItem->size !== $newCode) {
             StudentSizeHistory::create([
                 'size_item_id' => $sizeItem->id,
                 'old_size' => $oldSize,

@@ -4,20 +4,28 @@ namespace App\Imports;
 
 use App\Models\Item;
 use App\Models\StockBalance;
+use App\Models\StockOpname;
 use App\Models\StockOpnameItem;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException as IlluminateValidationException;
+use Maatwebsite\Excel\Concerns\SkipsEmptyRows;
 use Maatwebsite\Excel\Concerns\ToCollection;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Concerns\WithValidation;
 use Maatwebsite\Excel\Validators\Failure;
 use Maatwebsite\Excel\Validators\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\StringValueBinder;
 
-class StockOpnameImport implements ToCollection, WithHeadingRow, WithValidation
+class StockOpnameImport extends StringValueBinder implements SkipsEmptyRows, ToCollection, WithCustomValueBinder, WithHeadingRow, WithMultipleSheets, WithValidation
 {
-    protected int $stockOpnameId;
+    protected ?int $stockOpnameId;
+
+    /** @var array<string, mixed>|null */
+    protected ?array $newBatchAttributes;
 
     private int $importedCount = 0;
 
@@ -26,14 +34,85 @@ class StockOpnameImport implements ToCollection, WithHeadingRow, WithValidation
     /** @var array<int, string>|null */
     private ?array $itemCodes = null;
 
+    public function sheets(): array
+    {
+        $parent = $this;
+
+        return [
+            0 => new class($parent) extends StringValueBinder implements SkipsEmptyRows, ToCollection, WithCustomValueBinder, WithHeadingRow, WithValidation
+            {
+                public function __construct(private StockOpnameImport $parent) {}
+
+                public function headingRow(): int
+                {
+                    return $this->parent->headingRow();
+                }
+
+                public function isEmptyWhen(array $row): bool
+                {
+                    return $this->parent->isEmptyWhen($row);
+                }
+
+                public function prepareForValidation(array $data, int $index): array
+                {
+                    return $this->parent->prepareForValidation($data, $index);
+                }
+
+                public function collection(Collection $rows): void
+                {
+                    $this->parent->collection($rows);
+                }
+
+                public function rules(): array
+                {
+                    return $this->parent->rules();
+                }
+            },
+        ];
+    }
+
     public function headingRow(): int
     {
         return 4;
     }
 
-    public function __construct(int $stockOpnameId)
+    /**
+     * @param  array<string, mixed>|null  $newBatchAttributes
+     */
+    public function __construct(?int $stockOpnameId = null, ?array $newBatchAttributes = null)
     {
         $this->stockOpnameId = $stockOpnameId;
+        $this->newBatchAttributes = $newBatchAttributes;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     */
+    public function isEmptyWhen(array $row): bool
+    {
+        foreach (['item_code', 'kode_barang', 'size', 'ukuran', 'varian_ukuran', 'physical_qty', 'quantity_fisik'] as $key) {
+            if (array_key_exists($key, $row) && trim((string) ($row[$key] ?? '')) !== '') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    public function prepareForValidation(array $data, int $index): array
+    {
+        foreach ($data as $key => $value) {
+            if (is_string($value)) {
+                $trimmed = trim($value);
+                $data[$key] = $trimmed === '' ? null : $trimmed;
+            }
+        }
+
+        return $data;
     }
 
     public function getImportedCount(): int
@@ -48,18 +127,41 @@ class StockOpnameImport implements ToCollection, WithHeadingRow, WithValidation
 
     public function countRows(Collection $rows): int
     {
-        return count($rows);
+        return $rows->filter(function ($row): bool {
+            $arr = $row instanceof Collection ? $row->toArray() : (array) $row;
+
+            return ! $this->isEmptyWhen($arr);
+        })->count();
     }
 
     public function collection(Collection $rows): void
     {
-        $this->totalRows = count($rows);
+        $rows = $rows->filter(function ($row): bool {
+            $arr = $row instanceof Collection ? $row->toArray() : (array) $row;
+
+            return ! $this->isEmptyWhen($arr);
+        })->values();
+
+        $this->totalRows = $rows->count();
 
         if ($rows->isEmpty()) {
             return;
         }
 
         DB::transaction(function () use ($rows) {
+            if ($this->stockOpnameId) {
+                $batch = StockOpname::whereKey($this->stockOpnameId)->lockForUpdate()->firstOrFail();
+                if ($batch->status === 'approved') {
+                    throw new \RuntimeException('Batch stock opname sudah di-approve dan tidak dapat diubah.');
+                }
+            } else {
+                if (! is_array($this->newBatchAttributes)) {
+                    throw new \InvalidArgumentException('Atribut batch stock opname baru tidak tersedia.');
+                }
+                $batch = StockOpname::create($this->newBatchAttributes);
+                $this->stockOpnameId = $batch->id;
+            }
+
             $codes = $rows->map(fn ($row) => $row['item_code'] ?? $row['kode_barang'] ?? null)
                 ->filter()
                 ->unique()
@@ -98,7 +200,7 @@ class StockOpnameImport implements ToCollection, WithHeadingRow, WithValidation
                 if (! $variant) {
                     $attr = isset($row['size']) ? 'size' : (isset($row['ukuran']) ? 'ukuran' : 'varian_ukuran');
                     $failures[] = new Failure(
-                        (int) $index + 1,
+                        (int) $index + $this->headingRow() + 1,
                         $attr,
                         ["Ukuran '{$variantLabel}' tidak ditemukan pada barang {$item->code}."],
                         $row instanceof Collection ? $row->toArray() : (array) $row
@@ -138,6 +240,9 @@ class StockOpnameImport implements ToCollection, WithHeadingRow, WithValidation
                     ['stock_opname_id', 'item_id', 'variant_id'],
                     ['system_quantity', 'physical_quantity', 'updated_at']
                 );
+                if ($batch->status === 'draft') {
+                    $batch->update(['status' => 'counted']);
+                }
             }
         });
     }

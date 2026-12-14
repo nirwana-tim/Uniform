@@ -63,7 +63,9 @@ class ItemService
                 return $item;
             });
         } catch (QueryException $e) {
-            if (str_contains($e->getMessage(), 'Duplicate entry')) {
+            $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
+            $msg = strtolower($e->getMessage());
+            if (in_array($sqlState, ['23000', '23505'], true) || str_contains($msg, 'duplicate entry') || str_contains($msg, 'unique constraint')) {
                 throw ValidationException::withMessages([
                     'category_id' => "Item dengan kode {$code} sudah ada. Silakan coba lagi.",
                 ]);

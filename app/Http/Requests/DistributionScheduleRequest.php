@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class DistributionScheduleRequest extends FormRequest
 {
@@ -31,7 +32,7 @@ class DistributionScheduleRequest extends FormRequest
             'location' => 'required|string|max:255',
             'session' => 'nullable|string|max:100',
             'start_time' => 'nullable|date_format:H:i',
-            'end_time' => 'nullable|date_format:H:i|after_or_equal:start_time',
+            'end_time' => ['nullable', 'date_format:H:i', Rule::when($this->filled('start_time'), ['after_or_equal:start_time'])],
             'is_active' => 'boolean',
             'faculty_id' => 'nullable|integer|exists:faculties,id',
             'study_program_id' => 'nullable|integer|exists:study_programs,id',

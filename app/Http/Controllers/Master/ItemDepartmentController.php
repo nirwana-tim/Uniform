@@ -74,7 +74,11 @@ class ItemDepartmentController extends Controller
 
     public function destroy(ItemDepartment $itemDepartment): RedirectResponse
     {
-        $this->departmentService->destroy($itemDepartment);
+        try {
+            $this->departmentService->destroy($itemDepartment);
+        } catch (\RuntimeException $e) {
+            return redirect()->route('master-data.item-department.index')->with('error', $e->getMessage());
+        }
 
         return redirect()->route('master-data.item-department.index')->with('success', 'Departemen item berhasil dihapus.');
     }

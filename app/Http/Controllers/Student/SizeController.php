@@ -94,7 +94,7 @@ class SizeController extends Controller
         try {
             $this->sizeService->saveSizes($student, $validated['sizes'], $validated['event_id']);
         } catch (\RuntimeException $e) {
-            return redirect()->route('student.sizes.input', $validated['event_id'])
+            return redirect()->route('student.sizes.index')
                 ->with('error', $e->getMessage());
         }
 
@@ -109,7 +109,7 @@ class SizeController extends Controller
 
         $schedule = DistributionSchedule::whereKey($schedule->id)
             ->where('is_active', true)
-            ->forStudent($student)
+            ->forStudentIncludingHistory($student)
             ->with(['items.item.category', 'faculty', 'generation', 'studyProgram'])
             ->firstOrFail();
 
@@ -122,7 +122,7 @@ class SizeController extends Controller
         $student = Student::where('user_id', $user->id)->firstOrFail();
         $student->load(['activeSizeProfile', 'studyProgram', 'generation', 'eligibilityRecords']);
 
-        $isEligible = $student->eligibilityRecords ? (bool) $student->eligibilityRecords->is_eligible : true;
+        $isEligible = $student->eligibilityRecords ? (bool) $student->eligibilityRecords->is_eligible : false;
         $qrDataUrl = $this->qrCodeService->getQrPngDataUrl($student);
 
         $activeSchedules = DistributionSchedule::with(['faculty', 'generation', 'items.item'])
