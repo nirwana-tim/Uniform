@@ -9,6 +9,8 @@
 
     <title>{{ isset($title) ? $title . ' — ' : '' }}{{ config('app.name', 'Horizon') }}</title>
     <meta name="description" content="Uniform Distribution & Inventory Management System — {{ config('app.name') }}">
+    <meta name="author" content="JD Nirwana">
+    <meta name="copyright" content="JD Nirwana">
 
     <x-favicon />
 
@@ -44,7 +46,7 @@
 
             {{-- Page Content --}}
             <main class="flex-1 overflow-y-auto overflow-x-hidden custom-scroll p-4 sm:p-6 @role('staff') pb-20 lg:pb-6 @endrole">
-                <div class="max-w-7xl mx-auto w-full">
+                <div class="max-w-7xl mx-auto w-full animate-fade-in">
                     {{-- Session Flash Messages --}}
                     @if(session('success'))
                         <x-alert type="success" :auto-dismiss="true">{{ session('success') }}</x-alert>
@@ -83,7 +85,7 @@
         <x-topbar :simple="true" />
 
         {{-- Page Content --}}
-        <main class="px-4 py-5">
+        <main class="px-4 py-5 animate-fade-in">
 
             {{-- Session Flash Messages --}}
             @if(session('success'))

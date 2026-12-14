@@ -117,16 +117,31 @@
 
     @push('scripts')
     <script>
-        document.addEventListener('DOMContentLoaded', function () {
+        document.addEventListener('DOMContentLoaded', async function () {
+            const readerEl = document.getElementById('reader');
+            if (readerEl) {
+                readerEl.innerHTML = '<div class="p-6 text-center text-sm text-gray-500 animate-pulse">Memuat kamera QR scanner...</div>';
+            }
 
-            if (typeof Html5Qrcode === 'undefined') {
+            let Html5QrcodeCtor = window.Html5Qrcode;
+            if (typeof Html5QrcodeCtor === 'undefined' && typeof window.loadHtml5Qrcode === 'function') {
+                try {
+                    Html5QrcodeCtor = await window.loadHtml5Qrcode();
+                } catch (err) {
+                    console.warn('Failed to lazy-load Html5Qrcode library:', err);
+                }
+            }
+
+            if (typeof Html5QrcodeCtor === 'undefined') {
                 console.warn('Html5Qrcode library not loaded. QR scanning disabled.');
-                document.getElementById('reader').innerHTML =
-                    '<div class="p-4 text-center text-gray-500">QR Scanner not available. Use manual NIM search.</div>';
+                if (readerEl) {
+                    readerEl.innerHTML =
+                        '<div class="p-4 text-center text-gray-500">QR Scanner not available. Use manual NIM search.</div>';
+                }
                 return;
             }
 
-            const html5QrCode = new Html5Qrcode("reader");
+            const html5QrCode = new Html5QrcodeCtor("reader");
 
             html5QrCode.start(
                 { facingMode: "environment" },

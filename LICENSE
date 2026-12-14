@@ -1,0 +1,138 @@
+Aladdin Free Public License (Version 9, September 18, 2000)
+Copyright (C) 1994, 1995, 1997, 1998, 1999, 2000 Aladdin Enterprises, Menlo Park, California, U.S.A.
+All rights reserved.
+
+Application Copyright Notice for the Program:
+Copyright (C) 2026 JD Nirwana (https://nirwana.biz.id/ | https://www.instagram.com/jdn.biz.id/). All rights reserved.
+
+NOTE: This License is not the same as any of the GNU Licenses published by the
+Free Software Foundation. Its terms are substantially different from those of
+the GNU Licenses. If you are familiar with the GNU Licenses, please read this
+license with extra care.
+
+Aladdin Enterprises hereby grants to anyone the permission to apply this License
+to their own work, as long as the entire License (including the above notices
+and this paragraph) is copied with no changes, additions, or deletions except for
+changing the first paragraph of Section 0 to include a suitable description of
+the work to which the license is being applied and of the person or entity that
+holds the copyright in the work, and, if the License is being applied to a work
+created in a country other than the United States, replacing the first paragraph
+of Section 6 with an appropriate reference to the laws of the appropriate country.
+
+This License is not an Open Source license: among other things, it places
+restrictions on distribution of the Program, specifically including sale of the
+Program. While Aladdin Enterprises respects and supports the philosophy of the
+Open Source Definition, and shares the desire of the GNU project to keep licensed
+software freely redistributable in both source and object form, we feel that Open
+Source licenses unfairly prevent developers of useful software from being
+compensated proportionately when others profit financially from their work. This
+License attempts to ensure that those who receive, redistribute, and contribute
+to the licensed Program according to the Open Source and Free Software
+philosophies have the right to do so, while retaining for the developer(s) of
+the Program the power to make those who use the Program to enhance the value
+of commercial products pay for the privilege of doing so.
+
+0. Subject Matter
+This License applies to the computer program known as "HorizonU Uniform (Horizon UniStock)",
+a Student Uniform Distribution & Inventory Management System. The "Program", below,
+refers to such program. The Program is a copyrighted work whose copyright is held by
+JD Nirwana (the "Licensor").
+
+A "work based on the Program" means either the Program or any derivative work
+of the Program, as defined in copyright law, such as a translation or a modification.
+
+BY MODIFYING OR DISTRIBUTING THE PROGRAM (OR ANY WORK BASED ON THE PROGRAM),
+YOU INDICATE YOUR ACCEPTANCE OF THIS LICENSE TO DO SO, AND ALL ITS TERMS AND
+CONDITIONS FOR COPYING, DISTRIBUTING OR MODIFYING THE PROGRAM OR WORKS BASED ON
+IT. NOTHING OTHER THAN THIS LICENSE GRANTS YOU PERMISSION TO MODIFY OR
+DISTRIBUTE THE PROGRAM OR WORKS BASED ON IT. THESE ACTIONS ARE PROHIBITED BY
+LAW. IF YOU DO NOT ACCEPT ALL THESE TERMS AND CONDITIONS, DO NOT MODIFY OR
+DISTRIBUTE THE PROGRAM.
+
+1. Verbatim Redistribution
+You may copy and distribute verbatim copies of the Program's source code as
+you receive it, in any medium, provided that you conspicuously and appropriately
+publish on each copy an appropriate copyright notice and disclaimer of warranty;
+keep intact all the notices that refer to this License and to the absence of any
+warranty; and give any other recipients of the Program a copy of this License
+along with the Program. You may charge a distribution fee for the physical
+act of transferring a copy, and you may at your option offer warranty
+protection in exchange for a fee.
+
+2. Modification and Restricted Distribution
+You may modify your copy or copies of the Program or any portion of it, or
+develop a work based on it, and copy and distribute such modifications or work
+under the terms of Section 1 above, provided that you also meet all of these
+conditions:
+
+    a. You cause the modified files to carry prominent notices stating that
+    you changed the files and the date of any change.
+
+    b. You cause the whole of any work that you distribute or publish, that
+    in whole or in part contains or is derived from the Program or any part
+    thereof, to be licensed as a whole at no charge to all third parties under
+    the terms of this License. (Exception: if you distribute a work based
+    on the Program together with other programs that are not derivatives of
+    the Program, and whose distribution mechanisms are separate and
+    independent, such as typical operating system utilities, this License
+    does not apply to the other programs.)
+
+3. Distribution of Object Code
+You may copy and distribute the Program (or a work based on it, under Section 2)
+in object code or executable form under the terms of Sections 1 and 2 above
+provided that you also do one of the following:
+
+    a. Accompany it with the complete corresponding machine-readable source
+    code, which must be distributed under the terms of Sections 1 and 2 above;
+    or,
+
+    b. Accompany it with a written offer, valid for at least three years, to
+    give any third party, for a charge no more than the cost of physically
+    performing source distribution, a complete machine-readable copy of the
+    corresponding source code, to be distributed under the terms of Sections 1
+    and 2 above; or,
+
+    c. Accompany it with the information you received as to where the
+    corresponding source code may be obtained. (This alternative is allowed
+    only for noncommercial distribution, and only if you received the Program
+    in object code or executable form with such an offer.)
+
+4. Restrictions on Commercial Distribution
+The permissions granted under Sections 1, 2, and 3 above do not apply to any
+distribution of the Program or works based on the Program for commercial
+purposes, or as part of or in connection with a commercial product (i.e.,
+a product or service intended to generate income, profit, or other commercial
+advantage). Specifically, but without limitation, selling the Program or a
+work based on the Program, or incorporating the Program or a work based on the
+Program into a commercial product or charging for such product or service, is
+prohibited under this License without a separate commercial license from the
+Licensor.
+
+5. Termination
+You may not copy, modify, sublicense, or distribute the Program except as
+expressly provided under this License. Any attempt otherwise to copy, modify,
+sublicense, or distribute the Program is void, and will automatically terminate
+your rights under this License. However, parties who have received copies, or
+rights, from you under this License will not have their licenses terminated
+so long as such parties remain in full compliance.
+
+6. Miscellaneous
+This License is governed by the laws of the Republic of Indonesia (except to the
+extent applicable law, if any, provides otherwise), excluding its conflict-of-law
+provisions.
+
+The Program is provided without any warranty of any kind, either expressed
+or implied, including, but not limited to, the implied warranties of
+merchantability and fitness for a particular purpose. The entire risk as to
+the quality and performance of the Program is with you. Should the Program
+prove defective, you assume the cost of all necessary servicing, repair,
+or correction.
+
+In no event unless required by applicable law or agreed to in writing will
+any copyright holder, or any other party who may modify and/or redistribute
+the Program as permitted above, be liable to you for damages, including any
+general, special, incidental or consequential damages arising out of the
+use or inability to use the Program (including but not limited to loss of data
+or data being rendered inaccurate or losses sustained by you or third parties
+or a failure of the Program to operate with any other programs), even if such
+holder or other party has been advised of the possibility of such damages.

@@ -8,6 +8,35 @@
 @tailwind utilities;
 
 @layer base {
+    @font-face {
+        font-family: "Optima";
+        src: url("/fonts/optima/OPTIMA.woff") format("woff");
+        font-weight: 400;
+        font-style: normal;
+        font-display: swap;
+    }
+    @font-face {
+        font-family: "Optima";
+        src: url("/fonts/optima/Optima_Medium.woff") format("woff");
+        font-weight: 500;
+        font-style: normal;
+        font-display: swap;
+    }
+    @font-face {
+        font-family: "Optima";
+        src: url("/fonts/optima/OPTIMA_B.woff") format("woff");
+        font-weight: 700;
+        font-style: normal;
+        font-display: swap;
+    }
+    @font-face {
+        font-family: "Optima";
+        src: url("/fonts/optima/Optima_Italic.woff") format("woff");
+        font-weight: 400;
+        font-style: italic;
+        font-display: swap;
+    }
+
     html {
         font-family:
             "Inter",
@@ -153,6 +182,14 @@
         animation: pop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
     }
 
+    .animate-fade-up {
+        animation: fadeUp 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    .animate-fade-in {
+        animation: fadeIn 0.22s ease-out both;
+    }
+
     @keyframes pop {
         0% {
             transform: scale(0.9);
@@ -162,6 +199,67 @@
             transform: scale(1);
             opacity: 1;
         }
+    }
+
+    @keyframes fadeUp {
+        0% {
+            transform: translateY(10px);
+            opacity: 0;
+        }
+        100% {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    }
+
+    @keyframes fadeIn {
+        0% {
+            opacity: 0;
+        }
+        100% {
+            opacity: 1;
+        }
+    }
+
+    /* Sleek Top Navigation Progress Bar */
+    .nav-progress-bar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        height: 2.5px;
+        width: 0%;
+        background: linear-gradient(90deg, #980517 0%, #d6192c 60%, #D4A83A 100%);
+        z-index: 9999;
+        pointer-events: none;
+        opacity: 0;
+        transition: width 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+
+    .nav-progress-bar.active {
+        opacity: 1;
+    }
+
+    /* Smooth Lazy Image Reveal */
+    img[loading="lazy"].lazy-pending {
+        opacity: 0.01;
+        transition: opacity 0.28s ease-out;
+    }
+
+    img[loading="lazy"].lazy-loaded {
+        opacity: 1;
+        transition: opacity 0.28s ease-out;
+    }
+
+    /* Scroll Reveal Sections */
+    [data-reveal] {
+        opacity: 0;
+        transform: translateY(14px);
+        transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    [data-reveal].is-visible {
+        opacity: 1;
+        transform: translateY(0);
     }
 
     /* Active nav dot */

@@ -3,7 +3,7 @@
     <header class="app-header">
       <div class="header-top">
         <div class="header-brand">
-          <img src="{{ asset('assets/img/logo.webp') }}" alt="HorizonU" class="header-logo">
+          <img src="{{ asset('assets/img/logo.webp') }}" alt="HorizonU" decoding="async" class="header-logo">
           <span class="header-brand-title">HorizonU Uniform</span>
         </div>
         <a href="{{ route('profile.edit') }}" class="header-profile-btn" title="Profil Akun">
@@ -95,7 +95,7 @@
       @else
         <!-- EMPTY STATE (ukuran-empty.html) -->
         <div class="empty-state-wrap">
-          <img src="{{ asset('assets/img/ukuran-empty-illustration.webp') }}" alt="Belum Ada Data" class="empty-illustration">
+          <img src="{{ asset('assets/img/ukuran-empty-illustration.webp') }}" alt="Belum Ada Data" loading="lazy" decoding="async" class="empty-illustration">
           <p class="empty-title">Belum ada data tersimpan</p>
           <p class="empty-desc">Pantau email untuk info event ukuran dan perubahan data.</p>
           @if($activeEvent && $canEdit)

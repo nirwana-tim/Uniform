@@ -2,7 +2,7 @@
   <x-student-layout title="Profil Akun" :showNav="false">
     <!-- HERO COVER & HEADER -->
     <div class="profile-hero">
-      <img src="{{ asset('assets/img/profile-header.webp') }}" alt="Profile Cover" class="profile-hero-img">
+      <img src="{{ asset('assets/img/profile-header.webp') }}" alt="Profile Cover" decoding="async" fetchpriority="high" class="profile-hero-img">
       <div class="profile-hero-top">
         <a href="{{ route('dashboard') }}" class="btn-back" title="Kembali ke Beranda">
           <i class="fa-solid fa-arrow-left"></i>

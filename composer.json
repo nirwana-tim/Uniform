@@ -1,13 +1,14 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "laravel/laravel",
+    "name": "jdnirwana/horizon-unistock",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
+    "description": "HorizonU Uniform — Student Uniform Distribution & Inventory Management System.",
     "keywords": [
-        "laravel",
-        "framework"
+        "horizon",
+        "unistock",
+        "laravel"
     ],
-    "license": "MIT",
+    "license": "Aladdin",
     "require": {
         "php": "^8.3",
         "bacon/bacon-qr-code": "^3.0",

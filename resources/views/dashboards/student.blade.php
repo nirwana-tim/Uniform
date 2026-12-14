@@ -2,7 +2,7 @@
     <!-- HEADER -->
     <header class="app-header app-header-home">
       <div class="header-brand">
-        <img src="{{ asset('assets/img/logo.webp') }}" alt="HorizonU" class="header-logo">
+        <img src="{{ asset('assets/img/logo.webp') }}" alt="HorizonU" decoding="async" class="header-logo">
         <span class="header-brand-title">HorizonU Uniform</span>
       </div>
 
@@ -96,7 +96,7 @@
       @else
         <!-- EMPTY STATE -->
         <div class="empty-state-wrap">
-          <img src="{{ asset('assets/img/ukuran-empty-illustration.webp') }}" alt="Belum Ada Jadwal" class="empty-illustration">
+          <img src="{{ asset('assets/img/ukuran-empty-illustration.webp') }}" alt="Belum Ada Jadwal" loading="lazy" decoding="async" class="empty-illustration">
           <p class="empty-title">Belum Ada Jadwal Tersedia</p>
           <p class="empty-desc">Belum ada jadwal distribusi maupun pemilihan ukuran seragam yang aktif untuk Anda saat ini.</p>
         </div>

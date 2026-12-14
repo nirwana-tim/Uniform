@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#F0DADC">
+  <meta name="author" content="JD Nirwana">
+  <meta name="copyright" content="JD Nirwana">
   <title>HorizonU Uniform - Kelola Pengambilan Seragam Mahasiswa</title>
   <x-favicon />
   
@@ -388,27 +390,27 @@
           <div class="absolute inset-0 w-full h-full z-10 overflow-hidden pointer-events-none flex items-end justify-center">
             <!-- Slide 1: Display 1.webp (Almamater HorizonU) - Active by default -->
             <div class="hero-slide active" data-title="Almamater HorizonU" data-index="0">
-              <img src="{{ asset('assets/img/Display 1.webp') }}" alt="Jas Almamater HorizonU" class="h-[84%] sm:h-[86%] lg:h-[88%] w-auto max-w-full object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ asset('assets/img/Display 1.webp') }}" alt="Jas Almamater HorizonU" decoding="async" fetchpriority="high" class="h-[84%] sm:h-[86%] lg:h-[88%] w-auto max-w-full object-contain object-bottom pointer-events-none select-none">
             </div>
 
             <!-- Slide 2: Display 2.webp (Kemeja PDH HorizonU) -->
             <div class="hero-slide" data-title="Kemeja PDH HorizonU" data-index="1">
-              <img src="{{ asset('assets/img/Display 2.webp') }}" alt="Kemeja PDH HorizonU" class="h-[84%] sm:h-[86%] lg:h-[88%] w-auto max-w-full object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ asset('assets/img/Display 2.webp') }}" alt="Kemeja PDH HorizonU" loading="lazy" decoding="async" class="h-[84%] sm:h-[86%] lg:h-[88%] w-auto max-w-full object-contain object-bottom pointer-events-none select-none">
             </div>
 
             <!-- Slide 3: Display 3.webp (Kemeja Harian HorizonU) -->
             <div class="hero-slide" data-title="Kemeja Harian HorizonU" data-index="2">
-              <img src="{{ asset('assets/img/Display 3.webp') }}" alt="Kemeja Harian HorizonU" class="h-[84%] sm:h-[86%] lg:h-[88%] w-auto max-w-full object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ asset('assets/img/Display 3.webp') }}" alt="Kemeja Harian HorizonU" loading="lazy" decoding="async" class="h-[84%] sm:h-[86%] lg:h-[88%] w-auto max-w-full object-contain object-bottom pointer-events-none select-none">
             </div>
 
             <!-- Slide 4: Display 4.webp (Seragam Medis HorizonU) -->
             <div class="hero-slide" data-title="Seragam Medis HorizonU" data-index="3">
-              <img src="{{ asset('assets/img/Display 4.webp') }}" alt="Seragam Medis HorizonU" class="h-[84%] sm:h-[86%] lg:h-[88%] w-auto max-w-full object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ asset('assets/img/Display 4.webp') }}" alt="Seragam Medis HorizonU" loading="lazy" decoding="async" class="h-[84%] sm:h-[86%] lg:h-[88%] w-auto max-w-full object-contain object-bottom pointer-events-none select-none">
             </div>
 
             <!-- Slide 5: Display 5.webp (Praktikum & Lab HorizonU) -->
             <div class="hero-slide" data-title="Praktikum &amp; Lab HorizonU" data-index="4">
-              <img src="{{ asset('assets/img/Display 5.webp') }}" alt="Praktikum &amp; Lab HorizonU" class="h-[84%] sm:h-[86%] lg:h-[88%] w-auto max-w-full object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ asset('assets/img/Display 5.webp') }}" alt="Praktikum &amp; Lab HorizonU" loading="lazy" decoding="async" class="h-[84%] sm:h-[86%] lg:h-[88%] w-auto max-w-full object-contain object-bottom pointer-events-none select-none">
             </div>
           </div>
 
@@ -419,15 +421,15 @@
 
   <!-- ================= TENTANG KAMI SECTION ================= -->
   <section id="tentang-kami" class="w-full px-4 sm:px-6 lg:px-8 py-4 sm:py-8 max-w-[1840px] mx-auto scroll-mt-20 lg:scroll-mt-24">
-    <div class="relative bg-[#980517] rounded-[14px] sm:rounded-[20px] lg:rounded-[24px] overflow-hidden text-white shadow-xl flex flex-col md:flex-row md:items-center min-h-0 md:min-h-[380px] lg:min-h-[420px] xl:min-h-[460px]">
+    <div data-reveal class="relative bg-[#980517] rounded-[14px] sm:rounded-[20px] lg:rounded-[24px] overflow-hidden text-white shadow-xl flex flex-col md:flex-row md:items-center min-h-0 md:min-h-[380px] lg:min-h-[420px] xl:min-h-[460px]">
       
       <!-- Mobile Top Graphic (Vertical composition matching Figma Mobile Landing Page(5).png) -->
       <div class="md:hidden w-full relative shrink-0">
-        <img src="{{ asset('assets/img/tentang_mobile_top.webp') }}" alt="Tentang HorizonU Uniform" class="w-full h-auto object-cover select-none pointer-events-none">
+        <img src="{{ asset('assets/img/tentang_mobile_top.webp') }}" alt="Tentang HorizonU Uniform" loading="lazy" decoding="async" class="w-full h-auto object-cover select-none pointer-events-none">
       </div>
 
       <!-- Desktop & Tablet Full Banner Background Image (Horizontal layout matching Figma Desktop & Tablet) -->
-      <img src="{{ asset('assets/img') }}/image 61.webp" alt="Tentang HorizonU Uniform" class="hidden md:block absolute inset-0 w-full h-full object-cover md:object-[35%_center] lg:object-center pointer-events-none select-none z-0">
+      <img src="{{ asset('assets/img') }}/image 61.webp" alt="Tentang HorizonU Uniform" loading="lazy" decoding="async" class="hidden md:block absolute inset-0 w-full h-full object-cover md:object-[35%_center] lg:object-center pointer-events-none select-none z-0">
 
       <!-- Right Content: Golden Badge, Title, and Description positioned cleanly over the maroon backdrop -->
       <div class="relative z-10 w-full md:w-[50%] lg:w-[48%] md:ml-auto p-6 sm:p-10 lg:p-14 lg:pl-2 xl:p-16 space-y-4 lg:space-y-6">
@@ -676,7 +678,7 @@
               <div class="pt-2">
                 <div class="relative w-full max-w-[340px] sm:max-w-sm lg:max-w-[420px] photo-stack-base">
                   <div class="photo-stack-img bg-white shadow-xl">
-                    <img src="{{ asset('assets/img') }}/img_4.webp" alt="Cek Eligible dan Jadwal Pengambilan" class="w-full h-48 sm:h-60 lg:h-[267px] object-cover">
+                    <img src="{{ asset('assets/img') }}/img_4.webp" alt="Cek Eligible dan Jadwal Pengambilan" loading="lazy" decoding="async" class="w-full h-48 sm:h-60 lg:h-[267px] object-cover">
                   </div>
                 </div>
               </div>
@@ -700,7 +702,7 @@
               <div class="pt-2 w-full flex justify-start">
                 <div class="relative w-full max-w-[340px] sm:max-w-sm lg:max-w-[420px] photo-stack-base text-left">
                   <div class="photo-stack-img bg-white shadow-xl">
-                    <img src="{{ asset('assets/img') }}/img_7.webp" alt="Dapatkan Kode QR Pengambilan" class="w-full h-48 sm:h-60 lg:h-[268px] object-cover">
+                    <img src="{{ asset('assets/img') }}/img_7.webp" alt="Dapatkan Kode QR Pengambilan" loading="lazy" decoding="async" class="w-full h-48 sm:h-60 lg:h-[268px] object-cover">
                   </div>
                 </div>
               </div>
@@ -744,7 +746,7 @@
               <div class="pt-2">
                 <div class="relative w-full max-w-[340px] sm:max-w-sm lg:max-w-[420px] photo-stack-base">
                   <div class="photo-stack-img bg-white shadow-xl">
-                    <img src="{{ asset('assets/img') }}/img_5.webp" alt="Datang Sesuai Jadwal" class="w-full h-48 sm:h-60 lg:h-[267px] object-cover">
+                    <img src="{{ asset('assets/img') }}/img_5.webp" alt="Datang Sesuai Jadwal" loading="lazy" decoding="async" class="w-full h-48 sm:h-60 lg:h-[267px] object-cover">
                   </div>
                 </div>
               </div>
@@ -768,7 +770,7 @@
               <div class="pt-2 w-full flex justify-start">
                 <div class="relative w-full max-w-[340px] sm:max-w-sm lg:max-w-[420px] photo-stack-base text-left">
                   <div class="photo-stack-img bg-white shadow-xl">
-                    <img src="{{ asset('assets/img') }}/img_8.webp" alt="Isi Kehadiran dan Tunjukkan QR" class="w-full h-48 sm:h-60 lg:h-[268px] object-cover">
+                    <img src="{{ asset('assets/img') }}/img_8.webp" alt="Isi Kehadiran dan Tunjukkan QR" loading="lazy" decoding="async" class="w-full h-48 sm:h-60 lg:h-[268px] object-cover">
                   </div>
                 </div>
               </div>
@@ -812,7 +814,7 @@
               <div class="pt-2">
                 <div class="relative w-full max-w-[340px] sm:max-w-sm lg:max-w-[420px] photo-stack-base">
                   <div class="photo-stack-img bg-white shadow-xl">
-                    <img src="{{ asset('assets/img') }}/img_6.webp" alt="Periksa Seragam yang Diterima" class="w-full h-48 sm:h-60 lg:h-[267px] object-cover">
+                    <img src="{{ asset('assets/img') }}/img_6.webp" alt="Periksa Seragam yang Diterima" loading="lazy" decoding="async" class="w-full h-48 sm:h-60 lg:h-[267px] object-cover">
                   </div>
                 </div>
               </div>
@@ -836,7 +838,7 @@
               <div class="pt-2 w-full flex justify-start">
                 <div class="relative w-full max-w-[340px] sm:max-w-sm lg:max-w-[420px] photo-stack-base text-left">
                   <div class="photo-stack-img bg-white shadow-xl">
-                    <img src="{{ asset('assets/img') }}/img_9.webp" alt="Cek Riwayat Pengambilan" class="w-full h-48 sm:h-60 lg:h-[267px] object-cover">
+                    <img src="{{ asset('assets/img') }}/img_9.webp" alt="Cek Riwayat Pengambilan" loading="lazy" decoding="async" class="w-full h-48 sm:h-60 lg:h-[267px] object-cover">
                   </div>
                 </div>
               </div>
@@ -991,7 +993,7 @@
       <!-- Brand & Navigation in Footer -->
       <div class="flex flex-col items-center justify-center text-center space-y-5">
         <!-- Logo Universitas Horizon Indonesia (img_10.webp 56px desktop, 48px tablet, 42px mobile) -->
-        <img src="{{ asset('assets/img') }}/img_10.webp" alt="Universitas Horizon Indonesia" class="w-11 h-11 sm:w-12 sm:h-12 lg:w-14 lg:h-14 object-contain rounded-full shadow-lg">
+        <img src="{{ asset('assets/img') }}/img_10.webp" alt="Universitas Horizon Indonesia" loading="lazy" decoding="async" class="w-11 h-11 sm:w-12 sm:h-12 lg:w-14 lg:h-14 object-contain rounded-full shadow-lg">
         
         <div class="space-y-2.5">
           <h3 class="text-2xl sm:text-3xl lg:text-[32px] font-normal sm:font-medium tracking-tight text-white font-display">HorizonU Uniform</h3>

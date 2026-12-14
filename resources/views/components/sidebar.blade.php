@@ -54,7 +54,7 @@
         {{-- Expanded: Logo + text --}}
         <a x-show="!collapsed" href="{{ route('dashboard') }}" class="flex items-center gap-2 min-w-0">
             <img src="{{ asset('images/logo.webp') }}" alt="{{ config('app.name', 'Horizon') }}"
-                 width="32" height="32" fetchpriority="high"
+                 width="32" height="32" decoding="async" fetchpriority="high"
                  class="w-8 h-8 object-contain flex-shrink-0">
             <div class="min-w-0">
                 <p translate="no" class="font-headline-sm text-headline-sm text-primary font-bold leading-tight truncate">{{ config('app.name', 'Horizon') }}</p>
@@ -74,7 +74,7 @@
         <button x-show="collapsed" x-cloak @click="collapsed = false" title="Expand sidebar" aria-label="Perluas sidebar"
             class="w-10 h-10 flex items-center justify-center rounded-lg hover:bg-primary-50 transition-colors">
             <img src="{{ asset('images/logo.webp') }}" alt="{{ config('app.name', 'Horizon') }}"
-                 width="24" height="24" fetchpriority="high"
+                 width="24" height="24" decoding="async" fetchpriority="high"
                  class="w-6 h-6 object-contain">
         </button>
     </div>

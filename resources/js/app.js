@@ -1,9 +1,17 @@
 import './bootstrap';
 import './modal';
 import Alpine from 'alpinejs';
-import { Html5Qrcode } from 'html5-qrcode';
 
-window.Html5Qrcode = Html5Qrcode;
+window.loadHtml5Qrcode = () => {
+    if (window.Html5Qrcode) {
+        return Promise.resolve(window.Html5Qrcode);
+    }
+
+    return import('html5-qrcode').then(m => {
+        window.Html5Qrcode = m.Html5Qrcode;
+        return m.Html5Qrcode;
+    });
+};
 
 window.Alpine = Alpine;
 
@@ -560,6 +568,164 @@ document.addEventListener('alpine:init', () => {
             });
         }
     }));
+
+    Alpine.data('jdnCreditLink', () => {
+        const STORAGE_KEY = 'jdn_credit_next_idx';
+        const TARGETS = [
+            'https://www.instagram.com/jdn.biz.id/',
+            'https://nirwana.biz.id/',
+        ];
+
+        const resolveInitialIndex = () => {
+            try {
+                const saved = sessionStorage.getItem(STORAGE_KEY);
+                if (saved === '0' || saved === '1') {
+                    return Number(saved);
+                }
+                const first = Math.random() < 0.5 ? 0 : 1;
+                sessionStorage.setItem(STORAGE_KEY, String(first));
+                return first;
+            } catch {
+                return Math.random() < 0.5 ? 0 : 1;
+            }
+        };
+
+        return {
+            currentIdx: 0,
+            get currentUrl() {
+                return TARGETS[this.currentIdx];
+            },
+            init() {
+                this.currentIdx = resolveInitialIndex();
+                window.addEventListener('jdn-credit-rotated', (e) => {
+                    if (typeof e.detail === 'number') {
+                        this.currentIdx = e.detail;
+                    }
+                });
+            },
+            rotateNext() {
+                const nextIdx = this.currentIdx === 0 ? 1 : 0;
+                setTimeout(() => {
+                    this.currentIdx = nextIdx;
+                    try {
+                        sessionStorage.setItem(STORAGE_KEY, String(nextIdx));
+                    } catch {
+                        // Ignore storage access errors in restricted modes
+                    }
+                    window.dispatchEvent(new CustomEvent('jdn-credit-rotated', { detail: nextIdx }));
+                }, 60);
+            },
+        };
+    });
 });
 
 Alpine.start();
+
+// Global Navigation Progress Bar, Lazy Image Reveal, and Scroll Reveal UX
+(function initUxEnhancements() {
+    if (typeof document === 'undefined') return;
+
+    // 1. Sleek top progress bar on full-page navigation & non-AJAX form submits
+    const bar = document.createElement('div');
+    bar.id = 'unistock-progress';
+    bar.className = 'nav-progress-bar';
+    bar.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(bar);
+
+    let progressTimer = null;
+    const startProgress = () => {
+        if (progressTimer) clearInterval(progressTimer);
+        bar.style.width = '18%';
+        bar.classList.add('active');
+        let w = 18;
+        progressTimer = setInterval(() => {
+            w = Math.min(88, w + Math.max(2, (90 - w) * 0.14));
+            bar.style.width = `${w.toFixed(1)}%`;
+        }, 120);
+    };
+
+    const resetProgress = () => {
+        if (progressTimer) {
+            clearInterval(progressTimer);
+            progressTimer = null;
+        }
+        bar.classList.remove('active');
+        bar.style.width = '0%';
+    };
+
+    window.addEventListener('pageshow', resetProgress);
+
+    document.addEventListener('click', (e) => {
+        const link = e.target.closest('a[href]');
+        if (!link) return;
+        if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+
+        const href = link.getAttribute('href') || '';
+        if (
+            !href ||
+            href.startsWith('#') ||
+            href.startsWith('javascript:') ||
+            href.startsWith('mailto:') ||
+            href.startsWith('tel:') ||
+            link.hasAttribute('download') ||
+            link.hasAttribute('data-no-progress') ||
+            (link.target && link.target !== '_self') ||
+            href.includes('export=1') ||
+            href.includes('/templates/')
+        ) {
+            return;
+        }
+
+        try {
+            const targetUrl = new URL(href, window.location.href);
+            if (targetUrl.origin !== window.location.origin) return;
+            if (targetUrl.pathname === window.location.pathname && targetUrl.search === window.location.search) return;
+        } catch {
+            return;
+        }
+
+        startProgress();
+    }, true);
+
+    document.addEventListener('submit', (e) => {
+        const form = e.target;
+        if (!(form instanceof HTMLFormElement)) return;
+        if (e.defaultPrevented || form.hasAttribute('data-no-progress')) return;
+        if (form.target && form.target !== '_self') return;
+        startProgress();
+    });
+
+    // 2. Smooth fade-in reveal for lazy-loaded images
+    document.querySelectorAll('img[loading="lazy"]').forEach((img) => {
+        if (img.complete && img.naturalWidth > 0) {
+            img.classList.add('lazy-loaded');
+            return;
+        }
+        img.classList.add('lazy-pending');
+        const revealImg = () => {
+            img.classList.remove('lazy-pending');
+            img.classList.add('lazy-loaded');
+        };
+        img.addEventListener('load', revealImg, { once: true });
+        img.addEventListener('error', revealImg, { once: true });
+    });
+
+    // 3. Lightweight IntersectionObserver scroll reveal (respects reduced motion)
+    const revealEls = document.querySelectorAll('[data-reveal]');
+    if (revealEls.length > 0) {
+        const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (reduced || !('IntersectionObserver' in window)) {
+            revealEls.forEach((el) => el.classList.add('is-visible'));
+        } else {
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('is-visible');
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, { rootMargin: '0px 0px -48px 0px', threshold: 0.08 });
+            revealEls.forEach((el) => observer.observe(el));
+        }
+    }
+})();
