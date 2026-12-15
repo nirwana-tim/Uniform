@@ -97,7 +97,7 @@ class DistributionSchedule extends Model
             ->with(['faculty', 'generation'])
             ->where('is_active', true)
             ->where('date', '>=', now()->format('Y-m-d'))
-            ->forStudent($student)
+            ->forStudentIncludingHistory($student)
             ->orderBy('date');
     }
 

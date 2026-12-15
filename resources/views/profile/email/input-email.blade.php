@@ -3,9 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="author" content="JD Nirwana">
+  <meta name="copyright" content="JD Nirwana">
   <title>Ubah Alamat Email - HorizonU Uniform</title>
   <x-favicon />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   @vite(['resources/css/app.css', 'resources/css/student.css', 'resources/js/app.js'])
 </head>
 <body class="modal-page-body">
@@ -13,7 +15,7 @@
     <div onclick="window.location.href='{{ route('profile.edit') }}'" class="sheet-handle" title="Kembali ke Profil" style="cursor: pointer;"></div>
 
     <a href="{{ route('profile.email.change') }}" class="btn-back" style="width: 38px; height: 38px; margin-bottom: 16px; text-decoration: none;" title="Kembali">
-      <i class="fa-solid fa-arrow-left"></i>
+      <x-student-icon name="arrow-left" />
     </a>
 
     <h1 style="font-size: 22px; font-weight: 600; margin-bottom: 8px;">Ubah Alamat Email</h1>
@@ -52,7 +54,7 @@
     <form method="POST" action="{{ route('profile.email.send-otp') }}">
       @csrf
       <div class="form-input-pill" style="margin-bottom: 24px;">
-        <i class="fa-regular fa-envelope"></i>
+        <x-student-icon name="envelope" />
         <input name="email_pribadi" type="email" required placeholder="example@gmail.com" value="{{ old('email_pribadi') }}">
       </div>
 

@@ -11,6 +11,7 @@ use App\Models\Student;
 use App\Services\Master\StudentService;
 use App\Services\QrCodeService;
 use App\Services\StudentSizeService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -24,8 +25,7 @@ class SizeController extends Controller
 
     public function index(): View
     {
-        $user = auth()->user();
-        $student = Student::where('user_id', $user->id)->firstOrFail();
+        $student = $this->resolveStudentOrAbort();
         $student->load(['activeSizeProfile', 'studyProgram', 'generation']);
 
         $events = $this->sizeService->getEventsForStudent($student);
@@ -42,18 +42,16 @@ class SizeController extends Controller
         $remainingChanges = $activeEvent ? max(0, $activeEvent->max_changes - ($submission?->submission_count ?? 0)) : 0;
 
         $profile = $student->activeSizeProfile;
-        $distributionSchedules = DistributionSchedule::upcomingForStudent($student)->get();
 
         return view('student.sizes-index', compact(
             'student', 'events', 'activeEvent', 'submissions', 'submission',
-            'canEdit', 'remainingChanges', 'distributionSchedules', 'profile'
+            'canEdit', 'remainingChanges', 'profile'
         ));
     }
 
     public function input(SizeChangeEvent $event): View
     {
-        $user = auth()->user();
-        $student = Student::where('user_id', $user->id)->firstOrFail();
+        $student = $this->resolveStudentOrAbort();
 
         if (! $event->isApplicableToStudent($student)) {
             abort(403, 'Event ini tidak berlaku untuk kamu.');
@@ -81,8 +79,7 @@ class SizeController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $user = auth()->user();
-        $student = Student::where('user_id', $user->id)->firstOrFail();
+        $student = $this->resolveStudentOrAbort();
 
         $validated = $request->validate([
             'sizes' => 'required|array',
@@ -96,6 +93,16 @@ class SizeController extends Controller
         } catch (\RuntimeException $e) {
             return redirect()->route('student.sizes.index')
                 ->with('error', $e->getMessage());
+        } catch (QueryException $e) {
+            report($e);
+
+            return back()->withInput()
+                ->with('error', 'Terjadi kesalahan basis data saat menyimpan ukuran. Silakan coba lagi.');
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()->withInput()
+                ->with('error', 'Terjadi kesalahan tak terduga saat menyimpan ukuran. Silakan coba lagi.');
         }
 
         return redirect()->route('student.sizes.index')
@@ -104,8 +111,8 @@ class SizeController extends Controller
 
     public function scheduleDetail(DistributionSchedule $schedule): View
     {
-        $user = auth()->user();
-        $student = Student::where('user_id', $user->id)->firstOrFail();
+        $student = $this->resolveStudentOrAbort();
+        $student->loadMissing(['studyProgram.faculty', 'semesterHistories.studyProgram.faculty']);
 
         $schedule = DistributionSchedule::whereKey($schedule->id)
             ->where('is_active', true)
@@ -118,78 +125,71 @@ class SizeController extends Controller
 
     public function qr(): View
     {
-        $user = auth()->user();
-        $student = Student::where('user_id', $user->id)->firstOrFail();
-        $student->load(['activeSizeProfile', 'studyProgram', 'generation', 'eligibilityRecords']);
+        $student = $this->resolveStudentOrAbort();
+        $student->load([
+            'activeSizeProfile',
+            'studyProgram.faculty',
+            'generation',
+            'eligibilityRecords',
+            'semesterHistories.studyProgram.faculty',
+        ]);
 
-        $isEligible = $student->eligibilityRecords ? (bool) $student->eligibilityRecords->is_eligible : false;
-        $qrDataUrl = $this->qrCodeService->getQrPngDataUrl($student);
+        $semesterHistories = app(StudentService::class)->getSemesterHistory($student);
+        $eligibleBacklogEntries = $semesterHistories
+            ->filter(fn (array $sem): bool => ($sem['is_eligible'] ?? false) && ($sem['total_remaining'] ?? 0) > 0)
+            ->values();
+        $hasEligibleBacklog = $eligibleBacklogEntries->isNotEmpty();
+        $eligibleBacklogItemCount = (int) $eligibleBacklogEntries->sum('total_remaining');
 
-        $activeSchedules = DistributionSchedule::with(['faculty', 'generation', 'items.item'])
-            ->where('is_active', true)
-            ->where('date', '>=', now()->format('Y-m-d'))
-            ->forStudent($student)
-            ->orderBy('date')
+        $isCurrentEligible = $student->eligibilityRecords ? (bool) $student->eligibilityRecords->is_eligible : false;
+        $isEligible = $isCurrentEligible || $hasEligibleBacklog;
+
+        $qrDataUrl = null;
+        $qrError = null;
+        try {
+            $qrDataUrl = $this->qrCodeService->getQrPngDataUrl($student);
+        } catch (\Throwable $e) {
+            report($e);
+            $qrError = 'Kode QR sedang tidak dapat dibuat. Silakan muat ulang atau tunjukkan NIM Anda ke petugas.';
+        }
+
+        $activeSchedules = DistributionSchedule::upcomingForStudent($student)
+            ->with(['items.item'])
             ->take(5)
             ->get();
 
         $events = $this->sizeService->getEventsForStudent($student);
         $activeEvent = $events->first();
         $profile = $student->activeSizeProfile;
-
-        $completedSizeCount = 0;
-        if ($profile?->baju_size) {
-            $completedSizeCount++;
-        }
-        if ($profile?->sepatu_size) {
-            $completedSizeCount++;
-        }
+        $sizeSummary = $this->sizeService->getSizeCompletionSummary($student, $activeEvent);
+        $completedSizeCount = $sizeSummary['completed'];
+        $totalRequiredSizes = $sizeSummary['total'];
 
         return view('student.qr-show', compact(
-            'student', 'activeSchedules', 'qrDataUrl', 'isEligible',
-            'activeEvent', 'profile', 'completedSizeCount'
+            'student',
+            'activeSchedules',
+            'qrDataUrl',
+            'qrError',
+            'isEligible',
+            'hasEligibleBacklog',
+            'eligibleBacklogItemCount',
+            'activeEvent',
+            'profile',
+            'completedSizeCount',
+            'totalRequiredSizes'
         ));
     }
 
     public function items(): View
     {
-        $student = Student::where('user_id', auth()->id())->firstOrFail();
-        $student->load(['activeSizeProfile.sizeItems.item', 'studyProgram', 'generation']);
+        $student = $this->resolveStudentOrAbort();
+        $student->load(['studyProgram', 'generation']);
 
-        $entitlementItems = $this->sizeService->getEntitlementItems($student);
-        $entitlementItems->loadMissing('category');
-
-        $receivedTransactions = DistributionTransaction::with(['items.item', 'schedule'])
+        $receivedTransactions = DistributionTransaction::with(['items.item.category', 'schedule'])
             ->where('student_id', $student->id)
             ->whereIn('status', ['completed', 'partial'])
             ->latest()
             ->get();
-
-        $selectedSizes = [];
-        if ($student->activeSizeProfile) {
-            foreach ($student->activeSizeProfile->sizeItems as $si) {
-                $selectedSizes[$si->item_id] = $si->size;
-            }
-
-            $bajuSize = $student->activeSizeProfile->baju_size;
-            $sepatuSize = $student->activeSizeProfile->sepatu_size;
-            if ($bajuSize || $sepatuSize) {
-                foreach ($entitlementItems as $item) {
-                    if (isset($selectedSizes[$item->id])) {
-                        continue;
-                    }
-                    $catCode = $item->category?->code;
-                    if ($catCode === 'UNF' && $bajuSize) {
-                        $selectedSizes[$item->id] = $bajuSize;
-                    } elseif ($catCode === 'SHO' && $sepatuSize) {
-                        $selectedSizes[$item->id] = $sepatuSize;
-                    }
-                }
-            }
-        }
-
-        $receivedItemIds = $receivedTransactions->flatMap->items->pluck('item_id')->unique()->toArray();
-        $pendingItems = $entitlementItems->filter(fn ($item) => ! in_array($item->id, $receivedItemIds));
 
         $semesterHistories = app(StudentService::class)->getSemesterHistory($student);
         $semesterPendingEntries = $semesterHistories
@@ -213,13 +213,18 @@ class SizeController extends Controller
 
         return view('student.items', compact(
             'student',
-            'entitlementItems',
             'receivedTransactions',
-            'selectedSizes',
-            'receivedItemIds',
-            'pendingItems',
             'semesterHistories',
             'semesterPendingEntries'
         ));
+    }
+
+    private function resolveStudentOrAbort(?int $userId = null): Student
+    {
+        $resolvedUserId = $userId ?? auth()->id();
+        $student = $resolvedUserId ? Student::where('user_id', $resolvedUserId)->first() : null;
+        abort_unless($student, 403, 'Data mahasiswa untuk akun Anda belum terhubung. Silakan hubungi admin kampus.');
+
+        return $student;
     }
 }

@@ -52,10 +52,16 @@ class PosController extends Controller
             return redirect()->back()
                 ->withInput()
                 ->with('error', 'Terjadi kesalahan basis data saat memproses transaksi.');
-        } catch (\RuntimeException|\DomainException|\InvalidArgumentException|\Exception $e) {
+        } catch (\DomainException|\RuntimeException|\InvalidArgumentException $e) {
             return redirect()->back()
                 ->withInput()
                 ->with('error', 'Transaksi gagal: '.$e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->back()
+                ->withInput()
+                ->with('error', 'Terjadi kesalahan tak terduga saat memproses transaksi. Silakan coba lagi.');
         }
 
         return redirect()

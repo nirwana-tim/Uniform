@@ -7,7 +7,7 @@
           <span class="header-brand-title">HorizonU Uniform</span>
         </div>
         <a href="{{ route('profile.edit') }}" class="header-profile-btn" title="Profil Akun">
-          <i class="fa-solid fa-user"></i>
+          <x-student-icon name="user" />
         </a>
       </div>
 
@@ -39,7 +39,7 @@
           </div>
 
           <button disabled class="btn-download-qr disabled" style="opacity: 0.5; cursor: not-allowed;">
-            <i class="fa-solid fa-download"></i>
+            <x-student-icon name="download" />
             <span>Download Kode QR</span>
           </button>
 
@@ -47,7 +47,7 @@
             Anda belum eligible untuk mengambil seragam saat ini. Silakan hubungi bagian keuangan/administrasi kampus.
           </p>
         </div>
-      @elseif($activeSchedules->isEmpty() && !$activeEvent)
+      @elseif($activeSchedules->isEmpty() && !$activeEvent && !($hasEligibleBacklog ?? false))
         <!-- EMPTY STATE (kode-qr-empty.html) -->
         <div class="empty-state-wrap">
           <img src="{{ asset('assets/img/ukuran-empty-illustration.webp') }}" alt="Belum Ada Jadwal" loading="lazy" decoding="async" class="empty-illustration">
@@ -62,21 +62,39 @@
             <h2 class="qr-user-name">{{ $student->name }}</h2>
             <p class="qr-user-nim">{{ $student->nim }}</p>
 
-            <div class="qr-box-wrap">
-              <div class="qr-corner tl"></div>
-              <div class="qr-corner tr"></div>
-              <div class="qr-corner bl"></div>
-              <div class="qr-corner br"></div>
+            @if($qrDataUrl)
+              <div class="qr-box-wrap">
+                <div class="qr-corner tl"></div>
+                <div class="qr-corner tr"></div>
+                <div class="qr-corner bl"></div>
+                <div class="qr-corner br"></div>
 
-              <div class="qr-inner-white">
-                <img src="{{ $qrDataUrl }}" decoding="async" class="qr-image" alt="QR Code {{ $student->nim }}">
+                <div class="qr-inner-white">
+                  <img src="{{ $qrDataUrl }}" decoding="async" class="qr-image" alt="QR Code {{ $student->nim }}">
+                </div>
               </div>
-            </div>
 
-            <a href="{{ $qrDataUrl }}" download="qr-{{ $student->nim }}.png" class="btn-download-qr" style="text-decoration: none;">
-              <i class="fa-solid fa-download"></i>
-              <span>Download Kode QR</span>
-            </a>
+              <a href="{{ $qrDataUrl }}" download="qr-{{ $student->nim }}.png" class="btn-download-qr" style="text-decoration: none;">
+                <x-student-icon name="download" />
+                <span>Download Kode QR</span>
+              </a>
+            @else
+              <div class="qr-box-wrap" style="opacity: 0.8;">
+                <div class="qr-corner tl"></div>
+                <div class="qr-corner tr"></div>
+                <div class="qr-corner bl"></div>
+                <div class="qr-corner br"></div>
+
+                <div class="qr-inner-white" style="padding: 16px; text-align: center;">
+                  <p style="font-size: 13px; color: var(--danger); font-weight: 600;">{{ $qrError ?? 'Kode QR tidak tersedia sementara.' }}</p>
+                </div>
+              </div>
+
+              <button disabled class="btn-download-qr disabled" style="opacity: 0.5; cursor: not-allowed;">
+                <x-student-icon name="download" />
+                <span>Download Kode QR</span>
+              </button>
+            @endif
 
             <p class="qr-instruction">
               Tunjukkan QR ini pada petugas di tempat pada saat pengambilan seragam, untuk verifikasi identitas Anda.
@@ -104,9 +122,32 @@
                     <p class="card-category">Edit Ukuran Seragam</p>
                     <p class="card-headline">{{ $activeEvent->title ?: 'Segera edit ukuran sebelum masa periode habis!' }}</p>
                     <div class="card-footer">
-                      <span class="card-info-item">Selesai <b>{{ $completedSizeCount }}/2</b></span>
+                      <span class="card-info-item">Selesai <b>{{ $completedSizeCount }}/{{ $totalRequiredSizes ?? 2 }}</b></span>
                       <a href="{{ route('student.sizes.index') }}" class="btn-cta" style="text-decoration: none; text-align: center; display: inline-flex; align-items: center; justify-content: center;">
                         Lihat Ukuran
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              @endif
+
+              @if(($hasEligibleBacklog ?? false) && $activeSchedules->isEmpty())
+                <!-- BACKLOG ENTITLEMENT CARD -->
+                <div class="card">
+                  <div class="card-header-bar">
+                    <span>Status Hak:</span>
+                    <span>Siap Diambil</span>
+                  </div>
+                  <div class="card-body">
+                    <p class="card-category">Hak Seragam Semester Sebelumnya</p>
+                    <p class="card-headline">Terdapat {{ $eligibleBacklogItemCount ?? 0 }} item seragam yang masih dapat Anda ambil.</p>
+                    <div class="card-footer">
+                      <span class="card-info-item">
+                        <x-student-icon name="circle-info" />
+                        <span>Tunjukkan QR ke petugas</span>
+                      </span>
+                      <a href="{{ route('student.items.index') }}" class="btn-outline-cta" style="text-decoration: none; text-align: center; display: inline-flex; align-items: center; justify-content: center;">
+                        Lihat Status
                       </a>
                     </div>
                   </div>
@@ -125,7 +166,7 @@
                     <p class="card-headline">{{ $schedule->name }}</p>
                     <div class="card-footer">
                       <span class="card-info-item">
-                        <i class="fa-solid fa-location-dot"></i>
+                        <x-student-icon name="location-dot" />
                         <span>{{ $schedule->location ?: 'Faculty Lounge' }}</span>
                       </span>
                       <a href="{{ route('student.schedules.detail', $schedule->id) }}" class="btn-outline-cta" style="text-decoration: none; text-align: center; display: inline-flex; align-items: center; justify-content: center;">

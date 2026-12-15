@@ -95,4 +95,13 @@ class OtpService
     {
         return hash_hmac('sha256', $plainCode, (string) config('app.key'));
     }
+
+    public function invalidateActive(User $user, string $email, string $type): void
+    {
+        OtpCode::where('user_id', $user->id)
+            ->where('email', $email)
+            ->where('type', $type)
+            ->whereNull('used_at')
+            ->update(['used_at' => now()]);
+    }
 }

@@ -27,7 +27,8 @@ class EmailVerificationOtpController extends Controller
             'email_kampus' => ['required', 'email', 'max:255', 'ends_with:@krw.horizon.ac.id'],
         ]);
 
-        $student = Student::where('user_id', Auth::id())->firstOrFail();
+        $student = Student::where('user_id', Auth::id())->first();
+        abort_unless($student, 403, 'Data mahasiswa untuk akun Anda belum terhubung. Silakan hubungi admin kampus.');
 
         $emailTakenByUser = User::where('email', $validated['email_kampus'])
             ->where('id', '!=', Auth::id())
@@ -53,6 +54,8 @@ class EmailVerificationOtpController extends Controller
                     ->subject('Verifikasi Email Kampus - UniStock');
             });
         } catch (\Throwable $e) {
+            $this->otpService->invalidateActive(Auth::user(), $validated['email_kampus'], 'email_verification');
+
             Log::warning('Gagal mengirim email verifikasi kampus', [
                 'user_id' => Auth::id(),
                 'student_id' => $student->id,
@@ -84,7 +87,8 @@ class EmailVerificationOtpController extends Controller
             'code' => ['required', 'string', 'size:6'],
         ]);
 
-        $student = Student::where('user_id', Auth::id())->firstOrFail();
+        $student = Student::where('user_id', Auth::id())->first();
+        abort_unless($student, 403, 'Data mahasiswa untuk akun Anda belum terhubung. Silakan hubungi admin kampus.');
         $pendingEmail = session('pending_email');
 
         if (! $pendingEmail) {

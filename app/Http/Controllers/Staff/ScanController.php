@@ -211,9 +211,14 @@ class ScanController extends Controller
 
             return redirect()->route('distribution.scan.index')
                 ->with('error', 'Terjadi kesalahan basis data saat mencatat distribusi.');
-        } catch (\Exception $e) {
+        } catch (\DomainException|\RuntimeException|\InvalidArgumentException $e) {
             return redirect()->route('distribution.scan.index')
                 ->with('error', 'Distribusi gagal: '.$e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->route('distribution.scan.index')
+                ->with('error', 'Terjadi kesalahan tak terduga saat mencatat distribusi. Silakan coba lagi.');
         }
 
         return redirect()->route('distribution.scan.index')

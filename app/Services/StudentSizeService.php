@@ -129,6 +129,58 @@ class StudentSizeService
     }
 
     /**
+     * Compute required & completed uniform/shoe sizes for dashboard and QR progress labels.
+     *
+     * @return array{completed: int, total: int, requires_baju: bool, requires_sepatu: bool}
+     */
+    public function getSizeCompletionSummary(Student $student, ?SizeChangeEvent $event = null): array
+    {
+        $profile = $student->relationLoaded('activeSizeProfile')
+            ? $student->activeSizeProfile
+            : $student->activeSizeProfile()->first();
+
+        $requiresBaju = true;
+        $requiresSepatu = true;
+
+        if ($event) {
+            $hasExplicitBaju = ! empty($event->baju_size_options);
+            $hasExplicitSepatu = ! empty($event->sepatu_size_options);
+
+            if ($hasExplicitBaju || $hasExplicitSepatu) {
+                $requiresBaju = $hasExplicitBaju;
+                $requiresSepatu = $hasExplicitSepatu;
+            } else {
+                $options = $this->getSizeOptions($event);
+                $requiresBaju = ! empty($options['baju']);
+                $requiresSepatu = ! empty($options['sepatu']);
+            }
+        }
+
+        $total = ($requiresBaju ? 1 : 0) + ($requiresSepatu ? 1 : 0);
+
+        if ($total === 0) {
+            $total = 2;
+            $requiresBaju = true;
+            $requiresSepatu = true;
+        }
+
+        $completed = 0;
+        if ($requiresBaju && filled($profile?->baju_size)) {
+            $completed++;
+        }
+        if ($requiresSepatu && filled($profile?->sepatu_size)) {
+            $completed++;
+        }
+
+        return [
+            'completed' => $completed,
+            'total' => $total,
+            'requires_baju' => $requiresBaju,
+            'requires_sepatu' => $requiresSepatu,
+        ];
+    }
+
+    /**
      * Save initial student sizes directly from admin form (Poin 8 — without requiring a SizeChangeEvent).
      */
     public function saveInitialSizes(Student $student, ?string $bajuSize, ?string $sepatuSize): void

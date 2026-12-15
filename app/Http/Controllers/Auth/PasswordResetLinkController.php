@@ -7,6 +7,7 @@ use App\Models\Student;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -57,9 +58,20 @@ class PasswordResetLinkController extends Controller
         // We will send the password reset link to this user. Once we have attempted
         // to send the link, we will examine the response then see the message we
         // need to show to the user. Finally, we'll send out a proper response.
-        $status = Password::sendResetLink(
-            ['email' => $email]
-        );
+        try {
+            $status = Password::sendResetLink(
+                ['email' => $email]
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Gagal mengirim email reset password', [
+                'email' => $email,
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->withInput()->withErrors([
+                'login' => 'Gagal mengirim email reset password. Layanan email sedang bermasalah, silakan coba lagi nanti atau hubungi admin.',
+            ]);
+        }
 
         if ($status === Password::INVALID_USER || $status === Password::RESET_LINK_SENT) {
             return back()->with('status', __(Password::RESET_LINK_SENT));

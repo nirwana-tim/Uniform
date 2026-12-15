@@ -67,7 +67,8 @@ class EmailController extends Controller
         ]);
 
         $user = Auth::user();
-        $student = Student::where('user_id', $user->id)->firstOrFail();
+        $student = Student::where('user_id', $user->id)->first();
+        abort_unless($student, 403, 'Data mahasiswa untuk akun Anda belum terhubung. Silakan hubungi admin kampus.');
 
         if ($request->input('email_pribadi') === $student->email_pribadi) {
             return back()->withErrors(['email_pribadi' => 'Email sama dengan email yang sudah tersimpan.']);
@@ -84,6 +85,8 @@ class EmailController extends Controller
                 }
             );
         } catch (\Throwable $e) {
+            $this->otpService->invalidateActive($user, $request->input('email_pribadi'), 'email_pribadi_change');
+
             Log::warning('Gagal kirim OTP perubahan email pribadi', [
                 'user_id' => $user->id,
                 'student_id' => $student->id,
@@ -93,7 +96,10 @@ class EmailController extends Controller
             return back()->with('warning', 'Gagal mengirim email verifikasi. Coba lagi nanti.');
         }
 
-        session(['pending_email_pribadi' => $request->input('email_pribadi')]);
+        session([
+            'pending_email_pribadi' => $request->input('email_pribadi'),
+            'pending_email_otp_expires_at' => now()->addMinutes(10)->timestamp,
+        ]);
         session()->forget('otp_attempts_change');
 
         return redirect()->route('profile.email.verify-otp')
@@ -109,6 +115,7 @@ class EmailController extends Controller
 
         return view('profile.email.verify-otp', [
             'email' => session('pending_email_pribadi'),
+            'expiresAt' => (int) session('pending_email_otp_expires_at', now()->addMinutes(10)->timestamp),
         ]);
     }
 
@@ -119,7 +126,8 @@ class EmailController extends Controller
         ]);
 
         $user = Auth::user();
-        $student = Student::where('user_id', $user->id)->firstOrFail();
+        $student = Student::where('user_id', $user->id)->first();
+        abort_unless($student, 403, 'Data mahasiswa untuk akun Anda belum terhubung. Silakan hubungi admin kampus.');
         $pendingEmail = session('pending_email_pribadi');
 
         if (! $pendingEmail) {
@@ -130,7 +138,12 @@ class EmailController extends Controller
         $result = $this->otpService->verify($user, $pendingEmail, 'email_pribadi_change', $request->input('code'));
 
         if ($result === 'locked') {
-            session()->forget(['pending_email_pribadi', 'otp_attempts_change', 'email_change_verified_at']);
+            session()->forget([
+                'pending_email_pribadi',
+                'pending_email_otp_expires_at',
+                'otp_attempts_change',
+                'email_change_verified_at',
+            ]);
 
             return redirect()->route('profile.email.change')
                 ->withErrors(['error' => 'Terlalu banyak percobaan. Silakan kirim ulang OTP.']);
@@ -142,7 +155,12 @@ class EmailController extends Controller
             return back()->withErrors(['code' => 'Kode OTP tidak valid atau sudah kedaluwarsa.']);
         }
 
-        session()->forget(['pending_email_pribadi', 'otp_attempts_change', 'email_change_verified_at']);
+        session()->forget([
+            'pending_email_pribadi',
+            'pending_email_otp_expires_at',
+            'otp_attempts_change',
+            'email_change_verified_at',
+        ]);
 
         $oldEmail = $student->email_pribadi;
 

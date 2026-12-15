@@ -2,7 +2,7 @@
     <!-- HEADER -->
     <header class="app-header-back">
       <a href="{{ route('student.sizes.index') }}" class="btn-back" title="Kembali">
-        <i class="fa-solid fa-arrow-left"></i>
+        <x-student-icon name="arrow-left" />
       </a>
       <h1 class="header-back-title">Edit Ukuran Seragam</h1>
     </header>
@@ -20,12 +20,12 @@
             <!-- ALERT INFO -->
             @if(empty($sizeOptions['baju']) && empty($sizeOptions['sepatu']))
               <div class="alert-quota" style="background-color: rgba(239, 68, 68, 0.1); border-color: rgba(239, 68, 68, 0.3);">
-                <i class="fa-solid fa-circle-exclamation" style="color: #ef4444;"></i>
+                <x-student-icon name="circle-exclamation" style="color: #ef4444;" />
                 <p class="alert-quota-text" style="color: #ef4444;">Ukuran belum diatur oleh admin.</p>
               </div>
             @else
               <div class="alert-quota" style="background-color: rgba(212, 168, 58, 0.1); border-color: rgba(212, 168, 58, 0.3);">
-                <i class="fa-solid fa-circle-exclamation" style="color: var(--cta);"></i>
+                <x-student-icon name="circle-exclamation" style="color: var(--cta);" />
                 <p class="alert-quota-text" style="color: var(--muted);">
                   Anda hanya dapat mengubah ukuran saat periode dan batas max tersedia. Pastikan data ukuran yang dimasukkan sudah sesuai.<br>
                   Sisa kesempatan perubahan: <b>{{ $remainingChanges }} kali</b>.
@@ -39,7 +39,7 @@
               <div onclick="openSizePicker('uniform')" class="size-row-btn" title="Klik untuk memilih ukuran seragam" style="cursor: pointer;">
                 <span class="size-row-label">Ukuran dipilih</span>
                 <span id="selectedUniformVal" class="size-row-val">{{ old('sizes.baju', $currentSizes['baju'] ?: 'Pilih Ukuran') }}</span>
-                <i class="fa-solid fa-chevron-right size-row-chevron"></i>
+                <x-student-icon name="chevron-right" class="size-row-chevron" />
               </div>
             </div>
 
@@ -49,7 +49,7 @@
               <div onclick="openSizePicker('shoes')" class="size-row-btn" title="Klik untuk memilih ukuran sepatu" style="cursor: pointer;">
                 <span class="size-row-label">Ukuran dipilih</span>
                 <span id="selectedShoeVal" class="size-row-val">{{ old('sizes.sepatu', $currentSizes['sepatu'] ?: 'Pilih Ukuran') }}</span>
-                <i class="fa-solid fa-chevron-right size-row-chevron"></i>
+                <x-student-icon name="chevron-right" class="size-row-chevron" />
               </div>
             </div>
           </div>
@@ -64,7 +64,7 @@
         <div class="size-card">
           <!-- ALERT KUOTA -->
           <div class="alert-quota">
-            <i class="fa-regular fa-circle-xmark"></i>
+            <x-student-icon name="circle-xmark" />
             <p class="alert-quota-text">
               <span class="text-muted">Anda sudah menggunakan kuota perubahan ukuran.</span><br>
               <span class="text-danger">Perubahan ukuran tidak dapat dilakukan lagi.</span>
@@ -77,7 +77,7 @@
             <div class="size-row-btn" style="cursor: not-allowed; opacity: 0.8;">
               <span class="size-row-label">Ukuran dipilih</span>
               <span class="size-row-val">{{ $currentSizes['baju'] ?: '-' }}</span>
-              <i class="fa-solid fa-chevron-right size-row-chevron"></i>
+              <x-student-icon name="chevron-right" class="size-row-chevron" />
             </div>
           </div>
 
@@ -87,7 +87,7 @@
             <div class="size-row-btn" style="cursor: not-allowed; opacity: 0.8;">
               <span class="size-row-label">Ukuran dipilih</span>
               <span class="size-row-val">{{ $currentSizes['sepatu'] ?: '-' }}</span>
-              <i class="fa-solid fa-chevron-right size-row-chevron"></i>
+              <x-student-icon name="chevron-right" class="size-row-chevron" />
             </div>
           </div>
         </div>
@@ -105,7 +105,7 @@
     <!-- BOTTOM SHEET / MODAL PICKER -->
     <div id="sizePickerSheet" class="modal-bottom-sheet">
       <button type="button" onclick="closeSizePicker()" class="modal-close-btn" title="Tutup Modal">
-        <i class="fa-solid fa-xmark"></i>
+        <x-student-icon name="xmark" />
       </button>
       <div onclick="closeSizePicker()" class="sheet-handle" title="Tutup Modal"></div>
 

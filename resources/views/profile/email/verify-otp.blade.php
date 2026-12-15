@@ -3,9 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="author" content="JD Nirwana">
+  <meta name="copyright" content="JD Nirwana">
   <title>Masukkan Kode OTP - HorizonU Uniform</title>
   <x-favicon />
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   @vite(['resources/css/app.css', 'resources/css/student.css', 'resources/js/app.js'])
 </head>
 <body class="modal-page-body">
@@ -13,7 +15,7 @@
     <div onclick="window.location.href='{{ route('profile.edit') }}'" class="sheet-handle" title="Kembali ke Profil" style="cursor: pointer;"></div>
 
     <a href="{{ route('profile.email.input-email') }}" class="btn-back" style="width: 38px; height: 38px; margin-bottom: 16px; text-decoration: none;" title="Kembali">
-      <i class="fa-solid fa-arrow-left"></i>
+      <x-student-icon name="arrow-left" />
     </a>
 
     <h1 style="font-size: 22px; font-weight: 600; margin-bottom: 8px;">Masukkan Kode OTP</h1>
@@ -54,12 +56,12 @@
       <input type="hidden" name="code" id="fullOtpCode" value="">
 
       <div style="display: flex; justify-content: center; gap: 8px; margin-bottom: 20px;">
-        <input class="otp-digit" maxlength="1" autofocus style="width: 46px; height: 56px; border-radius: 12px; background-color: var(--card-pink); text-align: center; font-size: 26px; font-weight: 700; border: 1px solid var(--border-pink); outline: none;">
-        <input class="otp-digit" maxlength="1" style="width: 46px; height: 56px; border-radius: 12px; background-color: var(--card-pink); text-align: center; font-size: 26px; font-weight: 700; border: 1px solid var(--border-pink); outline: none;">
-        <input class="otp-digit" maxlength="1" style="width: 46px; height: 56px; border-radius: 12px; background-color: var(--card-pink); text-align: center; font-size: 26px; font-weight: 700; border: 1px solid var(--border-pink); outline: none;">
-        <input class="otp-digit" maxlength="1" style="width: 46px; height: 56px; border-radius: 12px; background-color: var(--card-pink); text-align: center; font-size: 26px; font-weight: 700; border: 1px solid var(--border-pink); outline: none;">
-        <input class="otp-digit" maxlength="1" style="width: 46px; height: 56px; border-radius: 12px; background-color: var(--card-pink); text-align: center; font-size: 26px; font-weight: 700; border: 1px solid var(--border-pink); outline: none;">
-        <input class="otp-digit" maxlength="1" style="width: 46px; height: 56px; border-radius: 12px; background-color: var(--card-pink); text-align: center; font-size: 26px; font-weight: 700; border: 1px solid var(--border-pink); outline: none;">
+        <input class="otp-digit" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="1" autofocus style="width: 46px; height: 56px; border-radius: 12px; background-color: var(--card-pink); text-align: center; font-size: 26px; font-weight: 700; border: 1px solid var(--border-pink); outline: none;">
+        <input class="otp-digit" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" style="width: 46px; height: 56px; border-radius: 12px; background-color: var(--card-pink); text-align: center; font-size: 26px; font-weight: 700; border: 1px solid var(--border-pink); outline: none;">
+        <input class="otp-digit" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" style="width: 46px; height: 56px; border-radius: 12px; background-color: var(--card-pink); text-align: center; font-size: 26px; font-weight: 700; border: 1px solid var(--border-pink); outline: none;">
+        <input class="otp-digit" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" style="width: 46px; height: 56px; border-radius: 12px; background-color: var(--card-pink); text-align: center; font-size: 26px; font-weight: 700; border: 1px solid var(--border-pink); outline: none;">
+        <input class="otp-digit" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" style="width: 46px; height: 56px; border-radius: 12px; background-color: var(--card-pink); text-align: center; font-size: 26px; font-weight: 700; border: 1px solid var(--border-pink); outline: none;">
+        <input class="otp-digit" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="1" style="width: 46px; height: 56px; border-radius: 12px; background-color: var(--card-pink); text-align: center; font-size: 26px; font-weight: 700; border: 1px solid var(--border-pink); outline: none;">
       </div>
 
       <div style="text-align: center; font-size: 14px; margin-bottom: 24px;">
@@ -71,6 +73,14 @@
         Verifikasi OTP
       </button>
     </form>
+
+    <form id="resendOtpForm" method="POST" action="{{ route('profile.email.send-otp') }}" style="margin-top: 14px; text-align: center;">
+      @csrf
+      <input type="hidden" name="email_pribadi" value="{{ $email }}">
+      <button type="submit" id="resendOtpBtn" style="background: transparent; border: none; color: var(--primary); font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: underline;">
+        Kirim Ulang Kode OTP
+      </button>
+    </form>
   </div>
 
   <script>
@@ -80,10 +90,33 @@
 
     inputs.forEach((input, index) => {
       input.addEventListener('input', (e) => {
-        if (e.target.value.length === 1 && index < inputs.length - 1) {
-          inputs[index + 1].focus();
+        const cleaned = e.target.value.replace(/\D/g, '');
+        if (cleaned.length > 1) {
+          cleaned.slice(0, inputs.length).split('').forEach((char, offset) => {
+            if (inputs[index + offset]) {
+              inputs[index + offset].value = char;
+            }
+          });
+          const nextIdx = Math.min(index + cleaned.length, inputs.length - 1);
+          inputs[nextIdx].focus();
+        } else {
+          e.target.value = cleaned;
+          if (cleaned.length === 1 && index < inputs.length - 1) {
+            inputs[index + 1].focus();
+          }
         }
         updateFullCode();
+      });
+
+      input.addEventListener('paste', (e) => {
+        const pasted = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, inputs.length);
+        if (!pasted) return;
+        e.preventDefault();
+        pasted.split('').forEach((char, i) => {
+          if (inputs[i]) inputs[i].value = char;
+        });
+        updateFullCode();
+        inputs[Math.min(pasted.length - 1, inputs.length - 1)].focus();
       });
 
       input.addEventListener('keydown', (e) => {
@@ -103,24 +136,42 @@
       updateFullCode();
       if (fullCodeInput.value.length < 6) {
         e.preventDefault();
-        alert('Silakan masukkan 6 digit kode OTP secara lengkap.');
+        if (typeof window.showAppModal === 'function') {
+          window.showAppModal({
+            type: 'warning',
+            title: 'Perhatian',
+            message: 'Silakan masukkan 6 digit kode OTP secara lengkap.',
+          });
+        } else {
+          alert('Silakan masukkan 6 digit kode OTP secara lengkap.');
+        }
       }
     });
 
-    // Countdown Timer (10 minutes)
-    let timeLeft = 600;
+    // Countdown Timer synced with server expiry timestamp
+    const expiresAt = {{ (int) ($expiresAt ?? now()->addMinutes(10)->timestamp) }};
     const timerEl = document.getElementById('countdownTimer');
-    const interval = setInterval(() => {
-      timeLeft--;
+
+    function updateTimer() {
+      const timeLeft = Math.max(0, expiresAt - Math.floor(Date.now() / 1000));
       if (timeLeft <= 0) {
-        clearInterval(interval);
         timerEl.textContent = 'Kedaluwarsa';
-        return;
+        timerEl.style.color = 'var(--danger)';
+        return false;
       }
       const m = String(Math.floor(timeLeft / 60)).padStart(2, '0');
       const s = String(timeLeft % 60).padStart(2, '0');
       timerEl.textContent = `${m}:${s}`;
-    }, 1000);
+      return true;
+    }
+
+    if (updateTimer()) {
+      const interval = setInterval(() => {
+        if (!updateTimer()) {
+          clearInterval(interval);
+        }
+      }, 1000);
+    }
   </script>
 </body>
 </html>

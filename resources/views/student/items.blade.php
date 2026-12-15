@@ -13,7 +13,7 @@
           <span class="header-brand-title">HorizonU Uniform</span>
         </div>
         <a href="{{ route('profile.edit') }}" class="header-profile-btn" title="Profil Akun">
-          <i class="fa-solid fa-user"></i>
+          <x-student-icon name="user" />
         </a>
       </div>
 
@@ -47,9 +47,9 @@
           <div class="status-item">
             <div class="status-item-icon">
               @if($isShoes)
-                <i class="fa-solid fa-shoe-prints"></i>
+                <x-student-icon name="shoe-prints" />
               @else
-                <i class="fa-solid fa-shirt"></i>
+                <x-student-icon name="shirt" />
               @endif
             </div>
             <div class="status-item-info">
@@ -85,9 +85,9 @@
             <div class="status-item">
               <div class="status-item-icon">
                 @if($isShoes)
-                  <i class="fa-solid fa-shoe-prints"></i>
+                  <x-student-icon name="shoe-prints" />
                 @else
-                  <i class="fa-solid fa-shirt"></i>
+                  <x-student-icon name="shirt" />
                 @endif
               </div>
               <div class="status-item-info">

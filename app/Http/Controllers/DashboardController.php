@@ -82,8 +82,8 @@ class DashboardController extends Controller
 
     private function studentDashboard(): View
     {
-        $student = Student::where('user_id', Auth::id())->firstOrFail();
-        $student->load(['activeSizeProfile', 'studyProgram', 'generation']);
+        $student = $this->resolveStudentOrAbort((int) Auth::id());
+        $student->load(['activeSizeProfile', 'studyProgram', 'generation', 'semesterHistories.studyProgram.faculty']);
 
         $sizeService = app(StudentSizeService::class);
         $sizeEvents = $sizeService->getEventsForStudent($student);
@@ -105,39 +105,21 @@ class DashboardController extends Controller
         $activeSchedule = $distributionSchedules->first();
 
         $profile = $student->activeSizeProfile;
-
-        $totalRequiredSizes = 0;
-        $requiresBaju = true;
-        $requiresSepatu = true;
-
-        if ($activeEvent) {
-            $requiresBaju = ! empty($activeEvent->baju_size_options);
-            $requiresSepatu = ! empty($activeEvent->sepatu_size_options);
-            if ($requiresBaju) {
-                $totalRequiredSizes++;
-            }
-            if ($requiresSepatu) {
-                $totalRequiredSizes++;
-            }
-        }
-
-        if ($totalRequiredSizes === 0) {
-            $totalRequiredSizes = 2;
-            $requiresBaju = true;
-            $requiresSepatu = true;
-        }
-
-        $completedSizeCount = 0;
-        if ($requiresBaju && $profile?->baju_size) {
-            $completedSizeCount++;
-        }
-        if ($requiresSepatu && $profile?->sepatu_size) {
-            $completedSizeCount++;
-        }
+        $sizeSummary = $sizeService->getSizeCompletionSummary($student, $activeEvent);
+        $completedSizeCount = $sizeSummary['completed'];
+        $totalRequiredSizes = $sizeSummary['total'];
 
         return view('dashboards.student', compact(
             'student', 'sizeEvents', 'activeEvent', 'submissions', 'submission',
             'canEdit', 'distributionSchedules', 'activeSchedule', 'profile', 'completedSizeCount', 'totalRequiredSizes'
         ));
+    }
+
+    private function resolveStudentOrAbort(int $userId): Student
+    {
+        $student = Student::where('user_id', $userId)->first();
+        abort_unless($student, 403, 'Data mahasiswa untuk akun Anda belum terhubung. Silakan hubungi admin kampus.');
+
+        return $student;
     }
 }

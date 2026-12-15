@@ -23,12 +23,13 @@
           }">
             <span>{{ $student->studyProgram?->name ?? 'Mahasiswa' }}-<span x-text="hidden ? '***' : rawNim" :class="hidden ? 'nim-masked' : 'nim-visible'">{{ $student->nim }}</span></span>
             <button type="button" @click="toggle()" class="nim-toggle-btn" :title="hidden ? 'Tampilkan NIM' : 'Sembunyikan NIM'">
-              <i :class="hidden ? 'fa-regular fa-eye-slash' : 'fa-regular fa-eye'"></i>
+              <x-student-icon name="eye-slash" x-show="hidden" />
+              <x-student-icon name="eye" x-show="!hidden" x-cloak />
             </button>
           </div>
         </div>
         <a href="{{ route('profile.edit') }}" class="header-profile-btn" title="Profil Akun">
-          <i class="fa-solid fa-user"></i>
+          <x-student-icon name="user" />
         </a>
       </div>
     </header>
@@ -75,14 +76,14 @@
             <div class="card">
               <div class="card-header-bar">
                 <span>Tanggal:</span>
-                <span>{{ \Carbon\Carbon::parse($activeSchedule->date)->format('d F Y') }}</span>
+                <span>{{ \Carbon\Carbon::parse($activeSchedule->date)->translatedFormat('d F Y') }}</span>
               </div>
               <div class="card-body">
                 <p class="card-category">Jadwal Distribusi Seragam</p>
                 <p class="card-headline">{{ $activeSchedule->name }}</p>
                 <div class="card-footer">
                   <span class="card-info-item">
-                    <i class="fa-solid fa-location-dot"></i>
+                    <x-student-icon name="location-dot" />
                     <span>{{ $activeSchedule->location ?: 'Faculty Lounge' }}</span>
                   </span>
                   <a href="{{ route('student.schedules.detail', $activeSchedule->id) }}" class="btn-outline-cta">

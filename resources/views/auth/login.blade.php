@@ -70,6 +70,12 @@
 
         <x-auth-session-status class="mb-4" :status="session('status')" />
 
+        @if (session('error'))
+            <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
+                {{ session('error') }}
+            </div>
+        @endif
+
         <form method="POST" action="{{ route('login') }}" @submit="handleSubmit($event)" novalidate class="space-y-4">
             @csrf
 

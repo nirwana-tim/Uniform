@@ -37,6 +37,10 @@ class ProfileController extends Controller
      */
     public function update(ProfileUpdateRequest $request): RedirectResponse
     {
+        if ($request->user()->hasRole(Role::Student->value)) {
+            abort(403, 'Mahasiswa tidak diizinkan mengubah profil melalui endpoint ini.');
+        }
+
         $request->user()->fill($request->validated());
 
         if ($request->user()->isDirty('email')) {

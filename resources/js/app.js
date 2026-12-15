@@ -95,10 +95,23 @@ Alpine.data('serverTable', (url, initial = {}) => ({
         .catch(err => {
             if (axios.isCancel(err)) return;
             console.error('serverTable error:', err);
-            const msg = err.response?.status === 429
+            const status = err.response?.status;
+            const rawMsg = status === 429
                 ? (err.response?.data?.message || 'Terlalu banyak permintaan. Silakan tunggu beberapa saat.')
-                : 'Gagal memuat data';
-            this.tableHtml = `<tr><td colspan="10" class="px-6 py-4 text-center text-sm text-red-500">${msg}</td></tr>`;
+                : status === 419
+                    ? 'Sesi Anda telah berakhir. Silakan muat ulang halaman.'
+                    : status === 401
+                        ? 'Sesi login Anda tidak valid. Silakan login kembali.'
+                        : status === 403
+                            ? (err.response?.data?.message || 'Anda tidak memiliki izin mengakses data ini.')
+                            : 'Gagal memuat data';
+            const escapeText = (val) => String(val ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+            this.tableHtml = `<tr><td colspan="10" class="px-6 py-4 text-center text-sm text-red-500">${escapeText(rawMsg)}</td></tr>`;
             this.paginationHtml = '';
         })
         .finally(() => { this.loading = false; });
