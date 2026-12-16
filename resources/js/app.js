@@ -37,6 +37,7 @@ Alpine.data('serverTable', (url, initial = {}) => ({
     generationId: '',
     isActive: '',
     period: '',
+    studentLevel: '',
     academicYear: '',
     category: '',
     gender: '',
@@ -79,6 +80,7 @@ Alpine.data('serverTable', (url, initial = {}) => ({
         if (this.generationId) params.generation_id = this.generationId;
         if (this.isActive !== '') params.is_active = this.isActive;
         if (this.period !== '') params.period = this.period;
+        if (this.studentLevel !== '') params.student_level = this.studentLevel;
         if (this.academicYear !== '') params.academic_year = this.academicYear;
         if (this.category !== '') params.category = this.category;
         if (this.gender !== '') params.gender = this.gender;

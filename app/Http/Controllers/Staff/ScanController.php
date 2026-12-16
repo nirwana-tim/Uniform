@@ -36,7 +36,10 @@ class ScanController extends Controller
         $staff = auth()->user();
 
         $todayCount = DistributionTransaction::whereDate('created_at', today())
-            ->whereHas('schedule', fn ($q) => $q->where('is_active', true))
+            ->where(function ($q) {
+                $q->whereNull('schedule_id')
+                    ->orWhereHas('schedule', fn ($sq) => $sq->where('is_active', true));
+            })
             ->whereIn('status', ['completed', 'partial'])
             ->count();
 
@@ -145,17 +148,24 @@ class ScanController extends Controller
             ->orderBy('date', 'desc')
             ->get();
 
-        $takenScheduleIds = $expiredSchedules->isEmpty()
+        $takenTransactionsBySchedule = $expiredSchedules->isEmpty()
             ? collect()
             : DistributionTransaction::whereIn('schedule_id', $expiredSchedules->pluck('id'))
                 ->where('student_id', $student->id)
                 ->whereIn('status', ['completed', 'partial'])
-                ->distinct()
-                ->pluck('schedule_id')
-                ->flip();
+                ->get(['schedule_id', 'is_backlog_claim', 'student_level_at_distribution'])
+                ->groupBy('schedule_id');
 
-        $expiredSchedules->each(function ($schedule) use ($takenScheduleIds) {
-            $schedule->student_has_taken = $takenScheduleIds->has($schedule->id);
+        $expiredSchedules->each(function ($schedule) use ($takenTransactionsBySchedule) {
+            $txs = $takenTransactionsBySchedule->get($schedule->id, collect());
+            $schedule->student_has_taken = $txs->contains(function ($tx) use ($schedule): bool {
+                if (! $tx->is_backlog_claim) {
+                    return true;
+                }
+
+                return filled($schedule->student_level)
+                    && $tx->student_level_at_distribution === $schedule->student_level;
+            });
         });
 
         return view('distribution.select-schedule', compact('student', 'expiredSchedules', 'backlogClaims'));
@@ -229,15 +239,27 @@ class ScanController extends Controller
     {
         $student->loadMissing(['studyProgram.faculty', 'generation', 'semesterHistories.studyProgram.faculty']);
 
+        $availableActiveSchedules = DistributionSchedule::activeNow()
+            ->forStudentIncludingHistory($student)
+            ->orderBy('date')
+            ->orderBy('id')
+            ->get();
+
         if ($scheduleId) {
             $activeSchedule = DistributionSchedule::query()->find($scheduleId);
         } else {
-            $activeSchedule = DistributionSchedule::activeNow()->forStudentIncludingHistory($student)->first();
+            $activeSchedule = $availableActiveSchedules->first();
         }
 
         if (! $activeSchedule instanceof DistributionSchedule) {
             $activeSchedule = null;
         }
+
+        $isHistoricalSchedule = $activeSchedule instanceof DistributionSchedule && (
+            ! $activeSchedule->is_active
+            || ($activeSchedule->date && $activeSchedule->date->lt(today()))
+            || (filled($activeSchedule->student_level) && $activeSchedule->student_level !== $student->student_level)
+        );
 
         $entitlement = null;
         $scheduleItems = collect();
@@ -340,12 +362,19 @@ class ScanController extends Controller
             ->when(filled($targetPeriod) || filled($targetLevel), function ($q) use ($targetPeriod, $targetLevel, $activeSchedule) {
                 $q->where(function ($scope) use ($targetPeriod, $targetLevel, $activeSchedule) {
                     if (filled($targetPeriod)) {
-                        $scope->where(function ($matched) use ($targetPeriod, $targetLevel) {
+                        $scope->where(function ($matched) use ($targetPeriod, $targetLevel, $activeSchedule) {
                             $matched->where('distribution_transactions.entitlement_period', $targetPeriod);
                             if (filled($targetLevel)) {
-                                $matched->where(function ($lv) use ($targetLevel) {
-                                    $lv->where('distribution_transactions.student_level_at_distribution', $targetLevel)
-                                        ->orWhereNull('distribution_transactions.student_level_at_distribution');
+                                $matched->where(function ($lv) use ($targetLevel, $activeSchedule) {
+                                    $lv->where('distribution_transactions.student_level_at_distribution', $targetLevel);
+                                    if ($activeSchedule) {
+                                        $lv->orWhere(function ($untagged) use ($activeSchedule) {
+                                            $untagged->whereNull('distribution_transactions.student_level_at_distribution')
+                                                ->where('distribution_transactions.schedule_id', $activeSchedule->id);
+                                        });
+                                    } else {
+                                        $lv->orWhereNull('distribution_transactions.student_level_at_distribution');
+                                    }
                                 });
                             }
                         })->orWhere(function ($legacy) use ($targetLevel, $activeSchedule) {
@@ -510,6 +539,8 @@ class ScanController extends Controller
         return view('distribution.distribution', compact(
             'student',
             'activeSchedule',
+            'availableActiveSchedules',
+            'isHistoricalSchedule',
             'entitlement',
             'scheduleItems',
             'studentSizes',

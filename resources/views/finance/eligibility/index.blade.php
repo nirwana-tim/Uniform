@@ -24,7 +24,7 @@
             <div class="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
                 <div class="p-6 text-gray-900">
 
-                    <div x-data="serverTable('{{ route('finance.eligibility.index') }}', { period: @js($period ?? '') })">
+                    <div x-data="serverTable('{{ route('finance.eligibility.index') }}', { period: @js($period ?? ''), studentLevel: @js($studentLevel ?? '') })">
 
                         <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
                             <div class="flex flex-wrap items-center gap-3">
@@ -47,6 +47,20 @@
                                                 <option value="{{ $p }}" @selected($period === $p)>{{ $p }}</option>
                                             @endforeach
                                         @endif
+                                    </select>
+                                </div>
+
+                                <div class="flex items-center gap-2">
+                                    <label class="text-xs font-medium text-gray-600 uppercase">Level:</label>
+                                    <select x-model="studentLevel"
+                                            @change="page=1; fetchData()"
+                                            class="border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500 text-sm">
+                                        <option value="">Semua / Level Aktif</option>
+                                        @foreach($studentLevels ?? [] as $lvl)
+                                            <option value="{{ $lvl->kode }}" @selected(($studentLevel ?? '') === $lvl->kode)>
+                                                {{ $lvl->kode }} ({{ $lvl->deskripsi }})
+                                            </option>
+                                        @endforeach
                                     </select>
                                 </div>
                             </div>

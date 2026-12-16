@@ -1,12 +1,28 @@
 @forelse($students as $student)
     @php
         $activePeriod = filled($period ?? null) ? $period : null;
-        $record = $activePeriod
-            ? $student->eligibilities->firstWhere('period', $activePeriod)
-            : $student->eligibilityRecords;
-        $recordLevel = $record?->student_level
-            ?? ($activePeriod ? $student->semesterHistories->firstWhere('period', $activePeriod)?->student_level : null)
-            ?? $student->student_level;
+        $activeLevel = filled($studentLevel ?? null) ? $studentLevel : null;
+        $periodRecords = $activePeriod
+            ? $student->eligibilities->where('period', $activePeriod)->values()
+            : $student->eligibilities->values();
+
+        if ($activeLevel) {
+            $record = $periodRecords->firstWhere('student_level', $activeLevel)
+                ?? $periodRecords->first(fn ($r) => $r->student_level === null);
+            $recordLevel = $activeLevel;
+        } else {
+            $record = $activePeriod
+                ? ($periodRecords->first() ?? null)
+                : $student->eligibilityRecords;
+            $recordLevel = $record?->student_level
+                ?? ($activePeriod ? $student->semesterHistories->firstWhere('period', $activePeriod)?->student_level : null)
+                ?? $student->student_level;
+        }
+
+        $otherPeriodRecords = $activeLevel
+            ? collect()
+            : $periodRecords->filter(fn ($r) => $record && $r->id !== $record->id)->values();
+
         $isEligible = $record && $record->is_eligible;
         $paymentStatus = $record ? $record->payment_status : 'Unpaid';
     @endphp
@@ -23,6 +39,13 @@
                 @if(filled($recordLevel))
                     <x-badge type="info">{{ $recordLevel }}</x-badge>
                 @endif
+                @foreach($otherPeriodRecords as $otherRec)
+                    @if(filled($otherRec->student_level))
+                        <x-badge :type="$otherRec->is_eligible ? 'success' : 'neutral'">
+                            {{ $otherRec->student_level }}: {{ $otherRec->is_eligible ? 'Paid' : 'Unpaid' }}
+                        </x-badge>
+                    @endif
+                @endforeach
             </div>
         </td>
         <td class="px-6 py-4 whitespace-nowrap text-sm">

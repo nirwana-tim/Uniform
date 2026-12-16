@@ -4,6 +4,7 @@ namespace App\Imports;
 
 use App\Models\EligibilityRecord;
 use App\Models\Student;
+use App\Models\StudentLevel;
 use App\Models\StudentSemesterHistory;
 use App\Services\Finance\EligibilityService;
 use Illuminate\Support\Collection;
@@ -72,6 +73,7 @@ class EligibilityImport extends StringValueBinder implements ToCollection, WithC
             }
 
             $students = Student::query()
+                ->with('studyProgram.faculty')
                 ->whereIn('nim', $nims)
                 ->get(['id', 'nim', 'student_level', 'study_program_id', 'generation_id', 'entitlement_code'])
                 ->keyBy('nim');
@@ -91,6 +93,11 @@ class EligibilityImport extends StringValueBinder implements ToCollection, WithC
                 $isEligible = in_array($statusBayar, ['lunas', 'paid', 'bayar', 'ya', '1', 'true', 'yes', 'sudah'], true);
                 $period = filled($record['periode_sy']) ? $record['periode_sy'] : $defaultPeriod;
                 $level = $record['level'] ?: ($student->student_level ?: 'Y1S1');
+                $facultyCode = $student->studyProgram?->faculty?->code;
+                $prodiCode = $student->studyProgram?->code;
+                $historicalEntitlementCode = ($facultyCode && $prodiCode)
+                    ? $level.$facultyCode.$prodiCode
+                    : $student->entitlement_code;
 
                 $dedupeKey = $student->id.'|'.$period.'|'.$level;
                 $rows[$dedupeKey] = [
@@ -109,7 +116,7 @@ class EligibilityImport extends StringValueBinder implements ToCollection, WithC
                     'period' => $period,
                     'study_program_id' => $student->study_program_id,
                     'generation_id' => $student->generation_id,
-                    'entitlement_code' => $student->entitlement_code,
+                    'entitlement_code' => $historicalEntitlementCode,
                     'promoted_from_level' => null,
                     'promoted_at' => $now,
                     'created_at' => $now,
@@ -181,11 +188,13 @@ class EligibilityImport extends StringValueBinder implements ToCollection, WithC
         $failures = [];
         $nims = array_filter(array_map(fn ($r) => $r['nim'], $records));
         $validNims = $nims !== [] ? Student::whereIn('nim', $nims)->pluck('nim')->flip() : collect();
+        $validLevels = StudentLevel::query()->pluck('kode')->flip();
 
         foreach ($records as &$record) {
             $rules = [
                 'nim' => ['required', 'string', 'max:50'],
                 'periode_sy' => ['nullable', 'string', 'max:50'],
+                'level' => ['nullable', 'string', 'max:20'],
                 'status_bayar' => ['required', 'string', 'max:50'],
             ];
 
@@ -193,6 +202,10 @@ class EligibilityImport extends StringValueBinder implements ToCollection, WithC
 
             if ($record['nim'] !== null && ! $validNims->has($record['nim'])) {
                 $validator->errors()->add('nim', 'NIM tidak ditemukan di database.');
+            }
+
+            if ($record['level'] !== null && ! $validLevels->has($record['level'])) {
+                $validator->errors()->add('level', "Student Level '{$record['level']}' tidak valid.");
             }
 
             foreach ($validator->errors()->messages() as $attribute => $messages) {

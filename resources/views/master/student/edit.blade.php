@@ -94,14 +94,20 @@
                             <div>
                                 <x-input-label for="is_eligible" value="Status Eligibility" />
                                 @php
-                                    $currentEligible = $student->eligibilityRecords?->is_eligible;
-                                    $selectedEligible = old('is_eligible', $currentEligible === null ? '' : ($currentEligible ? '1' : '0'));
+                                    $currentEligible = $student->eligibilityRecords;
+                                    $selectedEligible = old('is_eligible', '');
                                 @endphp
                                 <select id="is_eligible" name="is_eligible" class="mt-1 block w-full border-gray-300 rounded-md shadow-sm focus:border-primary-500 focus:ring-primary-500">
-                                    <option value="" @selected($selectedEligible === '')>-- Pertahankan --</option>
+                                    <option value="" @selected($selectedEligible === '')>-- Pertahankan (Jangan Ubah Histori) --</option>
                                     <option value="1" @selected($selectedEligible === '1')>Eligible (Lunas / Paid)</option>
                                     <option value="0" @selected($selectedEligible === '0')>Not Eligible (Belum Lunas / Unpaid)</option>
                                 </select>
+                                @if($currentEligible)
+                                    <p class="mt-1 text-xs text-gray-500">
+                                        Saat ini: <strong>{{ $currentEligible->is_eligible ? 'Eligible (Paid)' : 'Not Eligible (Unpaid)' }}</strong>
+                                        ({{ $currentEligible->period }}{{ $currentEligible->student_level ? ' · '.$currentEligible->student_level : '' }})
+                                    </p>
+                                @endif
                                 <x-input-error :messages="$errors->get('is_eligible')" class="mt-2" />
                             </div>
 

@@ -90,7 +90,15 @@ class DistributionService
             return collect();
         }
 
-        $hasNamedPeriod = $eligibleRecords->contains(fn (EligibilityRecord $rec): bool => $rec->period !== 'default');
+        // Fix E3: Do not discard 'default' eligibility records if they belong to a different level
+        // than existing named-period records (e.g. legacy Y1S1 Paid record alongside Y2S1 named period).
+        $namedLevels = $eligibleRecords
+            ->filter(fn (EligibilityRecord $rec): bool => $rec->period !== 'default')
+            ->map(function (EligibilityRecord $rec) use ($student): string {
+                return $this->resolveHistoricalProfileForRecord($student, $rec->period, $rec->student_level)['level'];
+            })
+            ->unique()
+            ->flip();
         $claims = collect();
         $preloadedEntitlements = $this->entitlementService->preloadActiveEntitlements(['items.item.variants']);
 
@@ -104,15 +112,12 @@ class DistributionService
             ->get([
                 'dt.entitlement_period',
                 'dt.student_level_at_distribution',
+                'dt.schedule_id',
                 'i.base_code',
                 'di.quantity',
             ]);
 
         foreach ($eligibleRecords as $record) {
-            if ($record->period === 'default' && $hasNamedPeriod) {
-                continue;
-            }
-
             $historicalProfile = $this->resolveHistoricalProfileForRecord(
                 $student,
                 $record->period,
@@ -120,6 +125,10 @@ class DistributionService
             );
             $originLevel = $historicalProfile['level'];
             $probeStudent = $historicalProfile['probe'];
+
+            if ($record->period === 'default' && $namedLevels->has($originLevel)) {
+                continue;
+            }
 
             if ($excludePeriod !== null && $record->period === $excludePeriod) {
                 if ($excludeLevel === null || $excludeLevel === $originLevel) {
@@ -134,14 +143,17 @@ class DistributionService
             }
 
             $takenByBaseCode = $allTakenRows
-                ->filter(function ($row) use ($record, $originLevel): bool {
+                ->filter(function ($row) use ($record, $originLevel, $student): bool {
                     if (filled($row->entitlement_period)) {
                         if ($row->entitlement_period !== $record->period) {
                             return false;
                         }
 
-                        return $row->student_level_at_distribution === null
-                            || $row->student_level_at_distribution === $originLevel;
+                        if (filled($row->student_level_at_distribution)) {
+                            return $row->student_level_at_distribution === $originLevel;
+                        }
+
+                        return $originLevel === $student->student_level;
                     }
 
                     return $row->student_level_at_distribution === $originLevel;
@@ -330,13 +342,14 @@ class DistributionService
 
             $isBacklogClaim = ! $schedule
                 || (filled($claimPeriod) && $schedule->period && $claimPeriod !== $schedule->period)
-                || (filled($claimLevel) && $claimLevel !== $student->student_level);
+                || (filled($claimLevel) && $claimLevel !== $student->student_level)
+                || ($schedule && filled($schedule->student_level) && $schedule->student_level !== $student->student_level);
 
             if ($schedule && ! $isBacklogClaim && ! $schedule->is_active) {
                 throw new \Exception('Jadwal distribusi sudah tidak aktif. Silakan hubungi admin.');
             }
 
-            if ($schedule && $schedule->date && Carbon::parse($schedule->date)->isFuture()) {
+            if ($schedule && ! $isBacklogClaim && $schedule->date && Carbon::parse($schedule->date)->isFuture()) {
                 throw new \Exception('Jadwal distribusi "'.$schedule->name.'" belum dimulai.');
             }
 
@@ -837,12 +850,19 @@ class DistributionService
             ->when(filled($entitlementPeriod) || filled($effectiveLevel), function ($q) use ($entitlementPeriod, $effectiveLevel, $schedule) {
                 $q->where(function ($scope) use ($entitlementPeriod, $effectiveLevel, $schedule) {
                     if (filled($entitlementPeriod)) {
-                        $scope->where(function ($matched) use ($entitlementPeriod, $effectiveLevel) {
+                        $scope->where(function ($matched) use ($entitlementPeriod, $effectiveLevel, $schedule) {
                             $matched->where('dt.entitlement_period', $entitlementPeriod);
                             if (filled($effectiveLevel)) {
-                                $matched->where(function ($lv) use ($effectiveLevel) {
-                                    $lv->where('dt.student_level_at_distribution', $effectiveLevel)
-                                        ->orWhereNull('dt.student_level_at_distribution');
+                                $matched->where(function ($lv) use ($effectiveLevel, $schedule) {
+                                    $lv->where('dt.student_level_at_distribution', $effectiveLevel);
+                                    if ($schedule) {
+                                        $lv->orWhere(function ($untagged) use ($schedule) {
+                                            $untagged->whereNull('dt.student_level_at_distribution')
+                                                ->where('dt.schedule_id', $schedule->id);
+                                        });
+                                    } else {
+                                        $lv->orWhereNull('dt.student_level_at_distribution');
+                                    }
                                 });
                             }
                         })->orWhere(function ($legacy) use ($entitlementPeriod, $effectiveLevel, $schedule) {

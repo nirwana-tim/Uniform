@@ -62,6 +62,8 @@ class StudentService
     public function update(Student $student, array $data): Student
     {
         return DB::transaction(function () use ($student, $data) {
+            $student->loadMissing(['studyProgram.faculty', 'eligibilities', 'semesterHistories']);
+
             $bajuSize = $data['baju_size'] ?? null;
             $sepatuSize = $data['sepatu_size'] ?? null;
             $hasEligibilityInput = array_key_exists('is_eligible', $data) && $data['is_eligible'] !== null && $data['is_eligible'] !== '';
@@ -75,6 +77,13 @@ class StudentService
             }
 
             $oldLevel = $student->student_level;
+            $oldStudyProgramId = $student->study_program_id;
+            $oldGenerationId = $student->generation_id;
+            $oldEntitlementCode = $student->entitlement_code ?: Student::generateEntitlementCode($student);
+            $eligibilityService = app(EligibilityService::class);
+            $fallbackPeriod = $eligibilityService->defaultPeriod() ?? $eligibilityService->resolveWritePeriod();
+            $oldPeriod = $this->resolveStudentLevelPeriod($student, (string) ($oldLevel ?: 'Y1S1'), $fallbackPeriod);
+
             if (isset($data['student_level']) && ! array_key_exists('current_semester', $data)) {
                 $data['current_semester'] = $data['student_level'];
             }
@@ -133,12 +142,74 @@ class StudentService
                 $this->refreshEntitlementCode($student);
             }
 
-            if ($isEligible !== null) {
+            $newLevel = $student->student_level;
+            $levelChanged = filled($oldLevel) && filled($newLevel) && $oldLevel !== $newLevel;
+
+            if ($levelChanged) {
+                $now = now();
+
+                StudentSemesterHistory::insertOrIgnore([[
+                    'student_id' => $student->id,
+                    'student_level' => $oldLevel,
+                    'period' => $oldPeriod,
+                    'study_program_id' => $oldStudyProgramId,
+                    'generation_id' => $oldGenerationId,
+                    'entitlement_code' => $oldEntitlementCode,
+                    'promoted_from_level' => null,
+                    'promoted_at' => $student->created_at ?? $now,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]]);
+
+                EligibilityRecord::where('student_id', $student->id)
+                    ->where('period', $oldPeriod)
+                    ->whereNull('student_level')
+                    ->update(['student_level' => $oldLevel]);
+
+                $targetPeriod = $eligibilityService->resolveWritePeriod(
+                    filled($eligibilityPeriod) && $eligibilityPeriod !== $oldPeriod
+                        ? $eligibilityPeriod
+                        : $eligibilityService->resolveNextPeriod($oldPeriod)
+                );
+
+                StudentSemesterHistory::upsert([[
+                    'student_id' => $student->id,
+                    'student_level' => $newLevel,
+                    'period' => $targetPeriod,
+                    'study_program_id' => $student->study_program_id,
+                    'generation_id' => $student->generation_id,
+                    'entitlement_code' => $student->entitlement_code,
+                    'promoted_from_level' => $oldLevel,
+                    'promoted_at' => $now,
+                    'promoted_by' => auth()->id(),
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]], ['student_id', 'student_level', 'period'], [
+                    'study_program_id',
+                    'generation_id',
+                    'entitlement_code',
+                    'promoted_from_level',
+                    'promoted_at',
+                    'promoted_by',
+                    'updated_at',
+                ]);
+
+                if ($isEligible !== null) {
+                    $this->setEligibilityStatus($student, $isEligible, $targetPeriod, $newLevel);
+                } elseif ($newLevel !== 'graduated') {
+                    EligibilityRecord::insertOrIgnore([[
+                        'student_id' => $student->id,
+                        'period' => $targetPeriod,
+                        'student_level' => $newLevel,
+                        'is_eligible' => false,
+                        'payment_status' => 'Unpaid',
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ]]);
+                }
+            } elseif ($isEligible !== null) {
                 $this->setEligibilityStatus($student, $isEligible, $eligibilityPeriod);
                 $this->recordInitialSemesterHistory($student, $eligibilityPeriod);
-            } elseif (isset($data['student_level']) && $data['student_level'] !== $oldLevel) {
-                $period = app(EligibilityService::class)->resolveWritePeriod($eligibilityPeriod);
-                $this->recordInitialSemesterHistory($student, $period);
             }
 
             return $student;
@@ -738,8 +809,12 @@ class StudentService
             ]);
         }
 
-        foreach ($student->eligibilities->where('period', '!=', 'default')->sortBy('id') as $elig) {
+        foreach ($student->eligibilities->sortBy('id') as $elig) {
             $level = $elig->student_level ?: $student->student_level;
+            if ($elig->period === 'default' && $entries->contains(fn (array $row): bool => $row['student_level'] === $level)) {
+                continue;
+            }
+
             $addEntry([
                 'student_level' => $level,
                 'period' => $elig->period,

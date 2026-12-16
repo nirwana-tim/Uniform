@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 
 class EligibilityService
 {
-    public function search(?string $search, ?string $period = null): LengthAwarePaginator
+    public function search(?string $search, ?string $period = null, ?string $studentLevel = null): LengthAwarePaginator
     {
         $search = str_replace(['%', '_'], ['\%', '\_'], $search ?? '');
 
@@ -20,10 +20,17 @@ class EligibilityService
             'generation',
             'eligibilityRecords',
             'semesterHistories:id,student_id,student_level,period',
-            'eligibilities' => function ($q) use ($period) {
+            'eligibilities' => function ($q) use ($period, $studentLevel) {
                 if (filled($period)) {
-                    $q->where('period', $period)->orderByDesc('id');
+                    $q->where('period', $period);
                 }
+
+                if (filled($studentLevel)) {
+                    $q->where(fn ($sq) => $sq->where('student_level', $studentLevel)->orWhereNull('student_level'))
+                        ->orderByRaw('CASE WHEN student_level = ? THEN 0 ELSE 1 END', [$studentLevel]);
+                }
+
+                $q->orderByDesc('id');
             },
         ])
             ->when($search, function ($query) use ($search) {
@@ -44,6 +51,8 @@ class EligibilityService
         $explicitLevel = filled($studentLevel) ? trim((string) $studentLevel) : null;
 
         return DB::transaction(function () use ($student, $targetPeriod, $explicitLevel) {
+            $student->loadMissing('studyProgram.faculty');
+
             $historicalLevel = $explicitLevel ?? StudentSemesterHistory::query()
                 ->where('student_id', $student->id)
                 ->where('period', $targetPeriod)
@@ -56,20 +65,13 @@ class EligibilityService
                 ->where('period', $targetPeriod);
 
             if ($explicitLevel !== null) {
-                $recordQuery->orderByRaw('CASE WHEN student_level = ? THEN 0 WHEN student_level IS NULL THEN 1 ELSE 2 END', [$explicitLevel]);
+                $recordQuery->where(fn ($q) => $q->where('student_level', $explicitLevel)->orWhereNull('student_level'))
+                    ->orderByRaw('CASE WHEN student_level = ? THEN 0 ELSE 1 END', [$explicitLevel]);
             } else {
                 $recordQuery->orderByDesc('id');
             }
 
             $record = $recordQuery->lockForUpdate()->first();
-
-            if ($record && $explicitLevel !== null && $record->student_level !== null && $record->student_level !== $explicitLevel) {
-                $record = EligibilityRecord::where('student_id', $student->id)
-                    ->where('period', $targetPeriod)
-                    ->where('student_level', $explicitLevel)
-                    ->lockForUpdate()
-                    ->first();
-            }
 
             if ($record && $record->is_eligible) {
                 $record->update([
@@ -78,7 +80,7 @@ class EligibilityService
                     'payment_status' => 'Unpaid',
                 ]);
 
-                return "Status kelayakan mahasiswa {$student->name} ({$targetPeriod}) berhasil diubah menjadi Belum Lunas.";
+                return "Status kelayakan mahasiswa {$student->name} ({$targetPeriod} · {$resolvedLevel}) berhasil diubah menjadi Belum Lunas.";
             }
 
             if ($record) {
@@ -97,7 +99,28 @@ class EligibilityService
                 ]);
             }
 
-            return "Mahasiswa {$student->name} ({$targetPeriod}) berhasil di-set Layak (Lunas).";
+            $facultyCode = $student->studyProgram?->faculty?->code;
+            $prodiCode = $student->studyProgram?->code;
+            $historicalCode = ($facultyCode && $prodiCode)
+                ? $resolvedLevel.$facultyCode.$prodiCode
+                : $student->entitlement_code;
+
+            StudentSemesterHistory::firstOrCreate(
+                [
+                    'student_id' => $student->id,
+                    'student_level' => $resolvedLevel,
+                    'period' => $targetPeriod,
+                ],
+                [
+                    'study_program_id' => $student->study_program_id,
+                    'generation_id' => $student->generation_id,
+                    'entitlement_code' => $historicalCode,
+                    'promoted_from_level' => null,
+                    'promoted_at' => now(),
+                ]
+            );
+
+            return "Mahasiswa {$student->name} ({$targetPeriod} · {$resolvedLevel}) berhasil di-set Layak (Lunas).";
         });
     }
 

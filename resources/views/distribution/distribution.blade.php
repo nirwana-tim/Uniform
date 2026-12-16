@@ -73,7 +73,10 @@
 
                     @foreach($backlogClaims as $claimIdx => $claim)
                         @php
-                            $claimScheduleId = $activeSchedule?->id ?? $claim['schedule']?->id;
+                            $claimScheduleId = ($claim['schedule']?->id)
+                                ?? ($activeSchedule && $activeSchedule->period === $claim['period'] && (! $activeSchedule->student_level || $activeSchedule->student_level === $claim['student_level'])
+                                    ? $activeSchedule->id
+                                    : null);
                         @endphp
                         <div class="bg-white rounded-lg border border-amber-200 p-4 mb-4 last:mb-0">
                             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -82,7 +85,7 @@
                                     <span class="text-xs text-gray-500">Tingkat: {{ $claim['student_level'] }}</span>
                                     @if(! $claimScheduleId)
                                         <x-badge type="info">Klaim Langsung (Tanpa Jadwal)</x-badge>
-                                    @elseif(! $activeSchedule && $claim['schedule'])
+                                    @elseif($claim['schedule'] && ($activeSchedule?->id !== $claim['schedule']->id))
                                         <x-badge type="neutral">Jadwal Asal: {{ $claim['schedule']->name }}</x-badge>
                                     @endif
                                 </div>
@@ -116,8 +119,20 @@
                                                     $pItem = $pending['item'];
                                                     $pBase = $pending['base_code'];
                                                     $pVariants = $variantOptions[$pBase] ?? $pItem->variants ?? collect();
-                                                    $defaultSize = $studentSizes[$pBase]['size'] ?? ($pVariants->first()?->size ?? 'ALL');
+                                                    $profileSize = $studentSizes[$pBase]['size'] ?? ($pVariants->first()?->size ?? 'ALL');
                                                     $pStockMap = $stockInfo[$pBase] ?? [];
+                                                    $profileStock = (int) ($pStockMap[$profileSize] ?? 0);
+                                                    $fallbackSize = null;
+                                                    if ($profileStock <= 0) {
+                                                        foreach ($pVariants as $pv) {
+                                                            if ((int) ($pStockMap[$pv->size] ?? 0) > 0) {
+                                                                $fallbackSize = $pv->size;
+                                                                break;
+                                                            }
+                                                        }
+                                                    }
+                                                    $defaultSize = $fallbackSize ?? $profileSize;
+                                                    $sizeFallbackApplied = $fallbackSize !== null && $fallbackSize !== $profileSize;
                                                     $pStock = (int) ($pStockMap[$defaultSize] ?? 0);
                                                     $pTotalStock = (int) array_sum($pStockMap);
                                                     $pOutOfStock = $pStock <= 0;
@@ -140,6 +155,8 @@
                                                         <div>{{ $pItem->name }} <span class="text-xs font-mono text-gray-400">({{ $pItem->code }})</span></div>
                                                         @if($pTotalStock <= 0)
                                                             <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-100 text-red-700 mt-1">Out of Stock</span>
+                                                        @elseif($sizeFallbackApplied)
+                                                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-amber-100 text-amber-800 mt-1">Ukuran {{ $profileSize }} habis &rarr; dialihkan ke {{ $defaultSize }}</span>
                                                         @endif
                                                     </td>
                                                     <td class="px-4 py-2.5 text-right tabular-nums text-gray-700">
@@ -234,6 +251,27 @@
                 </div>
             @endif
 
+            @if(isset($availableActiveSchedules) && $availableActiveSchedules->count() > 1)
+                <div class="bg-white rounded-xl border border-gray-200 shadow-sm mb-6 p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                        <h3 class="text-sm font-semibold text-gray-900">Pilih Jadwal Aktif ({{ $availableActiveSchedules->count() }} tersedia hari ini)</h3>
+                        <span class="text-xs text-gray-500">Klik jadwal untuk berpindah target semester/paket</span>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        @foreach($availableActiveSchedules as $sched)
+                            @php $isSelectedSched = $activeSchedule && $activeSchedule->id === $sched->id; @endphp
+                            <a href="{{ route('distribution.scan.student', ['nim' => $student->nim, 'schedule_id' => $sched->id]) }}"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition {{ $isSelectedSched ? 'bg-primary-700 text-white border-primary-700' : 'bg-gray-50 text-gray-700 border-gray-200 hover:border-primary-400 hover:bg-primary-50' }}">
+                                <span>{{ $sched->name }}</span>
+                                @if($sched->student_level)
+                                    <span class="opacity-80">({{ $sched->student_level }})</span>
+                                @endif
+                            </a>
+                        @endforeach
+                    </div>
+                </div>
+            @endif
+
             @if(!$activeSchedule)
                 <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                     <div class="p-6 text-center">
@@ -293,7 +331,7 @@
                         </div>
                     </div>
                 </div>
-            @elseif(!$student->activeSizeProfile)
+            @elseif(!$student->activeSizeProfile && !($isHistoricalSchedule ?? false))
                 <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
                     <div class="p-6">
                         <div class="flex items-center mb-4">
@@ -329,6 +367,14 @@
                     @csrf
                     <input type="hidden" name="student_id" value="{{ $student->id }}">
                     <input type="hidden" name="schedule_id" value="{{ $activeSchedule->id }}">
+                    @if($isHistoricalSchedule ?? false)
+                        @if(filled($activeSchedule->period))
+                            <input type="hidden" name="claim_period" value="{{ $activeSchedule->period }}">
+                        @endif
+                        @if(filled($activeSchedule->student_level))
+                            <input type="hidden" name="claim_level" value="{{ $activeSchedule->student_level }}">
+                        @endif
+                    @endif
 
                     <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg mb-6">
                         <div class="p-6">

@@ -101,6 +101,14 @@ class StudentImport extends StringValueBinder implements ToCollection, WithCusto
 
         $now = now();
         $rows = [];
+        $nims = array_values(array_unique(array_filter(array_column($records, 'nim'))));
+        $existingStudents = $nims === []
+            ? collect()
+            : Student::query()
+                ->with(['studyProgram.faculty', 'eligibilities', 'semesterHistories'])
+                ->whereIn('nim', $nims)
+                ->get()
+                ->keyBy('nim');
 
         foreach ($records as $record) {
             $studyProgram = $this->resolveStudyProgram($record['program']);
@@ -145,7 +153,8 @@ class StudentImport extends StringValueBinder implements ToCollection, WithCusto
             ->whereIn('nim', array_column($rows, 'nim'))
             ->pluck('id', 'nim');
 
-        $period = app(EligibilityService::class)->resolveWritePeriod();
+        $eligibilityService = app(EligibilityService::class);
+        $basePeriod = $eligibilityService->resolveWritePeriod();
         $historyRows = [];
         $eligibilityRows = [];
 
@@ -155,14 +164,59 @@ class StudentImport extends StringValueBinder implements ToCollection, WithCusto
                 continue;
             }
 
+            $existing = $existingStudents->get($row['nim']);
+            $oldLevel = $existing?->student_level;
+            $levelChanged = $existing && filled($oldLevel) && filled($row['student_level']) && $oldLevel !== $row['student_level'];
+
+            $targetPeriod = $basePeriod;
+
+            if ($levelChanged) {
+                $oldPeriod = $existing->semesterHistories
+                    ->where('student_level', $oldLevel)
+                    ->sortByDesc('id')
+                    ->first()?->period
+                    ?? $existing->eligibilities
+                        ->where('student_level', $oldLevel)
+                        ->where('period', '!=', 'default')
+                        ->sortByDesc('id')
+                        ->first()?->period
+                    ?? $existing->eligibilities
+                        ->where('period', '!=', 'default')
+                        ->sortByDesc('id')
+                        ->first()?->period
+                    ?? $basePeriod;
+
+                $historyRows[] = [
+                    'student_id' => $studentId,
+                    'student_level' => $oldLevel,
+                    'period' => $oldPeriod,
+                    'study_program_id' => $existing->study_program_id,
+                    'generation_id' => $existing->generation_id,
+                    'entitlement_code' => $existing->entitlement_code ?: Student::generateEntitlementCode($existing),
+                    'promoted_from_level' => null,
+                    'promoted_at' => $existing->created_at ?? $now,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+
+                EligibilityRecord::where('student_id', $studentId)
+                    ->where('period', $oldPeriod)
+                    ->whereNull('student_level')
+                    ->update(['student_level' => $oldLevel]);
+
+                if ($targetPeriod === $oldPeriod) {
+                    $targetPeriod = $eligibilityService->resolveNextPeriod($oldPeriod);
+                }
+            }
+
             $historyRows[] = [
                 'student_id' => $studentId,
                 'student_level' => $row['student_level'],
-                'period' => $period,
+                'period' => $targetPeriod,
                 'study_program_id' => $row['study_program_id'],
                 'generation_id' => $row['generation_id'],
                 'entitlement_code' => $row['entitlement_code'],
-                'promoted_from_level' => null,
+                'promoted_from_level' => $levelChanged ? $oldLevel : null,
                 'promoted_at' => $now,
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -171,7 +225,7 @@ class StudentImport extends StringValueBinder implements ToCollection, WithCusto
             if ($row['student_level'] !== 'graduated') {
                 $eligibilityRows[] = [
                     'student_id' => $studentId,
-                    'period' => $period,
+                    'period' => $targetPeriod,
                     'student_level' => $row['student_level'],
                     'is_eligible' => false,
                     'payment_status' => 'Unpaid',
