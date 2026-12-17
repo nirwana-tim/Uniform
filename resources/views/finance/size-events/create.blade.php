@@ -117,12 +117,12 @@
                             <span class="text-xs text-gray-400">Kelola di Master Data → Item Size</span>
                         </div>
                         @if($bajuMasterSizes)
-                            @php $oldBaju = old('baju_size_options', []); @endphp
+                            @php $oldBaju = array_map('strval', (array) old('baju_size_options', [])); @endphp
                             <div class="flex flex-wrap gap-2 mb-3">
                                 @foreach($bajuMasterSizes as $index => $size)
                                     <label for="baju-chip-{{ $index }}"
-                                           class="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-600 hover:border-primary-500 has-[:checked]:bg-primary-700 has-[:checked]:text-white has-[:checked]:border-primary-700 transition-colors select-none">
-                                        <input type="checkbox" id="baju-chip-{{ $index }}" name="baju_size_options[]" value="{{ $size }}" class="sr-only" {{ in_array($size, $oldBaju, true) ? 'checked' : '' }}>
+                                           class="relative inline-flex items-center cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-600 hover:border-primary-500 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-1 has-[:checked]:bg-primary-700 has-[:checked]:text-white has-[:checked]:border-primary-700 transition-colors select-none">
+                                        <input type="checkbox" id="baju-chip-{{ $index }}" name="baju_size_options[]" value="{{ $size }}" class="sr-only top-0 left-0" {{ in_array((string) $size, $oldBaju, true) ? 'checked' : '' }}>
                                         {{ $size }}
                                     </label>
                                 @endforeach
@@ -143,12 +143,12 @@
                             <span class="text-xs text-gray-400">Kelola di Master Data → Item Size</span>
                         </div>
                         @if($sepatuMasterSizes)
-                            @php $oldSepatu = old('sepatu_size_options', []); @endphp
+                            @php $oldSepatu = array_map('strval', (array) old('sepatu_size_options', [])); @endphp
                             <div class="flex flex-wrap gap-2 mb-3">
                                 @foreach($sepatuMasterSizes as $index => $size)
                                     <label for="sepatu-chip-{{ $index }}"
-                                           class="cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-600 hover:border-primary-500 has-[:checked]:bg-primary-700 has-[:checked]:text-white has-[:checked]:border-primary-700 transition-colors select-none">
-                                        <input type="checkbox" id="sepatu-chip-{{ $index }}" name="sepatu_size_options[]" value="{{ $size }}" class="sr-only" {{ in_array($size, $oldSepatu, true) ? 'checked' : '' }}>
+                                           class="relative inline-flex items-center cursor-pointer rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-600 hover:border-primary-500 focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-1 has-[:checked]:bg-primary-700 has-[:checked]:text-white has-[:checked]:border-primary-700 transition-colors select-none">
+                                        <input type="checkbox" id="sepatu-chip-{{ $index }}" name="sepatu_size_options[]" value="{{ $size }}" class="sr-only top-0 left-0" {{ in_array((string) $size, $oldSepatu, true) ? 'checked' : '' }}>
                                         {{ $size }}
                                     </label>
                                 @endforeach

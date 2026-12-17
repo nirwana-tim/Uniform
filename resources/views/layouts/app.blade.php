@@ -30,22 +30,22 @@
     $isBottomNavLayout = auth()->check() && auth()->user()->hasRole(Role::Student);
 @endphp
 </head>
-<body class="font-sans antialiased bg-gray-50 text-gray-800 {{ $isSidebarLayout ? 'h-screen overflow-hidden' : '' }}" style="touch-action: manipulation">
+<body class="font-sans antialiased bg-gray-50 text-gray-800 {{ $isSidebarLayout ? 'h-screen overflow-clip' : '' }}" style="touch-action: manipulation">
 
 @if($isSidebarLayout)
     {{-- ===== SIDEBAR LAYOUT (Admin & Super Admin) ===== --}}
-    <div class="flex h-screen overflow-hidden bg-gray-50">
+    <div class="flex h-screen overflow-clip bg-gray-50">
 
         {{-- Sidebar --}}
         <x-sidebar />
 
         {{-- Main area --}}
-        <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <div class="flex-1 flex flex-col min-w-0 overflow-clip">
             {{-- Topbar --}}
             <x-topbar />
 
             {{-- Page Content --}}
-            <main class="flex-1 overflow-y-auto overflow-x-hidden custom-scroll p-4 sm:p-6 @role('staff') pb-20 lg:pb-6 @endrole">
+            <main class="relative flex-1 overflow-y-auto overflow-x-hidden custom-scroll p-4 sm:p-6 @role('staff') pb-20 lg:pb-6 @endrole">
                 <div class="max-w-7xl mx-auto w-full animate-fade-in">
                     {{-- Session Flash Messages --}}
                     @if(session('success'))

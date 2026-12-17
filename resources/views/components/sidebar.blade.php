@@ -39,7 +39,7 @@
     $systemOpen = request()->routeIs($systemRoutes) ? 'true' : 'false';
 @endphp
 <aside x-data="{ collapsed: false, mobileOpen: false, userMenuOpen: false, masterOpen: {{ $masterOpen }}, distributionOpen: {{ $distributionOpen }}, studentsOpen: {{ $studentsOpen }}, inventoryOpen: {{ $inventoryOpen }}, reportsOpen: {{ $reportsOpen }}, importExportOpen: {{ $importExportOpen }}, systemOpen: {{ $systemOpen }} }" x-init="setTimeout(() => $el.classList.add('sidebar-transition'), 50)" @toggle-sidebar.window="mobileOpen = !mobileOpen"
-    class="fixed inset-y-0 left-0 z-30 flex-shrink-0 bg-white border-r border-gray-200 flex flex-col h-full overflow-hidden lg:overflow-y-auto custom-scroll transition-transform duration-250 lg:transform-none lg:static lg:z-auto"
+    class="fixed inset-y-0 left-0 z-30 flex-shrink-0 bg-white border-r border-gray-200 flex flex-col h-full overflow-hidden custom-scroll transition-transform duration-250 lg:transform-none lg:static lg:z-auto"
     :class="{
         'w-16': collapsed,
         'w-64': !collapsed,
@@ -80,7 +80,7 @@
     </div>
 
     {{-- Navigation --}}
-    <div class="flex-1 overflow-y-auto custom-scroll">
+    <div class="flex-1 min-h-0 overflow-y-auto custom-scroll">
         <nav class="py-3 px-2 space-y-0.5">
 
         {{-- Dashboard --}}
