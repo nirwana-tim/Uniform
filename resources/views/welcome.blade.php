@@ -249,9 +249,9 @@
   <header class="sticky top-0 z-50 bg-white border-b border-[#F0DADC] transition-all duration-200">
     <div class="w-full px-4 sm:px-8 lg:px-12 h-16 sm:h-[72px] lg:h-[78px] flex items-center justify-between mx-auto">
       
-      <!-- Brand Logo (UHI Emblem img_10.webp) -->
+      <!-- Brand Logo (UHI Emblem) -->
       <a href="#" class="flex items-center gap-2.5 sm:gap-3 group">
-        <img src="{{ asset('assets/img') }}/img_10.webp" alt="Logo Universitas Horizon Indonesia" class="w-9 h-9 sm:w-10 sm:h-10 lg:w-[44px] lg:h-[44px] shrink-0 object-contain rounded-full shadow-sm group-hover:scale-105 transition-transform">
+        <img src="{{ Vite::asset('resources/images/brand/logo-emblem.webp') }}" alt="Logo Universitas Horizon Indonesia" class="w-9 h-9 sm:w-10 sm:h-10 lg:w-[44px] lg:h-[44px] shrink-0 object-contain rounded-full shadow-sm group-hover:scale-105 transition-transform">
         <span class="text-base sm:text-lg lg:text-xl font-bold tracking-tight text-[#980517] font-display">
           HorizonU Uniform
         </span>
@@ -385,29 +385,29 @@
 
           <!-- Slides Track / Container (Holding Display 1 to Display 5) -->
           <div class="hero-slides-track mt-2 z-10 overflow-hidden pointer-events-none flex items-end justify-center">
-            <!-- Slide 1: Display 1.webp (Almamater HorizonU) - Active by default -->
+            <!-- Slide 1: display-1.webp (Almamater HorizonU) - Active by default -->
             <div class="hero-slide active" data-title="Almamater HorizonU" data-index="0">
-              <img src="{{ asset('assets/img/Display 1.webp') }}" alt="Jas Almamater HorizonU" decoding="async" fetchpriority="high" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ Vite::asset('resources/images/landing/display-1.webp') }}" alt="Jas Almamater HorizonU" decoding="async" fetchpriority="high" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
             </div>
 
-            <!-- Slide 2: Display 2.webp (Kemeja PDH HorizonU) -->
+            <!-- Slide 2: display-2.webp (Kemeja PDH HorizonU) -->
             <div class="hero-slide" data-title="Kemeja PDH HorizonU" data-index="1">
-              <img src="{{ asset('assets/img/Display 2.webp') }}" alt="Kemeja PDH HorizonU" decoding="async" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ Vite::asset('resources/images/landing/display-2.webp') }}" alt="Kemeja PDH HorizonU" decoding="async" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
             </div>
 
-            <!-- Slide 3: Display 3.webp (Kemeja Harian HorizonU) -->
+            <!-- Slide 3: display-3.webp (Kemeja Harian HorizonU) -->
             <div class="hero-slide" data-title="Kemeja Harian HorizonU" data-index="2">
-              <img src="{{ asset('assets/img/Display 3.webp') }}" alt="Kemeja Harian HorizonU" decoding="async" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ Vite::asset('resources/images/landing/display-3.webp') }}" alt="Kemeja Harian HorizonU" decoding="async" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
             </div>
 
-            <!-- Slide 4: Display 4.webp (Seragam Medis HorizonU) -->
+            <!-- Slide 4: display-4.webp (Seragam Medis HorizonU) -->
             <div class="hero-slide" data-title="Seragam Medis HorizonU" data-index="3">
-              <img src="{{ asset('assets/img/Display 4.webp') }}" alt="Seragam Medis HorizonU" decoding="async" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ Vite::asset('resources/images/landing/display-4.webp') }}" alt="Seragam Medis HorizonU" decoding="async" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
             </div>
 
-            <!-- Slide 5: Display 5.webp (Praktikum & Lab HorizonU) -->
+            <!-- Slide 5: display-5.webp (Praktikum & Lab HorizonU) -->
             <div class="hero-slide" data-title="Praktikum &amp; Lab HorizonU" data-index="4">
-              <img src="{{ asset('assets/img/Display 5.webp') }}" alt="Praktikum &amp; Lab HorizonU" decoding="async" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ Vite::asset('resources/images/landing/display-5.webp') }}" alt="Praktikum &amp; Lab HorizonU" decoding="async" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
             </div>
           </div>
 
@@ -422,11 +422,11 @@
       
       <!-- Mobile Top Graphic (Vertical composition matching Figma Mobile Landing Page(5).png) -->
       <div class="md:hidden w-full relative shrink-0">
-        <img src="{{ asset('assets/img/tentang_mobile_top.webp') }}" alt="Tentang HorizonU Uniform" loading="lazy" decoding="async" class="w-full h-auto sm:max-h-[420px] sm:object-cover sm:object-bottom select-none pointer-events-none">
+        <img src="{{ Vite::asset('resources/images/landing/about-mobile-top.webp') }}" alt="Tentang HorizonU Uniform" loading="lazy" decoding="async" class="w-full h-auto sm:max-h-[420px] sm:object-cover sm:object-bottom select-none pointer-events-none">
       </div>
 
       <!-- Desktop & Tablet Full Banner Background Image (Horizontal layout matching Figma Desktop & Tablet) -->
-      <img src="{{ asset('assets/img') }}/image 61.webp" alt="Tentang HorizonU Uniform" loading="lazy" decoding="async" class="hidden md:block absolute inset-0 w-full h-full object-cover md:object-[35%_center] lg:object-center pointer-events-none select-none z-0">
+      <img src="{{ Vite::asset('resources/images/landing/about-desktop-bg.webp') }}" alt="Tentang HorizonU Uniform" loading="lazy" decoding="async" class="hidden md:block absolute inset-0 w-full h-full object-cover md:object-[35%_center] lg:object-center pointer-events-none select-none z-0">
 
       <!-- Right Content: Golden Badge, Title, and Description positioned cleanly over the maroon backdrop -->
       <div class="relative z-10 w-full md:w-[50%] lg:w-[48%] md:ml-auto p-5 sm:p-8 lg:p-14 lg:pl-2 xl:p-16 space-y-4 lg:space-y-6">
@@ -671,11 +671,11 @@
               <p class="text-[#8E8D8D] text-sm lg:text-[15px] leading-[1.55] font-myriad max-w-lg">
                 Pastikan Anda telah memenuhi syarat untuk menerima seragam (eligible), termasuk telah menyelesaikan pembayaran uang kuliah yang dipersyaratkan. Setelah itu, pastikan Anda telah menerima pemberitahuan mengenai jadwal dan lokasi pengambilan melalui email pribadi atau email kampus.
               </p>
-              <!-- Photo Stack (img_4.webp) -->
+              <!-- Photo Stack (step-1-eligibility.webp) -->
               <div class="pt-2">
                 <div class="relative w-full max-w-full sm:max-w-[400px] lg:max-w-[420px] photo-stack-base">
                   <div class="photo-stack-img bg-white">
-                    <img src="{{ asset('assets/img') }}/img_4.webp" alt="Cek Eligible dan Jadwal Pengambilan" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
+                    <img src="{{ Vite::asset('resources/images/landing/step-1-eligibility.webp') }}" alt="Cek Eligible dan Jadwal Pengambilan" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
                   </div>
                 </div>
               </div>
@@ -695,11 +695,11 @@
               <p class="text-[#8E8D8D] text-sm lg:text-[15px] leading-[1.55] font-myriad max-w-lg">
                 Login kembali ke HorizonU Uniform dan isi ukuran untuk event pembagian seragam yang tersedia. Setelah itu, pastikan Kode QR pengambilan telah Anda terima dan siap ditunjukkan kepada petugas.
               </p>
-              <!-- Photo Stack (img_7.webp - QR Code Dashboard) -->
+              <!-- Photo Stack (step-2-qr-code.webp - QR Code Dashboard) -->
               <div class="pt-2 w-full flex justify-start">
                 <div class="relative w-full max-w-full sm:max-w-[400px] lg:max-w-[420px] photo-stack-base text-left">
                   <div class="photo-stack-img bg-white">
-                    <img src="{{ asset('assets/img') }}/img_7.webp" alt="Dapatkan Kode QR Pengambilan" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
+                    <img src="{{ Vite::asset('resources/images/landing/step-2-qr-code.webp') }}" alt="Dapatkan Kode QR Pengambilan" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
                   </div>
                 </div>
               </div>
@@ -739,11 +739,11 @@
               <p class="text-[#8E8D8D] text-sm lg:text-[15px] leading-[1.55] font-myriad max-w-lg">
                 Datang tepat waktu ke lokasi pembagian sesuai dengan jadwal dan tempat yang tercantum dalam pemberitahuan melalui email.
               </p>
-              <!-- Photo Stack (img_5.webp) -->
+              <!-- Photo Stack (step-3-schedule.webp) -->
               <div class="pt-2">
                 <div class="relative w-full max-w-full sm:max-w-[400px] lg:max-w-[420px] photo-stack-base">
                   <div class="photo-stack-img bg-white">
-                    <img src="{{ asset('assets/img') }}/img_5.webp" alt="Datang Sesuai Jadwal" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
+                    <img src="{{ Vite::asset('resources/images/landing/step-3-schedule.webp') }}" alt="Datang Sesuai Jadwal" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
                   </div>
                 </div>
               </div>
@@ -763,11 +763,11 @@
               <p class="text-[#8E8D8D] text-sm lg:text-[15px] leading-[1.55] font-myriad max-w-lg">
                 Isi data kehadiran pada saat pengambilan, kemudian tunjukkan Kode QR kepada petugas pembagian untuk proses verifikasi.
               </p>
-              <!-- Photo Stack (img_8.webp) -->
+              <!-- Photo Stack (step-4-attendance.webp) -->
               <div class="pt-2 w-full flex justify-start">
                 <div class="relative w-full max-w-full sm:max-w-[400px] lg:max-w-[420px] photo-stack-base text-left">
                   <div class="photo-stack-img bg-white">
-                    <img src="{{ asset('assets/img') }}/img_8.webp" alt="Isi Kehadiran dan Tunjukkan QR" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
+                    <img src="{{ Vite::asset('resources/images/landing/step-4-attendance.webp') }}" alt="Isi Kehadiran dan Tunjukkan QR" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
                   </div>
                 </div>
               </div>
@@ -807,11 +807,11 @@
               <p class="text-[#8E8D8D] text-sm lg:text-[15px] leading-[1.55] font-myriad max-w-lg">
                 Pastikan ukuran dan jenis seragam yang Anda terima sudah sesuai dengan data yang tercatat di HorizonU Uniform sebelum meninggalkan lokasi.
               </p>
-              <!-- Photo Stack (img_6.webp - Periksa Seragam di Loket) -->
+              <!-- Photo Stack (step-5-inspect.webp - Periksa Seragam di Loket) -->
               <div class="pt-2">
                 <div class="relative w-full max-w-full sm:max-w-[400px] lg:max-w-[420px] photo-stack-base">
                   <div class="photo-stack-img bg-white">
-                    <img src="{{ asset('assets/img') }}/img_6.webp" alt="Periksa Seragam yang Diterima" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
+                    <img src="{{ Vite::asset('resources/images/landing/step-5-inspect.webp') }}" alt="Periksa Seragam yang Diterima" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
                   </div>
                 </div>
               </div>
@@ -831,11 +831,11 @@
               <p class="text-[#8E8D8D] text-sm lg:text-[15px] leading-[1.55] font-myriad max-w-lg">
                 Setelah proses selesai, Anda dapat melihat data dan riwayat seragam yang telah diambil melalui HorizonU Uniform.
               </p>
-              <!-- Photo Stack (img_9.webp) -->
+              <!-- Photo Stack (step-6-history.webp) -->
               <div class="pt-2 w-full flex justify-start">
                 <div class="relative w-full max-w-full sm:max-w-[400px] lg:max-w-[420px] photo-stack-base text-left">
                   <div class="photo-stack-img bg-white">
-                    <img src="{{ asset('assets/img') }}/img_9.webp" alt="Cek Riwayat Pengambilan" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
+                    <img src="{{ Vite::asset('resources/images/landing/step-6-history.webp') }}" alt="Cek Riwayat Pengambilan" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
                   </div>
                 </div>
               </div>
@@ -989,8 +989,8 @@
       
       <!-- Brand & Navigation in Footer -->
       <div class="flex flex-col items-center justify-center text-center space-y-5">
-        <!-- Logo Universitas Horizon Indonesia (img_10.webp 56px desktop, 48px tablet, 42px mobile) -->
-        <img src="{{ asset('assets/img') }}/img_10.webp" alt="Universitas Horizon Indonesia" loading="lazy" decoding="async" class="w-11 h-11 sm:w-12 sm:h-12 lg:w-14 lg:h-14 object-contain rounded-full shadow-lg">
+        <!-- Logo Universitas Horizon Indonesia (56px desktop, 48px tablet, 42px mobile) -->
+        <img src="{{ Vite::asset('resources/images/brand/logo-emblem.webp') }}" alt="Universitas Horizon Indonesia" loading="lazy" decoding="async" class="w-11 h-11 sm:w-12 sm:h-12 lg:w-14 lg:h-14 object-contain rounded-full shadow-lg">
         
         <div class="space-y-2.5">
           <h3 class="text-2xl sm:text-3xl lg:text-[32px] font-bold tracking-tight text-white font-display">HorizonU Uniform</h3>

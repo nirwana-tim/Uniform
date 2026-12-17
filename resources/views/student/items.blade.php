@@ -9,7 +9,7 @@
     <header class="app-header">
       <div class="header-top">
         <div class="header-brand">
-          <img src="{{ asset('assets/img/logo.webp') }}" alt="HorizonU" decoding="async" class="header-logo">
+          <img src="{{ Vite::asset('resources/images/brand/logo-student.webp') }}" alt="HorizonU" decoding="async" class="header-logo">
           <span class="header-brand-title">HorizonU Uniform</span>
         </div>
         <a href="{{ route('profile.edit') }}" class="header-profile-btn" title="Profil Akun">
@@ -64,7 +64,7 @@
         @empty
           <!-- EMPTY STATE (status-belum-diterima-empty.html) -->
           <div class="empty-state-wrap">
-            <img src="{{ asset('assets/img/ukuran-empty-illustration.webp') }}" alt="Semua Diambil" loading="lazy" decoding="async" class="empty-illustration">
+            <img src="{{ Vite::asset('resources/images/student/empty-state.webp') }}" alt="Semua Diambil" loading="lazy" decoding="async" class="empty-illustration">
             <p class="empty-title">Tidak ada seragam pending</p>
             <p class="empty-desc">Semua paket seragam yang menjadi hak Anda sudah berhasil diambil.</p>
           </div>
@@ -106,7 +106,7 @@
         @if(!$hasReceived)
           <!-- EMPTY STATE (status-diterima-empty.html) -->
           <div class="empty-state-wrap">
-            <img src="{{ asset('assets/img/ukuran-empty-illustration.webp') }}" alt="Belum Diambil" loading="lazy" decoding="async" class="empty-illustration">
+            <img src="{{ Vite::asset('resources/images/student/empty-state.webp') }}" alt="Belum Diambil" loading="lazy" decoding="async" class="empty-illustration">
             <p class="empty-title">Belum ada seragam yang diambil</p>
             <p class="empty-desc">Silakan kunjungi lokasi pembagian sesuai jadwal yang ditentukan untuk mengambil seragam Anda.</p>
           </div>

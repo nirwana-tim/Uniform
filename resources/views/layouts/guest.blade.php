@@ -23,7 +23,7 @@
 
     {{-- ===== LEFT: Brand Photo & Identity Panel (Desktop 55.6%) ===== --}}
     <div class="hidden lg:flex relative flex-col items-center justify-center overflow-hidden bg-brand-red select-none">
-        <img src="{{ asset('images/login-bg.webp') }}"
+        <img src="{{ Vite::asset('resources/images/auth/login-bg.webp') }}"
              alt=""
              aria-hidden="true"
              width="1280"
@@ -40,7 +40,7 @@
 
         {{-- Center Logo & Headline --}}
         <div class="relative z-10 w-full max-w-[495px] px-8 flex flex-col items-center text-center gap-4 animate-fade-up">
-            <img src="{{ asset('images/logo-circle-white.webp') }}"
+            <img src="{{ Vite::asset('resources/images/brand/logo-circle-white.webp') }}"
                  alt="Universitas Horizon Indonesia"
                  width="120"
                  height="120"
@@ -79,7 +79,7 @@
 
         {{-- Mobile Compact Branding Banner --}}
         <div class="lg:hidden w-full max-w-[502px] mb-5 rounded-xl overflow-hidden relative bg-brand-red text-white shadow-sm animate-fade-up">
-            <img src="{{ asset('images/login-bg.webp') }}"
+            <img src="{{ Vite::asset('resources/images/auth/login-bg.webp') }}"
                  alt=""
                  aria-hidden="true"
                  width="1280"
@@ -88,7 +88,7 @@
                  decoding="async"
                  class="absolute inset-0 w-full h-full object-cover opacity-30">
             <div class="relative z-10 flex items-center gap-3.5 px-5 py-4 bg-gradient-to-r from-brand-red/85 to-[#7A0412]/75">
-                <img src="{{ asset('images/logo-circle-white.webp') }}"
+                <img src="{{ Vite::asset('resources/images/brand/logo-circle-white.webp') }}"
                      alt="Universitas Horizon Indonesia"
                      width="48"
                      height="48"

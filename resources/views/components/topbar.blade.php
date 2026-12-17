@@ -22,7 +22,7 @@
     {{-- Logo mobile (Staff/Student only) --}}
     @if ($simple)
         <a href="{{ route('dashboard') }}" class="flex items-center gap-2">
-            <img src="{{ asset('images/logo.webp') }}" alt="{{ config('app.name', 'Horizon') }}"
+            <img src="{{ Vite::asset('resources/images/brand/logo-uhi.webp') }}" alt="{{ config('app.name', 'Horizon') }}"
                  width="28" height="28" decoding="async" fetchpriority="high"
                  class="w-7 h-7 object-contain">
             <span translate="no" class="font-headline-sm text-headline-sm text-primary font-bold">{{ config('app.name', 'Horizon') }}</span>

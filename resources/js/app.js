@@ -2,6 +2,10 @@ import './bootstrap';
 import './modal';
 import Alpine from 'alpinejs';
 
+import.meta.glob([
+    '../images/**',
+]);
+
 window.loadHtml5Qrcode = () => {
     if (window.Html5Qrcode) {
         return Promise.resolve(window.Html5Qrcode);

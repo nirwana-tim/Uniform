@@ -3,7 +3,7 @@
     <header class="app-header">
       <div class="header-top">
         <div class="header-brand">
-          <img src="{{ asset('assets/img/logo.webp') }}" alt="HorizonU" decoding="async" class="header-logo">
+          <img src="{{ Vite::asset('resources/images/brand/logo-student.webp') }}" alt="HorizonU" decoding="async" class="header-logo">
           <span class="header-brand-title">HorizonU Uniform</span>
         </div>
         <a href="{{ route('profile.edit') }}" class="header-profile-btn" title="Profil Akun">
@@ -50,7 +50,7 @@
       @elseif($activeSchedules->isEmpty() && !$activeEvent && !($hasEligibleBacklog ?? false))
         <!-- EMPTY STATE (kode-qr-empty.html) -->
         <div class="empty-state-wrap">
-          <img src="{{ asset('assets/img/ukuran-empty-illustration.webp') }}" alt="Belum Ada Jadwal" loading="lazy" decoding="async" class="empty-illustration">
+          <img src="{{ Vite::asset('resources/images/student/empty-state.webp') }}" alt="Belum Ada Jadwal" loading="lazy" decoding="async" class="empty-illustration">
           <p class="empty-title">Belum Ada Jadwal Pengambilan</p>
           <p class="empty-desc">Saat ini belum ada jadwal pengambilan seragam yang aktif untuk Anda.</p>
         </div>
