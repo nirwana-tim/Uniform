@@ -11,40 +11,8 @@
   
   <!-- Vite Tailwind CSS & JS -->
   @vite(['resources/css/app.css', 'resources/js/app.js'])
-  <!-- Font Awesome -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
   <style>
-    /* Self-hosted Optima Fonts (Branding & Display Headings) */
-    @font-face {
-      font-family: 'Optima';
-      src: url('{{ asset('fonts/optima/OPTIMA.woff') }}') format('woff');
-      font-weight: 400;
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: 'Optima';
-      src: url('{{ asset('fonts/optima/Optima_Medium.woff') }}') format('woff');
-      font-weight: 500;
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: 'Optima';
-      src: url('{{ asset('fonts/optima/OPTIMA_B.woff') }}') format('woff');
-      font-weight: 700;
-      font-style: normal;
-      font-display: swap;
-    }
-    @font-face {
-      font-family: 'Optima';
-      src: url('{{ asset('fonts/optima/Optima_Italic.woff') }}') format('woff');
-      font-weight: 400;
-      font-style: italic;
-      font-display: swap;
-    }
-
     /* Root canvas background: #FFFFFF at top (header match), #800412 at bottom (footer match) */
     html {
       scroll-behavior: smooth;
@@ -98,16 +66,16 @@
     }
     @media (max-width: 640px) {
       .badge-capsule {
-        height: 42px;
-        padding: 0 1.1rem;
+        height: 36px;
+        padding: 0 0.95rem;
         font-size: 0.8125rem;
       }
     }
     /* Photo Card Stack Visual Effect matching Figma SVG */
     .photo-stack-base {
       position: relative;
-      padding-left: 20px;
-      padding-top: 12px;
+      padding-left: 12px;
+      padding-top: 8px;
     }
     @media (min-width: 640px) {
       .photo-stack-base {
@@ -120,8 +88,8 @@
       position: absolute;
       top: 0;
       left: 0;
-      right: 20px;
-      bottom: 12px;
+      right: 12px;
+      bottom: 8px;
       border-radius: 12px;
       background: #D4A83A;
       z-index: 0;
@@ -218,7 +186,8 @@
     #carouselUniformTitle {
       transition: opacity 250ms cubic-bezier(0.4, 0, 0.2, 1), transform 250ms cubic-bezier(0.4, 0, 0.2, 1);
       will-change: opacity, transform;
-      display: inline-block;
+      display: block;
+      max-width: 100%;
     }
 
     /* Scroll-Driven Interactive Timeline Styles */
@@ -262,11 +231,11 @@
 
   <!-- ================= NAVBAR ================= -->
   <header class="sticky top-0 z-50 bg-white border-b border-[#F0DADC] transition-all duration-200">
-    <div class="w-full px-4 sm:px-8 lg:px-12 h-[72px] lg:h-[78px] flex items-center justify-between mx-auto">
+    <div class="w-full px-4 sm:px-8 lg:px-12 h-16 sm:h-[72px] lg:h-[78px] flex items-center justify-between mx-auto">
       
       <!-- Brand Logo (UHI Emblem img_10.webp) -->
-      <a href="#" class="flex items-center gap-3 group">
-        <img src="{{ asset('assets/img') }}/img_10.webp" alt="Logo Universitas Horizon Indonesia" class="w-9 h-9 sm:w-10 sm:h-10 lg:w-[44px] lg:h-[44px] object-contain rounded-full shadow-sm group-hover:scale-105 transition-transform">
+      <a href="#" class="flex items-center gap-2.5 sm:gap-3 group">
+        <img src="{{ asset('assets/img') }}/img_10.webp" alt="Logo Universitas Horizon Indonesia" class="w-9 h-9 sm:w-10 sm:h-10 lg:w-[44px] lg:h-[44px] shrink-0 object-contain rounded-full shadow-sm group-hover:scale-105 transition-transform">
         <span class="text-base sm:text-lg lg:text-xl font-medium sm:font-semibold tracking-tight text-[#980517] font-display">
           HorizonU Uniform
         </span>
@@ -298,8 +267,16 @@
       </div>
 
       <!-- Mobile & Tablet Hamburger Button -->
-      <button id="mobileMenuBtn" type="button" class="lg:hidden w-9 h-9 rounded-lg bg-[#D4A83A] flex items-center justify-center text-brand-dark shadow-sm hover:opacity-90 active:scale-95 focus:outline-none transition-transform" aria-label="Buka Menu">
-        <i class="fa-solid fa-bars text-base transition-all duration-200"></i>
+      <button id="mobileMenuBtn" type="button" aria-expanded="false" class="lg:hidden w-11 h-11 rounded-lg bg-[#D4A83A] flex items-center justify-center text-brand-dark shadow-sm hover:opacity-90 active:scale-95 focus:outline-none transition-transform" aria-label="Buka Menu">
+        <svg id="mobileMenuIconOpen" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" y1="6" x2="20" y2="6" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="18" x2="20" y2="18" />
+        </svg>
+        <svg id="mobileMenuIconClose" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
       </button>
     </div>
 
@@ -316,7 +293,9 @@
         <div class="pt-3 border-t border-gray-100">
           <a href="{{ auth()->check() ? route('dashboard') : route('login') }}" class="w-full flex items-center justify-center gap-2 py-3 text-center text-sm font-bold text-[#171717] bg-[#D4A83A] hover:bg-[#B8902E] active:scale-95 rounded-full shadow-sm transition-all">
             <span>{{ auth()->check() ? 'Dashboard' : 'Login' }}</span>
-            <i class="fa-solid fa-arrow-right text-xs"></i>
+            <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
           </a>
         </div>
       </div>
@@ -328,26 +307,26 @@
 
     <!-- ================= HERO SECTION (FULL IMMERSIVE) ================= -->
     <section class="w-full px-4 sm:px-6 lg:px-8 pt-3 pb-6">
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-5 items-stretch min-h-[500px] md:min-h-[520px] lg:min-h-[calc(100dvh-115px)] lg:h-[calc(100dvh-115px)] max-h-[820px]">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 lg:gap-5 items-stretch min-h-0 md:min-h-[520px] lg:min-h-[calc(100dvh-115px)] lg:h-[calc(100dvh-115px)] md:max-h-[820px]">
         
         <!-- Hero Left Card (Deep Maroon #980517, rx=24px on desktop) -->
-        <div class="bg-[#980517] rounded-[22px] lg:rounded-[26px] pt-8 sm:pt-11 lg:pt-[54px] pb-8 sm:pb-9 lg:pb-[42px] px-7 sm:px-10 lg:px-[50px] text-white flex flex-col justify-between shadow-md relative overflow-hidden min-h-[460px] md:min-h-full">
+        <div class="bg-[#980517] rounded-[22px] lg:rounded-[26px] p-6 sm:p-10 lg:pt-[54px] lg:pb-[42px] lg:px-[50px] text-white flex flex-col justify-between gap-7 md:gap-0 shadow-md relative overflow-hidden min-h-0 md:min-h-full">
           
           <!-- Top Text Content (Pinned to top, aligned with right card header) -->
           <div class="relative z-10">
-            <h1 class="text-3xl sm:text-[36px] lg:text-[54px] xl:text-[60px] font-normal sm:font-medium tracking-normal leading-[1.18] sm:leading-[1.18] text-white font-display">
+            <h1 class="text-[28px] sm:text-[36px] lg:text-[54px] xl:text-[60px] font-normal sm:font-medium tracking-normal leading-[1.18] text-white font-display">
               Kelola Pengambilan<br>
               Seragam dengan<br>
               Mudah.
             </h1>
 
-            <p class="mt-7 sm:mt-9 lg:mt-11 text-sm sm:text-[15px] text-white/85 font-normal leading-[26px] max-w-[500px] font-sans">
+            <p class="mt-4 sm:mt-8 lg:mt-11 text-[13.5px] sm:text-[15px] text-white/85 font-normal leading-[1.65] max-w-[500px] font-sans">
               Mulai proses pengambilan seragammu dengan mudah. Login untuk melihat informasi seragam, mengetahui status pengambilan, mengakses QR Code, dan mendapatkan panduan lengkap sebelum datang ke lokasi.
             </p>
           </div>
 
           <!-- CTA Button (Unified Capsule matching Figma Mobile & Desktop) -->
-          <div class="relative z-10 flex items-center pt-6">
+          <div class="relative z-10 flex items-center pt-2 md:pt-6">
             <a href="{{ auth()->check() ? route('dashboard') : route('login') }}" class="inline-flex items-center justify-between gap-3 px-6 sm:px-7 h-[48px] sm:h-[52px] bg-[#D4A83A] hover:bg-[#B8902E] text-[#171717] rounded-full font-bold text-sm sm:text-base shadow-sm transition-all active:scale-95 group">
               <span>{{ auth()->check() ? 'Buka Dashboard' : 'Login' }}</span>
               <span class="w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-[#171717]/10 flex items-center justify-center shrink-0 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform">
@@ -361,24 +340,24 @@
         </div>
 
         <!-- Hero Right Card (Soft Pink Card #F0DADC with Uniform Showcase Carousel) -->
-        <div id="heroUniformCard" class="bg-[#F0DADC] rounded-[22px] lg:rounded-[26px] relative overflow-hidden min-h-[460px] md:min-h-full shadow-sm select-none flex flex-col justify-between">
+        <div id="heroUniformCard" class="bg-[#F0DADC] rounded-[22px] lg:rounded-[26px] relative overflow-hidden h-[390px] sm:h-[450px] md:h-auto md:min-h-full shadow-sm select-none flex flex-col justify-between">
           
           <!-- Top bar: Badge & Carousel arrows (Aligned horizontally at pt-[54px] px-[50px]) -->
-          <div class="relative z-20 pt-8 sm:pt-11 lg:pt-[54px] px-7 sm:px-10 lg:px-[50px] flex items-center justify-between pointer-events-none">
-            <div class="inline-flex items-center gap-2.5 text-[#980517] font-medium lg:font-semibold text-base sm:text-lg lg:text-xl font-display pointer-events-auto">
+          <div class="relative z-20 pt-5 px-5 sm:pt-9 sm:px-9 lg:pt-[54px] lg:px-[50px] flex items-center justify-between gap-2.5 pointer-events-none">
+            <div class="min-w-0 flex-1 inline-flex items-center gap-2.5 text-[#980517] font-medium lg:font-semibold text-sm sm:text-lg lg:text-xl font-display pointer-events-auto">
               <svg class="w-5 h-5 lg:w-[22px] lg:h-[22px] shrink-0" viewBox="776 153 24 24" fill="none">
                 <path fill-rule="evenodd" clip-rule="evenodd" d="M780.848 165L776 162.149L779.573 155.851L784.424 158.698L784.427 153H791.573L791.576 158.698L796.427 155.851L800 162.149L795.152 165L800 167.851L796.427 174.149L791.576 171.302L791.573 177H784.427L784.424 171.302L779.573 174.149L776 167.851L780.848 165Z" fill="#4A4A4A"/>
               </svg>
-              <span id="carouselUniformTitle" class="transition-opacity duration-300">Almamater HorizonU</span>
+              <span id="carouselUniformTitle" class="truncate transition-opacity duration-300">Almamater HorizonU</span>
             </div>
             <!-- Prev / Next Carousel Buttons -->
-            <div class="flex items-center gap-3 pointer-events-auto">
-              <button id="carouselPrevBtn" type="button" class="w-10 h-10 lg:w-11 lg:h-11 rounded-full bg-[#F5E6E8] flex items-center justify-center text-[#980517] hover:bg-white active:scale-95 transition-all focus:outline-none" title="Sebelumnya" aria-label="Slide Sebelumnya">
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0 pointer-events-auto">
+              <button id="carouselPrevBtn" type="button" class="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11 rounded-full bg-[#F5E6E8] flex items-center justify-center text-[#980517] hover:bg-white active:scale-95 transition-all focus:outline-none" title="Sebelumnya" aria-label="Slide Sebelumnya">
                 <svg class="w-4 h-4 sm:w-[18px] sm:h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M19 12H5M12 19l-7-7 7-7"/>
                 </svg>
               </button>
-              <button id="carouselNextBtn" type="button" class="w-10 h-10 lg:w-11 lg:h-11 rounded-full bg-white flex items-center justify-center text-[#171717] hover:bg-[#980517] hover:text-white active:scale-95 shadow-sm transition-all focus:outline-none" title="Selanjutnya" aria-label="Slide Selanjutnya">
+              <button id="carouselNextBtn" type="button" class="w-9 h-9 sm:w-10 sm:h-10 lg:w-11 lg:h-11 rounded-full bg-white flex items-center justify-center text-[#171717] hover:bg-[#980517] hover:text-white active:scale-95 shadow-sm transition-all focus:outline-none" title="Selanjutnya" aria-label="Slide Selanjutnya">
                 <svg class="w-4 h-4 sm:w-[18px] sm:h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M5 12h14M12 5l7 7-7 7"/>
                 </svg>
@@ -387,30 +366,30 @@
           </div>
 
           <!-- Slides Track / Container (Holding Display 1 to Display 5) -->
-          <div class="absolute inset-0 w-full h-full z-10 overflow-hidden pointer-events-none flex items-end justify-center">
+          <div class="relative flex-1 min-h-0 w-full mt-2 z-10 overflow-hidden pointer-events-none flex items-end justify-center">
             <!-- Slide 1: Display 1.webp (Almamater HorizonU) - Active by default -->
             <div class="hero-slide active" data-title="Almamater HorizonU" data-index="0">
-              <img src="{{ asset('assets/img/Display 1.webp') }}" alt="Jas Almamater HorizonU" decoding="async" fetchpriority="high" class="h-[84%] sm:h-[86%] lg:h-[88%] w-auto max-w-full object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ asset('assets/img/Display 1.webp') }}" alt="Jas Almamater HorizonU" decoding="async" fetchpriority="high" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
             </div>
 
             <!-- Slide 2: Display 2.webp (Kemeja PDH HorizonU) -->
             <div class="hero-slide" data-title="Kemeja PDH HorizonU" data-index="1">
-              <img src="{{ asset('assets/img/Display 2.webp') }}" alt="Kemeja PDH HorizonU" loading="lazy" decoding="async" class="h-[84%] sm:h-[86%] lg:h-[88%] w-auto max-w-full object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ asset('assets/img/Display 2.webp') }}" alt="Kemeja PDH HorizonU" loading="lazy" decoding="async" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
             </div>
 
             <!-- Slide 3: Display 3.webp (Kemeja Harian HorizonU) -->
             <div class="hero-slide" data-title="Kemeja Harian HorizonU" data-index="2">
-              <img src="{{ asset('assets/img/Display 3.webp') }}" alt="Kemeja Harian HorizonU" loading="lazy" decoding="async" class="h-[84%] sm:h-[86%] lg:h-[88%] w-auto max-w-full object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ asset('assets/img/Display 3.webp') }}" alt="Kemeja Harian HorizonU" loading="lazy" decoding="async" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
             </div>
 
             <!-- Slide 4: Display 4.webp (Seragam Medis HorizonU) -->
             <div class="hero-slide" data-title="Seragam Medis HorizonU" data-index="3">
-              <img src="{{ asset('assets/img/Display 4.webp') }}" alt="Seragam Medis HorizonU" loading="lazy" decoding="async" class="h-[84%] sm:h-[86%] lg:h-[88%] w-auto max-w-full object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ asset('assets/img/Display 4.webp') }}" alt="Seragam Medis HorizonU" loading="lazy" decoding="async" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
             </div>
 
             <!-- Slide 5: Display 5.webp (Praktikum & Lab HorizonU) -->
             <div class="hero-slide" data-title="Praktikum &amp; Lab HorizonU" data-index="4">
-              <img src="{{ asset('assets/img/Display 5.webp') }}" alt="Praktikum &amp; Lab HorizonU" loading="lazy" decoding="async" class="h-[84%] sm:h-[86%] lg:h-[88%] w-auto max-w-full object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ asset('assets/img/Display 5.webp') }}" alt="Praktikum &amp; Lab HorizonU" loading="lazy" decoding="async" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
             </div>
           </div>
 
@@ -425,14 +404,14 @@
       
       <!-- Mobile Top Graphic (Vertical composition matching Figma Mobile Landing Page(5).png) -->
       <div class="md:hidden w-full relative shrink-0">
-        <img src="{{ asset('assets/img/tentang_mobile_top.webp') }}" alt="Tentang HorizonU Uniform" loading="lazy" decoding="async" class="w-full h-auto object-cover select-none pointer-events-none">
+        <img src="{{ asset('assets/img/tentang_mobile_top.webp') }}" alt="Tentang HorizonU Uniform" loading="lazy" decoding="async" class="w-full h-auto max-h-[340px] sm:max-h-[380px] object-cover object-top select-none pointer-events-none">
       </div>
 
       <!-- Desktop & Tablet Full Banner Background Image (Horizontal layout matching Figma Desktop & Tablet) -->
       <img src="{{ asset('assets/img') }}/image 61.webp" alt="Tentang HorizonU Uniform" loading="lazy" decoding="async" class="hidden md:block absolute inset-0 w-full h-full object-cover md:object-[35%_center] lg:object-center pointer-events-none select-none z-0">
 
       <!-- Right Content: Golden Badge, Title, and Description positioned cleanly over the maroon backdrop -->
-      <div class="relative z-10 w-full md:w-[50%] lg:w-[48%] md:ml-auto p-6 sm:p-10 lg:p-14 lg:pl-2 xl:p-16 space-y-4 lg:space-y-6">
+      <div class="relative z-10 w-full md:w-[50%] lg:w-[48%] md:ml-auto p-5 sm:p-8 lg:p-14 lg:pl-2 xl:p-16 space-y-4 lg:space-y-6">
         <div class="badge-capsule self-start">
           <svg class="w-5 h-5 text-[#D4A83A] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="10"/>
@@ -446,7 +425,7 @@
           Apa Itu HorizonU Uniform?
         </h2>
 
-        <p class="text-xs sm:text-sm lg:text-[15px] xl:text-base text-white/95 leading-relaxed font-normal max-w-[580px] xl:max-w-[640px] font-sans">
+        <p class="text-sm sm:text-[15px] xl:text-base text-white/95 leading-relaxed font-normal max-w-[580px] xl:max-w-[640px] font-sans">
           HorizonU Uniform hadir untuk mempermudah mahasiswa dalam mendapatkan informasi dan melakukan pengambilan seragam. Dengan seluruh kebutuhan tersedia dalam satu platform, mahasiswa dapat mengetahui status pengambilan, mengakses QR Code, dan mengikuti proses distribusi dengan lebih mudah dan teratur.
         </p>
       </div>
@@ -455,7 +434,7 @@
   </section>
 
   <!-- ================= AKSES AKUN - MAHASISWA BARU ================= -->
-  <section id="akses-maba" class="py-14 sm:py-20 bg-white scroll-mt-20 lg:scroll-mt-24">
+  <section id="akses-maba" class="py-12 sm:py-16 lg:py-20 bg-white scroll-mt-20 lg:scroll-mt-24">
     <div class="w-full px-4 sm:px-9 lg:px-16 max-w-[1440px] mx-auto">
       
       <!-- Section Header -->
@@ -471,62 +450,62 @@
           </svg>
           <span>Akses Akun</span>
         </div>
-        <h2 class="text-3xl sm:text-4xl lg:text-[46px] font-normal sm:font-medium tracking-tight text-[#171717] font-display leading-[1.2]">
+        <h2 class="text-2xl sm:text-3xl lg:text-[44px] font-normal sm:font-medium tracking-tight text-[#171717] font-display leading-[1.2]">
           Cara Akses Akun HorizonU Uniform
         </h2>
         <p class="text-base sm:text-lg text-[#333333] font-bold font-sans mt-2">Untuk Mahasiswa Baru</p>
       </div>
 
       <!-- 4 Langkah Mahasiswa Baru (1 Kolom di Tablet 834px & Mobile 402px, 2 Kolom di Desktop 1440px) -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 lg:gap-8">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
         
         <!-- Step 1 -->
-        <div class="bg-[#F6F6F6] rounded-[8px] p-6 sm:p-7 lg:p-8 flex items-start gap-4 sm:gap-6">
-          <div class="w-16 h-16 sm:w-20 sm:h-20 lg:w-[84px] lg:h-[84px] rounded-[6px] bg-[#2E0105] text-white flex items-center justify-center font-normal sm:font-medium text-2xl sm:text-3xl lg:text-[34px] shrink-0 font-display">
+        <div class="bg-[#F6F6F6] rounded-[8px] p-4 sm:p-6 lg:p-8 flex items-start gap-3.5 sm:gap-5 lg:gap-6">
+          <div class="w-12 h-12 sm:w-16 sm:h-16 lg:w-[84px] lg:h-[84px] rounded-[6px] bg-[#2E0105] text-white flex items-center justify-center font-normal sm:font-medium text-xl sm:text-2xl lg:text-[34px] shrink-0 font-display">
             1
           </div>
           <div class="space-y-1.5">
-            <h3 class="text-xl sm:text-2xl font-normal sm:font-medium text-[#171717] font-display leading-snug">Cek Credential Akun</h3>
-            <p class="text-xs sm:text-sm text-[#8E8D8D] font-sans leading-relaxed">
+            <h3 class="text-lg sm:text-xl lg:text-2xl font-normal sm:font-medium text-[#171717] font-display leading-snug">Cek Credential Akun</h3>
+            <p class="text-[13px] sm:text-sm text-[#8E8D8D] font-sans leading-relaxed">
               Periksa email pribadi Anda untuk menemukan credential akun HorizonU Uniform yang telah dikirimkan.
             </p>
           </div>
         </div>
 
         <!-- Step 2 -->
-        <div class="bg-[#F6F6F6] rounded-[8px] p-6 sm:p-7 lg:p-8 flex items-start gap-4 sm:gap-6">
-          <div class="w-16 h-16 sm:w-20 sm:h-20 lg:w-[84px] lg:h-[84px] rounded-[6px] bg-[#2E0105] text-white flex items-center justify-center font-normal sm:font-medium text-2xl sm:text-3xl lg:text-[34px] shrink-0 font-display">
+        <div class="bg-[#F6F6F6] rounded-[8px] p-4 sm:p-6 lg:p-8 flex items-start gap-3.5 sm:gap-5 lg:gap-6">
+          <div class="w-12 h-12 sm:w-16 sm:h-16 lg:w-[84px] lg:h-[84px] rounded-[6px] bg-[#2E0105] text-white flex items-center justify-center font-normal sm:font-medium text-xl sm:text-2xl lg:text-[34px] shrink-0 font-display">
             2
           </div>
           <div class="space-y-1.5">
-            <h3 class="text-xl sm:text-2xl font-normal sm:font-medium text-[#171717] font-display leading-snug">Login ke HorizonU Uniform</h3>
-            <p class="text-xs sm:text-sm text-[#8E8D8D] font-sans leading-relaxed">
-              Gunakan username dan password yang tercantum pada credential untuk masuk ke HorizonU Uniform melalui <a href="{{ auth()->check() ? route('dashboard') : route('login') }}" class="font-semibold text-[#980517] hover:underline inline-flex items-center gap-1">halaman login <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i></a>.
+            <h3 class="text-lg sm:text-xl lg:text-2xl font-normal sm:font-medium text-[#171717] font-display leading-snug">Login ke HorizonU Uniform</h3>
+            <p class="text-[13px] sm:text-sm text-[#8E8D8D] font-sans leading-relaxed">
+              Gunakan username dan password yang tercantum pada credential untuk masuk ke HorizonU Uniform melalui <a href="{{ auth()->check() ? route('dashboard') : route('login') }}" class="font-semibold text-[#980517] hover:underline inline-flex items-center gap-1">halaman login <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>.
             </p>
           </div>
         </div>
 
         <!-- Step 3 -->
-        <div class="bg-[#F6F6F6] rounded-[8px] p-6 sm:p-7 lg:p-8 flex items-start gap-4 sm:gap-6">
-          <div class="w-16 h-16 sm:w-20 sm:h-20 lg:w-[84px] lg:h-[84px] rounded-[6px] bg-[#2E0105] text-white flex items-center justify-center font-normal sm:font-medium text-2xl sm:text-3xl lg:text-[34px] shrink-0 font-display">
+        <div class="bg-[#F6F6F6] rounded-[8px] p-4 sm:p-6 lg:p-8 flex items-start gap-3.5 sm:gap-5 lg:gap-6">
+          <div class="w-12 h-12 sm:w-16 sm:h-16 lg:w-[84px] lg:h-[84px] rounded-[6px] bg-[#2E0105] text-white flex items-center justify-center font-normal sm:font-medium text-xl sm:text-2xl lg:text-[34px] shrink-0 font-display">
             3
           </div>
           <div class="space-y-1.5">
-            <h3 class="text-xl sm:text-2xl font-normal sm:font-medium text-[#171717] font-display leading-snug">Lengkapi Data Akun</h3>
-            <p class="text-xs sm:text-sm text-[#8E8D8D] font-sans leading-relaxed">
+            <h3 class="text-lg sm:text-xl lg:text-2xl font-normal sm:font-medium text-[#171717] font-display leading-snug">Lengkapi Data Akun</h3>
+            <p class="text-[13px] sm:text-sm text-[#8E8D8D] font-sans leading-relaxed">
               Setelah berhasil login, Anda diwajibkan mengganti password. Jika sudah memiliki email kampus, tambahkan email tersebut ke data profil Anda.
             </p>
           </div>
         </div>
 
         <!-- Step 4 -->
-        <div class="bg-[#F6F6F6] rounded-[8px] p-6 sm:p-7 lg:p-8 flex items-start gap-4 sm:gap-6">
-          <div class="w-16 h-16 sm:w-20 sm:h-20 lg:w-[84px] lg:h-[84px] rounded-[6px] bg-[#2E0105] text-white flex items-center justify-center font-normal sm:font-medium text-2xl sm:text-3xl lg:text-[34px] shrink-0 font-display">
+        <div class="bg-[#F6F6F6] rounded-[8px] p-4 sm:p-6 lg:p-8 flex items-start gap-3.5 sm:gap-5 lg:gap-6">
+          <div class="w-12 h-12 sm:w-16 sm:h-16 lg:w-[84px] lg:h-[84px] rounded-[6px] bg-[#2E0105] text-white flex items-center justify-center font-normal sm:font-medium text-xl sm:text-2xl lg:text-[34px] shrink-0 font-display">
             4
           </div>
           <div class="space-y-1.5">
-            <h3 class="text-xl sm:text-2xl font-normal sm:font-medium text-[#171717] font-display leading-snug">Isi Ukuran & Tunggu Jadwal</h3>
-            <p class="text-xs sm:text-sm text-[#8E8D8D] font-sans leading-relaxed">
+            <h3 class="text-lg sm:text-xl lg:text-2xl font-normal sm:font-medium text-[#171717] font-display leading-snug">Isi Ukuran & Tunggu Jadwal</h3>
+            <p class="text-[13px] sm:text-sm text-[#8E8D8D] font-sans leading-relaxed">
               Isi ukuran seragam sesuai dengan ukuran yang Anda gunakan. Jadwal pembagian akan diumumkan melalui email pribadi atau email kampus.
             </p>
           </div>
@@ -538,7 +517,7 @@
   </section>
 
   <!-- ================= AKSES AKUN - MAHASISWA CONTINUING (#250005 Dark Wine) ================= -->
-  <section id="akses-continuing" class="py-14 sm:py-20 bg-[#250005] text-white scroll-mt-20 lg:scroll-mt-24">
+  <section id="akses-continuing" class="py-12 sm:py-16 lg:py-20 bg-[#250005] text-white scroll-mt-20 lg:scroll-mt-24">
     <div class="w-full px-4 sm:px-9 lg:px-16 max-w-[1440px] mx-auto">
       
       <!-- Section Header -->
@@ -554,62 +533,62 @@
           </svg>
           <span>Akses Akun</span>
         </div>
-        <h2 class="text-3xl sm:text-4xl lg:text-[46px] font-normal sm:font-medium tracking-tight text-white font-display leading-[1.2]">
+        <h2 class="text-2xl sm:text-3xl lg:text-[44px] font-normal sm:font-medium tracking-tight text-white font-display leading-[1.2]">
           Cara Akses Akun HorizonU Uniform
         </h2>
         <p class="text-base sm:text-lg text-white font-medium font-sans mt-2">Untuk Mahasiswa Continuing</p>
       </div>
 
       <!-- 4 Langkah Mahasiswa Continuing (Cards border border-white/15, White Box number with maroon text) -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6 lg:gap-8">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 lg:gap-8">
         
         <!-- Step 1 -->
-        <div class="bg-transparent rounded-[8px] p-6 sm:p-7 lg:p-8 flex items-start gap-4 sm:gap-6 border border-white/15">
-          <div class="w-16 h-16 sm:w-20 sm:h-20 lg:w-[84px] lg:h-[84px] rounded-[6px] bg-white text-[#250005] flex items-center justify-center font-normal sm:font-medium text-2xl sm:text-3xl lg:text-[34px] shrink-0 font-display shadow-sm">
+        <div class="bg-transparent rounded-[8px] p-4 sm:p-6 lg:p-8 flex items-start gap-3.5 sm:gap-5 lg:gap-6 border border-white/15">
+          <div class="w-12 h-12 sm:w-16 sm:h-16 lg:w-[84px] lg:h-[84px] rounded-[6px] bg-white text-[#250005] flex items-center justify-center font-normal sm:font-medium text-xl sm:text-2xl lg:text-[34px] shrink-0 font-display shadow-sm">
             1
           </div>
           <div class="space-y-1.5">
-            <h3 class="text-xl sm:text-2xl font-normal sm:font-medium text-white font-display leading-snug">Cek Credential Akun</h3>
-            <p class="text-xs sm:text-sm text-[#D5C0C4] font-sans leading-relaxed">
+            <h3 class="text-lg sm:text-xl lg:text-2xl font-normal sm:font-medium text-white font-display leading-snug">Cek Credential Akun</h3>
+            <p class="text-[13px] sm:text-sm text-[#D5C0C4] font-sans leading-relaxed">
               Periksa email Kampus Anda untuk menemukan credential akun HorizonU Uniform yang telah dikirimkan.
             </p>
           </div>
         </div>
 
         <!-- Step 2 -->
-        <div class="bg-transparent rounded-[8px] p-6 sm:p-7 lg:p-8 flex items-start gap-4 sm:gap-6 border border-white/15">
-          <div class="w-16 h-16 sm:w-20 sm:h-20 lg:w-[84px] lg:h-[84px] rounded-[6px] bg-white text-[#250005] flex items-center justify-center font-normal sm:font-medium text-2xl sm:text-3xl lg:text-[34px] shrink-0 font-display shadow-sm">
+        <div class="bg-transparent rounded-[8px] p-4 sm:p-6 lg:p-8 flex items-start gap-3.5 sm:gap-5 lg:gap-6 border border-white/15">
+          <div class="w-12 h-12 sm:w-16 sm:h-16 lg:w-[84px] lg:h-[84px] rounded-[6px] bg-white text-[#250005] flex items-center justify-center font-normal sm:font-medium text-xl sm:text-2xl lg:text-[34px] shrink-0 font-display shadow-sm">
             2
           </div>
           <div class="space-y-1.5">
-            <h3 class="text-xl sm:text-2xl font-normal sm:font-medium text-white font-display leading-snug">Login ke HorizonU Uniform</h3>
-            <p class="text-xs sm:text-sm text-[#D5C0C4] font-sans leading-relaxed">
-              Gunakan username dan password yang tercantum pada credential untuk masuk ke HorizonU Uniform melalui <a href="{{ auth()->check() ? route('dashboard') : route('login') }}" class="font-semibold text-[#D4A83A] hover:underline inline-flex items-center gap-1">halaman login <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i></a>.
+            <h3 class="text-lg sm:text-xl lg:text-2xl font-normal sm:font-medium text-white font-display leading-snug">Login ke HorizonU Uniform</h3>
+            <p class="text-[13px] sm:text-sm text-[#D5C0C4] font-sans leading-relaxed">
+              Gunakan username dan password yang tercantum pada credential untuk masuk ke HorizonU Uniform melalui <a href="{{ auth()->check() ? route('dashboard') : route('login') }}" class="font-semibold text-[#D4A83A] hover:underline inline-flex items-center gap-1">halaman login <svg class="w-3 h-3 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg></a>.
             </p>
           </div>
         </div>
 
         <!-- Step 3 -->
-        <div class="bg-transparent rounded-[8px] p-6 sm:p-7 lg:p-8 flex items-start gap-4 sm:gap-6 border border-white/15">
-          <div class="w-16 h-16 sm:w-20 sm:h-20 lg:w-[84px] lg:h-[84px] rounded-[6px] bg-white text-[#250005] flex items-center justify-center font-normal sm:font-medium text-2xl sm:text-3xl lg:text-[34px] shrink-0 font-display shadow-sm">
+        <div class="bg-transparent rounded-[8px] p-4 sm:p-6 lg:p-8 flex items-start gap-3.5 sm:gap-5 lg:gap-6 border border-white/15">
+          <div class="w-12 h-12 sm:w-16 sm:h-16 lg:w-[84px] lg:h-[84px] rounded-[6px] bg-white text-[#250005] flex items-center justify-center font-normal sm:font-medium text-xl sm:text-2xl lg:text-[34px] shrink-0 font-display shadow-sm">
             3
           </div>
           <div class="space-y-1.5">
-            <h3 class="text-xl sm:text-2xl font-normal sm:font-medium text-white font-display leading-snug">Lengkapi Data Akun</h3>
-            <p class="text-xs sm:text-sm text-[#D5C0C4] font-sans leading-relaxed">
+            <h3 class="text-lg sm:text-xl lg:text-2xl font-normal sm:font-medium text-white font-display leading-snug">Lengkapi Data Akun</h3>
+            <p class="text-[13px] sm:text-sm text-[#D5C0C4] font-sans leading-relaxed">
               Setelah berhasil login, Anda diwajibkan mengganti password untuk menjaga keamanan akun.
             </p>
           </div>
         </div>
 
         <!-- Step 4 -->
-        <div class="bg-transparent rounded-[8px] p-6 sm:p-7 lg:p-8 flex items-start gap-4 sm:gap-6 border border-white/15">
-          <div class="w-16 h-16 sm:w-20 sm:h-20 lg:w-[84px] lg:h-[84px] rounded-[6px] bg-white text-[#250005] flex items-center justify-center font-normal sm:font-medium text-2xl sm:text-3xl lg:text-[34px] shrink-0 font-display shadow-sm">
+        <div class="bg-transparent rounded-[8px] p-4 sm:p-6 lg:p-8 flex items-start gap-3.5 sm:gap-5 lg:gap-6 border border-white/15">
+          <div class="w-12 h-12 sm:w-16 sm:h-16 lg:w-[84px] lg:h-[84px] rounded-[6px] bg-white text-[#250005] flex items-center justify-center font-normal sm:font-medium text-xl sm:text-2xl lg:text-[34px] shrink-0 font-display shadow-sm">
             4
           </div>
           <div class="space-y-1.5">
-            <h3 class="text-xl sm:text-2xl font-normal sm:font-medium text-white font-display leading-snug">Isi Ukuran & Tunggu Jadwal</h3>
-            <p class="text-xs sm:text-sm text-[#D5C0C4] font-sans leading-relaxed">
+            <h3 class="text-lg sm:text-xl lg:text-2xl font-normal sm:font-medium text-white font-display leading-snug">Isi Ukuran & Tunggu Jadwal</h3>
+            <p class="text-[13px] sm:text-sm text-[#D5C0C4] font-sans leading-relaxed">
               Isi ukuran seragam sesuai dengan ukuran yang Anda gunakan. Tunggu jadwal pembagian yang akan diumumkan melalui email kampus.
             </p>
           </div>
@@ -621,11 +600,11 @@
   </section>
 
   <!-- ================= CARA PENGAMBILAN SERAGAM (6 LANGKAH TIMELINE) ================= -->
-  <section id="alur-pengambilan" class="py-16 sm:py-24 bg-white relative scroll-mt-20 lg:scroll-mt-24">
+  <section id="alur-pengambilan" class="py-12 sm:py-20 lg:py-24 bg-white relative scroll-mt-20 lg:scroll-mt-24">
     <div class="w-full px-4 sm:px-9 lg:px-16 max-w-[1440px] mx-auto">
       
       <!-- Section Title Centered -->
-      <div class="text-center max-w-2xl mx-auto mb-16 sm:mb-20">
+      <div class="text-center max-w-2xl mx-auto mb-10 sm:mb-16 lg:mb-20">
         <div class="badge-capsule mb-4">
           <span class="w-6 h-6 rounded-full bg-[#D4A83A] text-white flex items-center justify-center font-bold text-xs sm:text-sm font-sans shrink-0">i</span>
           <span>Cara Pengambilan</span>
@@ -633,7 +612,7 @@
         <h2 class="text-2xl sm:text-3xl lg:text-[44px] font-medium sm:font-semibold tracking-tight text-[#171717] mb-3 font-display leading-tight">
           Bagaimana Cara Mengambil Seragam?
         </h2>
-        <p class="text-gray-600 text-xs sm:text-sm lg:text-base font-sans max-w-xl mx-auto leading-relaxed">
+        <p class="text-gray-600 text-[13px] sm:text-sm lg:text-base font-sans max-w-xl mx-auto leading-relaxed">
           Ikuti langkah berikut untuk memastikan proses pengambilan seragam berjalan lancar.
         </p>
       </div>
@@ -646,10 +625,10 @@
         <div id="timelineProgressDesktop" class="hidden lg:block absolute left-1/2 top-4 bottom-10 w-[3px] bg-gradient-to-b from-[#980517] via-[#980517] to-[#D4A83A] -translate-x-1/2 z-0 rounded-full origin-top" style="transform: scaleY(0);"></div>
 
         <!-- Left vertical timeline line for Mobile & Tablet (matching Tablet 834px & Mobile 402px SVGs) -->
-        <div id="timelineBaseMobile" class="lg:hidden absolute left-5 sm:left-7 top-4 bottom-10 w-[3px] bg-[#F0DADC] -translate-x-1/2 z-0 rounded-full"></div>
-        <div id="timelineProgressMobile" class="lg:hidden absolute left-5 sm:left-7 top-4 bottom-10 w-[3px] bg-gradient-to-b from-[#980517] via-[#980517] to-[#D4A83A] -translate-x-1/2 z-0 rounded-full origin-top" style="transform: scaleY(0);"></div>
+        <div id="timelineBaseMobile" class="lg:hidden absolute left-3.5 sm:left-6 top-4 bottom-10 w-[3px] bg-[#F0DADC] -translate-x-1/2 z-0 rounded-full"></div>
+        <div id="timelineProgressMobile" class="lg:hidden absolute left-3.5 sm:left-6 top-4 bottom-10 w-[3px] bg-gradient-to-b from-[#980517] via-[#980517] to-[#D4A83A] -translate-x-1/2 z-0 rounded-full origin-top" style="transform: scaleY(0);"></div>
 
-        <div class="space-y-12 sm:space-y-16 lg:space-y-20">
+        <div class="space-y-10 sm:space-y-14 lg:space-y-20">
 
           <!-- ================= STEP 1: Desktop Right (x=783), Mobile/Tablet Left-Timeline ================= -->
           <div class="timeline-step relative lg:grid lg:grid-cols-12 lg:gap-8 items-start">
@@ -657,28 +636,28 @@
             <div class="hidden lg:block lg:col-span-6"></div>
             
             <!-- Timeline Leaf Node (Exact vector marker matching Figma SVG) -->
-            <div class="timeline-node absolute left-5 sm:left-7 lg:left-1/2 -translate-x-1/2 top-0.5 sm:top-1 z-20 pointer-events-none flex items-center justify-center">
-              <svg width="46" height="61" viewBox="0 0 46 61" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-6 h-8 sm:w-8 sm:h-10 lg:w-[46px] lg:h-[61px] drop-shadow-sm">
+            <div class="timeline-node absolute left-3.5 sm:left-6 lg:left-1/2 -translate-x-1/2 top-0.5 sm:top-1 z-20 pointer-events-none flex items-center justify-center">
+              <svg width="46" height="61" viewBox="0 0 46 61" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-5 h-7 sm:w-8 sm:h-10 lg:w-[46px] lg:h-[61px] drop-shadow-sm">
                 <path d="M0.029 28.5C-0.963 44.13 23.5 61 23.5 61C23.5 61 46.938 43.91 45.971 28.5C45.083 14.35 23.5 0 23.5 0C23.5 0 0.944 14.1 0.029 28.5Z" fill="#980517"/>
               </svg>
             </div>
 
             <!-- Content Card: Right side on Desktop (Col 7-12), Placed after line on Mobile/Tablet -->
-            <div class="pl-12 sm:pl-16 lg:pl-10 lg:col-span-6 space-y-3.5 sm:space-y-4 text-left">
+            <div class="pl-9 sm:pl-14 lg:pl-10 lg:col-span-6 space-y-3.5 sm:space-y-4 text-left">
               <div class="inline-block px-3.5 py-1 rounded-full border border-[#171717] text-[#171717] text-xs font-bold font-sans">
                 Step 1
               </div>
               <h3 class="text-xl sm:text-2xl lg:text-[26px] font-normal sm:font-medium text-[#171717] leading-snug font-display">
                 Cek Eligible & Jadwal Pengambilan
               </h3>
-              <p class="text-gray-600 text-xs sm:text-sm lg:text-[15px] leading-relaxed font-sans max-w-lg">
+              <p class="text-gray-600 text-[13px] sm:text-sm lg:text-[15px] leading-relaxed font-sans max-w-lg">
                 Pastikan Anda telah memenuhi syarat untuk menerima seragam (eligible), termasuk telah menyelesaikan pembayaran uang kuliah yang dipersyaratkan. Setelah itu, pastikan Anda telah menerima pemberitahuan mengenai jadwal dan lokasi pengambilan melalui email pribadi atau email kampus.
               </p>
               <!-- Photo Stack (img_4.webp) -->
               <div class="pt-2">
-                <div class="relative w-full max-w-[340px] sm:max-w-sm lg:max-w-[420px] photo-stack-base">
+                <div class="relative w-full max-w-full sm:max-w-[400px] lg:max-w-[420px] photo-stack-base">
                   <div class="photo-stack-img bg-white shadow-xl">
-                    <img src="{{ asset('assets/img') }}/img_4.webp" alt="Cek Eligible dan Jadwal Pengambilan" loading="lazy" decoding="async" class="w-full h-48 sm:h-60 lg:h-[267px] object-cover">
+                    <img src="{{ asset('assets/img') }}/img_4.webp" alt="Cek Eligible dan Jadwal Pengambilan" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
                   </div>
                 </div>
               </div>
@@ -688,29 +667,29 @@
           <!-- ================= STEP 2: Desktop Left (x=64), Mobile/Tablet Left-Timeline ================= -->
           <div class="timeline-step relative lg:grid lg:grid-cols-12 lg:gap-8 items-start">
             <!-- Content Card: Left side on Desktop (Col 1-6), Placed after line on Mobile/Tablet -->
-            <div class="pl-12 sm:pl-16 lg:pl-0 lg:pr-10 lg:col-span-6 space-y-3.5 sm:space-y-4 text-left flex flex-col items-start">
+            <div class="pl-9 sm:pl-14 lg:pl-0 lg:pr-10 lg:col-span-6 space-y-3.5 sm:space-y-4 text-left flex flex-col items-start">
               <div class="inline-block px-3.5 py-1 rounded-full border border-[#171717] text-[#171717] text-xs font-bold font-sans">
                 Step 2
               </div>
               <h3 class="text-xl sm:text-2xl lg:text-[26px] font-normal sm:font-medium text-[#171717] leading-snug font-display">
                 Dapatkan Kode QR Pengambilan
               </h3>
-              <p class="text-gray-600 text-xs sm:text-sm lg:text-[15px] leading-relaxed font-sans max-w-lg">
+              <p class="text-gray-600 text-[13px] sm:text-sm lg:text-[15px] leading-relaxed font-sans max-w-lg">
                 Login kembali ke HorizonU Uniform dan isi ukuran untuk event pembagian seragam yang tersedia. Setelah itu, pastikan Kode QR pengambilan telah Anda terima dan siap ditunjukkan kepada petugas.
               </p>
               <!-- Photo Stack (img_7.webp - QR Code Dashboard) -->
               <div class="pt-2 w-full flex justify-start">
-                <div class="relative w-full max-w-[340px] sm:max-w-sm lg:max-w-[420px] photo-stack-base text-left">
+                <div class="relative w-full max-w-full sm:max-w-[400px] lg:max-w-[420px] photo-stack-base text-left">
                   <div class="photo-stack-img bg-white shadow-xl">
-                    <img src="{{ asset('assets/img') }}/img_7.webp" alt="Dapatkan Kode QR Pengambilan" loading="lazy" decoding="async" class="w-full h-48 sm:h-60 lg:h-[268px] object-cover">
+                    <img src="{{ asset('assets/img') }}/img_7.webp" alt="Dapatkan Kode QR Pengambilan" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
                   </div>
                 </div>
               </div>
             </div>
 
             <!-- Timeline Leaf Node (Exact vector marker matching Figma SVG) -->
-            <div class="timeline-node absolute left-5 sm:left-7 lg:left-1/2 -translate-x-1/2 top-0.5 sm:top-1 z-20 pointer-events-none flex items-center justify-center">
-              <svg width="46" height="61" viewBox="0 0 46 61" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-6 h-8 sm:w-8 sm:h-10 lg:w-[46px] lg:h-[61px] drop-shadow-sm">
+            <div class="timeline-node absolute left-3.5 sm:left-6 lg:left-1/2 -translate-x-1/2 top-0.5 sm:top-1 z-20 pointer-events-none flex items-center justify-center">
+              <svg width="46" height="61" viewBox="0 0 46 61" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-5 h-7 sm:w-8 sm:h-10 lg:w-[46px] lg:h-[61px] drop-shadow-sm">
                 <path d="M0.029 28.5C-0.963 44.13 23.5 61 23.5 61C23.5 61 46.938 43.91 45.971 28.5C45.083 14.35 23.5 0 23.5 0C23.5 0 0.944 14.1 0.029 28.5Z" fill="#980517"/>
               </svg>
             </div>
@@ -725,28 +704,28 @@
             <div class="hidden lg:block lg:col-span-6"></div>
             
             <!-- Timeline Leaf Node -->
-            <div class="timeline-node absolute left-5 sm:left-7 lg:left-1/2 -translate-x-1/2 top-0.5 sm:top-1 z-20 pointer-events-none flex items-center justify-center">
-              <svg width="46" height="61" viewBox="0 0 46 61" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-6 h-8 sm:w-8 sm:h-10 lg:w-[46px] lg:h-[61px] drop-shadow-sm">
+            <div class="timeline-node absolute left-3.5 sm:left-6 lg:left-1/2 -translate-x-1/2 top-0.5 sm:top-1 z-20 pointer-events-none flex items-center justify-center">
+              <svg width="46" height="61" viewBox="0 0 46 61" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-5 h-7 sm:w-8 sm:h-10 lg:w-[46px] lg:h-[61px] drop-shadow-sm">
                 <path d="M0.029 28.5C-0.963 44.13 23.5 61 23.5 61C23.5 61 46.938 43.91 45.971 28.5C45.083 14.35 23.5 0 23.5 0C23.5 0 0.944 14.1 0.029 28.5Z" fill="#980517"/>
               </svg>
             </div>
 
             <!-- Content Card: Right side on Desktop (Col 7-12) -->
-            <div class="pl-12 sm:pl-16 lg:pl-10 lg:col-span-6 space-y-3.5 sm:space-y-4 text-left">
+            <div class="pl-9 sm:pl-14 lg:pl-10 lg:col-span-6 space-y-3.5 sm:space-y-4 text-left">
               <div class="inline-block px-3.5 py-1 rounded-full border border-[#171717] text-[#171717] text-xs font-bold font-sans">
                 Step 3
               </div>
               <h3 class="text-xl sm:text-2xl lg:text-[26px] font-normal sm:font-medium text-[#171717] leading-snug font-display">
                 Datang Sesuai Jadwal
               </h3>
-              <p class="text-gray-600 text-xs sm:text-sm lg:text-[15px] leading-relaxed font-sans max-w-lg">
+              <p class="text-gray-600 text-[13px] sm:text-sm lg:text-[15px] leading-relaxed font-sans max-w-lg">
                 Datang tepat waktu ke lokasi pembagian sesuai dengan jadwal dan tempat yang tercantum dalam pemberitahuan melalui email.
               </p>
               <!-- Photo Stack (img_5.webp) -->
               <div class="pt-2">
-                <div class="relative w-full max-w-[340px] sm:max-w-sm lg:max-w-[420px] photo-stack-base">
+                <div class="relative w-full max-w-full sm:max-w-[400px] lg:max-w-[420px] photo-stack-base">
                   <div class="photo-stack-img bg-white shadow-xl">
-                    <img src="{{ asset('assets/img') }}/img_5.webp" alt="Datang Sesuai Jadwal" loading="lazy" decoding="async" class="w-full h-48 sm:h-60 lg:h-[267px] object-cover">
+                    <img src="{{ asset('assets/img') }}/img_5.webp" alt="Datang Sesuai Jadwal" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
                   </div>
                 </div>
               </div>
@@ -756,29 +735,29 @@
           <!-- ================= STEP 4: Desktop Left (x=64), Mobile/Tablet Left-Timeline ================= -->
           <div class="timeline-step relative lg:grid lg:grid-cols-12 lg:gap-8 items-start">
             <!-- Content Card: Left side on Desktop (Col 1-6) -->
-            <div class="pl-12 sm:pl-16 lg:pl-0 lg:pr-10 lg:col-span-6 space-y-3.5 sm:space-y-4 text-left flex flex-col items-start">
+            <div class="pl-9 sm:pl-14 lg:pl-0 lg:pr-10 lg:col-span-6 space-y-3.5 sm:space-y-4 text-left flex flex-col items-start">
               <div class="inline-block px-3.5 py-1 rounded-full border border-[#171717] text-[#171717] text-xs font-bold font-sans">
                 Step 4
               </div>
               <h3 class="text-xl sm:text-2xl lg:text-[26px] font-normal sm:font-medium text-[#171717] leading-snug font-display">
                 Isi Kehadiran & Tunjukkan Kode QR
               </h3>
-              <p class="text-gray-600 text-xs sm:text-sm lg:text-[15px] leading-relaxed font-sans max-w-lg">
+              <p class="text-gray-600 text-[13px] sm:text-sm lg:text-[15px] leading-relaxed font-sans max-w-lg">
                 Isi data kehadiran pada saat pengambilan, kemudian tunjukkan Kode QR kepada petugas pembagian untuk proses verifikasi.
               </p>
               <!-- Photo Stack (img_8.webp) -->
               <div class="pt-2 w-full flex justify-start">
-                <div class="relative w-full max-w-[340px] sm:max-w-sm lg:max-w-[420px] photo-stack-base text-left">
+                <div class="relative w-full max-w-full sm:max-w-[400px] lg:max-w-[420px] photo-stack-base text-left">
                   <div class="photo-stack-img bg-white shadow-xl">
-                    <img src="{{ asset('assets/img') }}/img_8.webp" alt="Isi Kehadiran dan Tunjukkan QR" loading="lazy" decoding="async" class="w-full h-48 sm:h-60 lg:h-[268px] object-cover">
+                    <img src="{{ asset('assets/img') }}/img_8.webp" alt="Isi Kehadiran dan Tunjukkan QR" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
                   </div>
                 </div>
               </div>
             </div>
 
             <!-- Timeline Leaf Node -->
-            <div class="timeline-node absolute left-5 sm:left-7 lg:left-1/2 -translate-x-1/2 top-0.5 sm:top-1 z-20 pointer-events-none flex items-center justify-center">
-              <svg width="46" height="61" viewBox="0 0 46 61" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-6 h-8 sm:w-8 sm:h-10 lg:w-[46px] lg:h-[61px] drop-shadow-sm">
+            <div class="timeline-node absolute left-3.5 sm:left-6 lg:left-1/2 -translate-x-1/2 top-0.5 sm:top-1 z-20 pointer-events-none flex items-center justify-center">
+              <svg width="46" height="61" viewBox="0 0 46 61" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-5 h-7 sm:w-8 sm:h-10 lg:w-[46px] lg:h-[61px] drop-shadow-sm">
                 <path d="M0.029 28.5C-0.963 44.13 23.5 61 23.5 61C23.5 61 46.938 43.91 45.971 28.5C45.083 14.35 23.5 0 23.5 0C23.5 0 0.944 14.1 0.029 28.5Z" fill="#980517"/>
               </svg>
             </div>
@@ -793,28 +772,28 @@
             <div class="hidden lg:block lg:col-span-6"></div>
             
             <!-- Timeline Leaf Node -->
-            <div class="timeline-node absolute left-5 sm:left-7 lg:left-1/2 -translate-x-1/2 top-0.5 sm:top-1 z-20 pointer-events-none flex items-center justify-center">
-              <svg width="46" height="61" viewBox="0 0 46 61" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-6 h-8 sm:w-8 sm:h-10 lg:w-[46px] lg:h-[61px] drop-shadow-sm">
+            <div class="timeline-node absolute left-3.5 sm:left-6 lg:left-1/2 -translate-x-1/2 top-0.5 sm:top-1 z-20 pointer-events-none flex items-center justify-center">
+              <svg width="46" height="61" viewBox="0 0 46 61" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-5 h-7 sm:w-8 sm:h-10 lg:w-[46px] lg:h-[61px] drop-shadow-sm">
                 <path d="M0.029 28.5C-0.963 44.13 23.5 61 23.5 61C23.5 61 46.938 43.91 45.971 28.5C45.083 14.35 23.5 0 23.5 0C23.5 0 0.944 14.1 0.029 28.5Z" fill="#980517"/>
               </svg>
             </div>
 
             <!-- Content Card: Right side on Desktop (Col 7-12) -->
-            <div class="pl-12 sm:pl-16 lg:pl-10 lg:col-span-6 space-y-3.5 sm:space-y-4 text-left">
+            <div class="pl-9 sm:pl-14 lg:pl-10 lg:col-span-6 space-y-3.5 sm:space-y-4 text-left">
               <div class="inline-block px-3.5 py-1 rounded-full border border-[#171717] text-[#171717] text-xs font-bold font-sans">
                 Step 5
               </div>
               <h3 class="text-xl sm:text-2xl lg:text-[26px] font-normal sm:font-medium text-[#171717] leading-snug font-display">
                 Periksa Seragam yang Diterima
               </h3>
-              <p class="text-gray-600 text-xs sm:text-sm lg:text-[15px] leading-relaxed font-sans max-w-lg">
+              <p class="text-gray-600 text-[13px] sm:text-sm lg:text-[15px] leading-relaxed font-sans max-w-lg">
                 Pastikan ukuran dan jenis seragam yang Anda terima sudah sesuai dengan data yang tercatat di HorizonU Uniform sebelum meninggalkan lokasi.
               </p>
               <!-- Photo Stack (img_6.webp - Periksa Seragam di Loket) -->
               <div class="pt-2">
-                <div class="relative w-full max-w-[340px] sm:max-w-sm lg:max-w-[420px] photo-stack-base">
+                <div class="relative w-full max-w-full sm:max-w-[400px] lg:max-w-[420px] photo-stack-base">
                   <div class="photo-stack-img bg-white shadow-xl">
-                    <img src="{{ asset('assets/img') }}/img_6.webp" alt="Periksa Seragam yang Diterima" loading="lazy" decoding="async" class="w-full h-48 sm:h-60 lg:h-[267px] object-cover">
+                    <img src="{{ asset('assets/img') }}/img_6.webp" alt="Periksa Seragam yang Diterima" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
                   </div>
                 </div>
               </div>
@@ -824,29 +803,29 @@
           <!-- ================= STEP 6: Desktop Left (x=64), Mobile/Tablet Left-Timeline ================= -->
           <div class="timeline-step relative lg:grid lg:grid-cols-12 lg:gap-8 items-start">
             <!-- Content Card: Left side on Desktop (Col 1-6) -->
-            <div class="pl-12 sm:pl-16 lg:pl-0 lg:pr-10 lg:col-span-6 space-y-3.5 sm:space-y-4 text-left flex flex-col items-start">
+            <div class="pl-9 sm:pl-14 lg:pl-0 lg:pr-10 lg:col-span-6 space-y-3.5 sm:space-y-4 text-left flex flex-col items-start">
               <div class="inline-block px-3.5 py-1 rounded-full border border-[#171717] text-[#171717] text-xs font-bold font-sans">
                 Step 6
               </div>
               <h3 class="text-xl sm:text-2xl lg:text-[26px] font-normal sm:font-medium text-[#171717] leading-snug font-display">
                 Cek Riwayat Pengambilan
               </h3>
-              <p class="text-gray-600 text-xs sm:text-sm lg:text-[15px] leading-relaxed font-sans max-w-lg">
+              <p class="text-gray-600 text-[13px] sm:text-sm lg:text-[15px] leading-relaxed font-sans max-w-lg">
                 Setelah proses selesai, Anda dapat melihat data dan riwayat seragam yang telah diambil melalui HorizonU Uniform.
               </p>
               <!-- Photo Stack (img_9.webp) -->
               <div class="pt-2 w-full flex justify-start">
-                <div class="relative w-full max-w-[340px] sm:max-w-sm lg:max-w-[420px] photo-stack-base text-left">
+                <div class="relative w-full max-w-full sm:max-w-[400px] lg:max-w-[420px] photo-stack-base text-left">
                   <div class="photo-stack-img bg-white shadow-xl">
-                    <img src="{{ asset('assets/img') }}/img_9.webp" alt="Cek Riwayat Pengambilan" loading="lazy" decoding="async" class="w-full h-48 sm:h-60 lg:h-[267px] object-cover">
+                    <img src="{{ asset('assets/img') }}/img_9.webp" alt="Cek Riwayat Pengambilan" loading="lazy" decoding="async" class="w-full aspect-[3/2] object-cover">
                   </div>
                 </div>
               </div>
             </div>
 
             <!-- Timeline Leaf Node -->
-            <div class="timeline-node absolute left-5 sm:left-7 lg:left-1/2 -translate-x-1/2 top-0.5 sm:top-1 z-20 pointer-events-none flex items-center justify-center">
-              <svg width="46" height="61" viewBox="0 0 46 61" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-6 h-8 sm:w-8 sm:h-10 lg:w-[46px] lg:h-[61px] drop-shadow-sm">
+            <div class="timeline-node absolute left-3.5 sm:left-6 lg:left-1/2 -translate-x-1/2 top-0.5 sm:top-1 z-20 pointer-events-none flex items-center justify-center">
+              <svg width="46" height="61" viewBox="0 0 46 61" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-5 h-7 sm:w-8 sm:h-10 lg:w-[46px] lg:h-[61px] drop-shadow-sm">
                 <path d="M0.029 28.5C-0.963 44.13 23.5 61 23.5 61C23.5 61 46.938 43.91 45.971 28.5C45.083 14.35 23.5 0 23.5 0C23.5 0 0.944 14.1 0.029 28.5Z" fill="#980517"/>
               </svg>
             </div>
@@ -863,19 +842,19 @@
   </section>
 
   <!-- ================= FAQ SECTION (#F5E6E8 Border Matching SVG) ================= -->
-  <section id="faq" class="py-16 sm:py-20 bg-white scroll-mt-20 lg:scroll-mt-24">
+  <section id="faq" class="py-12 sm:py-16 lg:py-20 bg-white scroll-mt-20 lg:scroll-mt-24">
     <div class="w-full px-4 sm:px-9 lg:px-[100px] max-w-[1440px] mx-auto">
       
       <!-- Section Title Centered -->
-      <div class="text-center max-w-3xl mx-auto mb-12 sm:mb-16">
+      <div class="text-center max-w-3xl mx-auto mb-8 sm:mb-14">
         <div class="badge-capsule mb-4">
           <span class="w-6 h-6 rounded-full bg-[#D4A83A] text-white flex items-center justify-center font-bold text-xs sm:text-sm font-sans shrink-0">?</span>
           <span>FAQ</span>
         </div>
-        <h2 class="text-3xl sm:text-4xl lg:text-[44px] font-normal sm:font-medium tracking-tight text-[#171717] mb-3 font-display leading-tight">
+        <h2 class="text-2xl sm:text-3xl lg:text-[44px] font-normal sm:font-medium tracking-tight text-[#171717] mb-3 font-display leading-tight">
           Pertanyaan yang Sering Diajukan
         </h2>
-        <p class="text-gray-600 text-xs sm:text-sm lg:text-base font-sans max-w-2xl mx-auto leading-relaxed">
+        <p class="text-gray-600 text-[13px] sm:text-sm lg:text-base font-sans max-w-2xl mx-auto leading-relaxed">
           Temukan informasi yang Anda butuhkan mengenai akses akun, persyaratan, jadwal pembagian, Kode QR, dan proses pengambilan seragam.
         </p>
       </div>
@@ -886,14 +865,14 @@
         <!-- Left Column on Desktop / First 3 on Mobile & Tablet -->
         <div class="space-y-4 lg:space-y-6">
           <!-- Q1: Akun -->
-          <div class="faq-item bg-white rounded-[10px] border border-[#F0DADC] p-5 sm:p-6 transition-all hover:border-[#D4A83A]/60 shadow-sm">
-            <button type="button" class="faq-toggle w-full flex items-center justify-between text-left gap-4 font-normal sm:font-medium text-gray-900 text-sm sm:text-base lg:text-[17px] focus:outline-none font-sans">
+          <div class="faq-item bg-white rounded-[10px] border border-[#F0DADC] p-4 sm:p-6 transition-all hover:border-[#D4A83A]/60 shadow-sm">
+            <button type="button" class="faq-toggle min-h-[44px] w-full flex items-center justify-between text-left gap-4 font-normal sm:font-medium text-gray-900 text-sm sm:text-base lg:text-[17px] focus:outline-none font-sans">
               <span>Bagaimana cara mendapatkan akun HorizonU Uniform?</span>
               <span class="faq-icon text-2xl font-light text-gray-900 shrink-0 select-none leading-none">+</span>
             </button>
             <div class="faq-answer">
               <div class="faq-answer-inner">
-                <div class="pt-3 text-xs sm:text-sm text-gray-600 font-sans leading-relaxed">
+                <div class="pt-3 text-[13px] sm:text-sm text-gray-600 font-sans leading-relaxed">
                   Akun mahasiswa baru diterbitkan secara otomatis dan credential login akan dikirimkan ke email pribadi yang terdaftar saat pendaftaran kampus. Untuk mahasiswa continuing, credential dikirim ke email kampus aktif.
                 </div>
               </div>
@@ -901,14 +880,14 @@
           </div>
 
           <!-- Q3: Kendala Akun / Proses -->
-          <div class="faq-item bg-white rounded-[10px] border border-[#F0DADC] p-5 sm:p-6 transition-all hover:border-[#D4A83A]/60 shadow-sm">
-            <button type="button" class="faq-toggle w-full flex items-center justify-between text-left gap-4 font-normal sm:font-medium text-gray-900 text-sm sm:text-base lg:text-[17px] focus:outline-none font-sans">
+          <div class="faq-item bg-white rounded-[10px] border border-[#F0DADC] p-4 sm:p-6 transition-all hover:border-[#D4A83A]/60 shadow-sm">
+            <button type="button" class="faq-toggle min-h-[44px] w-full flex items-center justify-between text-left gap-4 font-normal sm:font-medium text-gray-900 text-sm sm:text-base lg:text-[17px] focus:outline-none font-sans">
               <span>Apa yang harus dilakukan jika mengalami kendala dengan akun atau proses pengambilan?</span>
               <span class="faq-icon text-2xl font-light text-gray-900 shrink-0 select-none leading-none">+</span>
             </button>
             <div class="faq-answer">
               <div class="faq-answer-inner">
-                <div class="pt-3 text-xs sm:text-sm text-gray-600 font-sans leading-relaxed">
+                <div class="pt-3 text-[13px] sm:text-sm text-gray-600 font-sans leading-relaxed">
                   Jika terjadi kendala saat login atau proses pengambilan, silakan hubungi bagian Finance atau kunjungi loket One Stop Service di kampus pada jam operasional kerja.
                 </div>
               </div>
@@ -916,14 +895,14 @@
           </div>
 
           <!-- Q5: Dapatkan Kode QR -->
-          <div class="faq-item bg-white rounded-[10px] border border-[#F0DADC] p-5 sm:p-6 transition-all hover:border-[#D4A83A]/60 shadow-sm">
-            <button type="button" class="faq-toggle w-full flex items-center justify-between text-left gap-4 font-normal sm:font-medium text-gray-900 text-sm sm:text-base lg:text-[17px] focus:outline-none font-sans">
+          <div class="faq-item bg-white rounded-[10px] border border-[#F0DADC] p-4 sm:p-6 transition-all hover:border-[#D4A83A]/60 shadow-sm">
+            <button type="button" class="faq-toggle min-h-[44px] w-full flex items-center justify-between text-left gap-4 font-normal sm:font-medium text-gray-900 text-sm sm:text-base lg:text-[17px] focus:outline-none font-sans">
               <span>Di mana saya mendapatkan Kode QR untuk mengambil seragam?</span>
               <span class="faq-icon text-2xl font-light text-gray-900 shrink-0 select-none leading-none">+</span>
             </button>
             <div class="faq-answer">
               <div class="faq-answer-inner">
-                <div class="pt-3 text-xs sm:text-sm text-gray-600 font-sans leading-relaxed">
+                <div class="pt-3 text-[13px] sm:text-sm text-gray-600 font-sans leading-relaxed">
                   Kode QR dapat diakses melalui menu "Kode QR" di dalam dashboard portal HorizonU Uniform setelah Anda berstatus eligible dan telah mengonfirmasi data ukuran seragam.
                 </div>
               </div>
@@ -934,14 +913,14 @@
         <!-- Right Column on Desktop / Next 3 on Mobile & Tablet -->
         <div class="space-y-4 lg:space-y-6">
           <!-- Q2: Kapan Mengisi Ukuran -->
-          <div class="faq-item bg-white rounded-[10px] border border-[#F0DADC] p-5 sm:p-6 transition-all hover:border-[#D4A83A]/60 shadow-sm">
-            <button type="button" class="faq-toggle w-full flex items-center justify-between text-left gap-4 font-normal sm:font-medium text-gray-900 text-sm sm:text-base lg:text-[17px] focus:outline-none font-sans">
+          <div class="faq-item bg-white rounded-[10px] border border-[#F0DADC] p-4 sm:p-6 transition-all hover:border-[#D4A83A]/60 shadow-sm">
+            <button type="button" class="faq-toggle min-h-[44px] w-full flex items-center justify-between text-left gap-4 font-normal sm:font-medium text-gray-900 text-sm sm:text-base lg:text-[17px] focus:outline-none font-sans">
               <span>Kapan saya bisa mengisi ukuran seragam?</span>
               <span class="faq-icon text-2xl font-light text-gray-900 shrink-0 select-none leading-none">+</span>
             </button>
             <div class="faq-answer">
               <div class="faq-answer-inner">
-                <div class="pt-3 text-xs sm:text-sm text-gray-600 font-sans leading-relaxed">
+                <div class="pt-3 text-[13px] sm:text-sm text-gray-600 font-sans leading-relaxed">
                   Pengisian ukuran seragam dapat dilakukan segera setelah Anda berhasil login ke portal selama periode pengisian ukuran seragam masih dibuka oleh pihak universitas.
                 </div>
               </div>
@@ -949,14 +928,14 @@
           </div>
 
           <!-- Q4: Jadwal & Lokasi -->
-          <div class="faq-item bg-white rounded-[10px] border border-[#F0DADC] p-5 sm:p-6 transition-all hover:border-[#D4A83A]/60 shadow-sm">
-            <button type="button" class="faq-toggle w-full flex items-center justify-between text-left gap-4 font-normal sm:font-medium text-gray-900 text-sm sm:text-base lg:text-[17px] focus:outline-none font-sans">
+          <div class="faq-item bg-white rounded-[10px] border border-[#F0DADC] p-4 sm:p-6 transition-all hover:border-[#D4A83A]/60 shadow-sm">
+            <button type="button" class="faq-toggle min-h-[44px] w-full flex items-center justify-between text-left gap-4 font-normal sm:font-medium text-gray-900 text-sm sm:text-base lg:text-[17px] focus:outline-none font-sans">
               <span>Bagaimana saya mengetahui jadwal dan lokasi pengambilan seragam?</span>
               <span class="faq-icon text-2xl font-light text-gray-900 shrink-0 select-none leading-none">+</span>
             </button>
             <div class="faq-answer">
               <div class="faq-answer-inner">
-                <div class="pt-3 text-xs sm:text-sm text-gray-600 font-sans leading-relaxed">
+                <div class="pt-3 text-[13px] sm:text-sm text-gray-600 font-sans leading-relaxed">
                   Informasi tanggal, jam sesi, dan lokasi fisik pembagian seragam akan tertera langsung di dashboard beranda akun Anda dan disiarkan melalui email resmi universitas.
                 </div>
               </div>
@@ -964,14 +943,14 @@
           </div>
 
           <!-- Q6: Email Kampus -->
-          <div class="faq-item bg-white rounded-[10px] border border-[#F0DADC] p-5 sm:p-6 transition-all hover:border-[#D4A83A]/60 shadow-sm">
-            <button type="button" class="faq-toggle w-full flex items-center justify-between text-left gap-4 font-normal sm:font-medium text-gray-900 text-sm sm:text-base lg:text-[17px] focus:outline-none font-sans">
+          <div class="faq-item bg-white rounded-[10px] border border-[#F0DADC] p-4 sm:p-6 transition-all hover:border-[#D4A83A]/60 shadow-sm">
+            <button type="button" class="faq-toggle min-h-[44px] w-full flex items-center justify-between text-left gap-4 font-normal sm:font-medium text-gray-900 text-sm sm:text-base lg:text-[17px] focus:outline-none font-sans">
               <span>Saya sudah memiliki email kampus, apakah harus menambahkannya ke profil?</span>
               <span class="faq-icon text-2xl font-light text-gray-900 shrink-0 select-none leading-none">+</span>
             </button>
             <div class="faq-answer">
               <div class="faq-answer-inner">
-                <div class="pt-3 text-xs sm:text-sm text-gray-600 font-sans leading-relaxed">
+                <div class="pt-3 text-[13px] sm:text-sm text-gray-600 font-sans leading-relaxed">
                   Sangat disarankan! Menambahkan email kampus resmi memastikan seluruh bukti transaksi, tiket QR, dan notifikasi jadwal penting terarsip dengan aman di akun civitas Anda.
                 </div>
               </div>
@@ -987,7 +966,7 @@
   </main>
 
   <!-- ================= FOOTER ================= -->
-  <footer class="relative bg-[#800412] text-white pt-16 pb-12">
+  <footer class="relative bg-[#800412] text-white pt-12 pb-10 sm:pt-16 sm:pb-12">
     <div class="w-full px-4 sm:px-9 lg:px-16 max-w-[1440px] mx-auto space-y-10 sm:space-y-12">
       
       <!-- Brand & Navigation in Footer -->
@@ -1000,11 +979,11 @@
           <div class="w-48 sm:w-56 lg:w-[260px] h-[1.5px] bg-white mx-auto"></div>
         </div>
 
-        <nav class="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-10 text-xs sm:text-sm font-medium text-white/90 pt-1">
-          <a href="#tentang-kami" class="hover:text-brand-gold transition-colors font-display tracking-wide">Tentang Kami</a>
-          <a href="#akses-maba" class="hover:text-brand-gold transition-colors font-display tracking-wide">Akses Akun</a>
-          <a href="#alur-pengambilan" class="hover:text-brand-gold transition-colors font-display tracking-wide">Cara Pengambilan</a>
-          <a href="#faq" class="hover:text-brand-gold transition-colors font-display tracking-wide">FAQ</a>
+        <nav class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-10 text-sm font-medium text-white/90 pt-1">
+          <a href="#tentang-kami" class="py-1.5 px-2 hover:text-brand-gold transition-colors font-display tracking-wide">Tentang Kami</a>
+          <a href="#akses-maba" class="py-1.5 px-2 hover:text-brand-gold transition-colors font-display tracking-wide">Akses Akun</a>
+          <a href="#alur-pengambilan" class="py-1.5 px-2 hover:text-brand-gold transition-colors font-display tracking-wide">Cara Pengambilan</a>
+          <a href="#faq" class="py-1.5 px-2 hover:text-brand-gold transition-colors font-display tracking-wide">FAQ</a>
         </nav>
       </div>
 
@@ -1029,7 +1008,8 @@
     // 1. Mobile & Tablet Menu Toggle & Sticky Header Elevation
     const mobileMenuBtn = document.getElementById('mobileMenuBtn');
     const mobileMenu = document.getElementById('mobileMenu');
-    const mobileMenuIcon = mobileMenuBtn ? mobileMenuBtn.querySelector('i') : null;
+    const mobileMenuIconOpen = document.getElementById('mobileMenuIconOpen');
+    const mobileMenuIconClose = document.getElementById('mobileMenuIconClose');
     const headerEl = document.querySelector('header');
 
     function toggleMobileMenu(forceState) {
@@ -1037,16 +1017,17 @@
       const isOpen = typeof forceState === 'boolean' ? forceState : !mobileMenu.classList.contains('open');
       if (isOpen) {
         mobileMenu.classList.add('open');
-        if (mobileMenuIcon) {
-          mobileMenuIcon.classList.remove('fa-bars');
-          mobileMenuIcon.classList.add('fa-xmark');
-        }
       } else {
         mobileMenu.classList.remove('open');
-        if (mobileMenuIcon) {
-          mobileMenuIcon.classList.remove('fa-xmark');
-          mobileMenuIcon.classList.add('fa-bars');
-        }
+      }
+      if (mobileMenuBtn) {
+        mobileMenuBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      }
+      if (mobileMenuIconOpen) {
+        mobileMenuIconOpen.classList.toggle('hidden', isOpen);
+      }
+      if (mobileMenuIconClose) {
+        mobileMenuIconClose.classList.toggle('hidden', !isOpen);
       }
     }
 
@@ -1376,6 +1357,17 @@
       window.addEventListener('scroll', updateTarget, { passive: true });
       window.addEventListener('resize', onResize, { passive: true });
       window.addEventListener('load', onResize, { passive: true });
+
+      if (typeof ResizeObserver !== 'undefined') {
+        const timelineResizeObserver = new ResizeObserver(() => {
+          onResize();
+        });
+        timelineResizeObserver.observe(container);
+      }
+
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(onResize);
+      }
 
       // Run on page load
       setLineDimensions();

@@ -16,6 +16,7 @@ export default {
             fontFamily: {
                 sans: ['Inter', ...defaultTheme.fontFamily.sans],
                 display: ['"Optima"', 'Georgia', 'serif'],
+                myriad: ['"Myriad Pro"', 'Inter', ...defaultTheme.fontFamily.sans],
             },
             colors: {
                 brand: {

@@ -60,10 +60,10 @@
 
         {{-- Heading --}}
         <div class="mb-6 sm:mb-8">
-            <h2 class="font-display font-bold text-2xl sm:text-[32px] leading-tight text-brand-dark">
+            <h2 class="font-display font-bold text-2xl sm:text-[32px] leading-none text-brand-dark">
                 Masuk Akun
             </h2>
-            <p class="mt-2 text-sm sm:text-base leading-snug text-gray-600">
+            <p class="mt-2 text-sm sm:text-base xl:text-[18px] font-normal leading-[1.2] text-gray-600">
                 Masukkan kredensial Anda untuk melanjutkan
             </p>
         </div>
@@ -81,7 +81,7 @@
 
             {{-- NIM / Email --}}
             <div>
-                <label for="email" class="block text-sm sm:text-base font-semibold text-gray-700 mb-2">
+                <label for="email" class="block text-sm sm:text-base xl:text-[18px] font-semibold leading-none text-gray-700 mb-2">
                     NIM / Email
                     <span :class="hasError('email') ? 'text-red-600' : 'text-gray-400'" class="transition-colors">*</span>
                 </label>
@@ -98,7 +98,7 @@
                        :class="hasError('email')
                            ? 'bg-red-50 border-red-500 text-red-900 placeholder:text-red-400 focus:border-red-600 focus:ring-red-600'
                            : 'bg-white border-gray-300 text-brand-dark placeholder:text-gray-400 focus:border-brand-red focus:ring-brand-red'"
-                       class="w-full h-12 sm:h-14 px-4 rounded-lg border text-sm sm:text-base focus:outline-none focus:ring-1 transition-colors @error('email') bg-red-50 border-red-500 @enderror">
+                       class="w-full h-12 sm:h-14 px-4 rounded-lg border text-sm sm:text-base xl:text-[18px] focus:outline-none focus:ring-1 transition-colors @error('email') bg-red-50 border-red-500 @enderror">
                 <p x-show="clientErrors.email" x-cloak x-transition.opacity.duration.150ms
                    class="mt-1.5 text-xs text-red-600 flex items-center gap-1.5 font-medium">
                     <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -110,7 +110,7 @@
 
             {{-- Password --}}
             <div x-data="{ show: false }">
-                <label for="password" class="block text-sm sm:text-base font-semibold text-gray-700 mb-2">
+                <label for="password" class="block text-sm sm:text-base xl:text-[18px] font-semibold leading-none text-gray-700 mb-2">
                     Password
                     <span :class="hasError('password') ? 'text-red-600' : 'text-gray-400'" class="transition-colors">*</span>
                 </label>
@@ -127,7 +127,7 @@
                            :class="hasError('password')
                                ? 'bg-red-50 border-red-500 text-red-900 placeholder:text-red-400 focus:border-red-600 focus:ring-red-600'
                                : 'bg-white border-gray-300 text-brand-dark placeholder:text-gray-400 focus:border-brand-red focus:ring-brand-red'"
-                           class="w-full h-12 sm:h-14 px-4 pr-12 rounded-lg border text-sm sm:text-base focus:outline-none focus:ring-1 transition-colors @error('password') bg-red-50 border-red-500 @enderror">
+                           class="w-full h-12 sm:h-14 px-4 pr-12 rounded-lg border text-sm sm:text-base xl:text-[18px] focus:outline-none focus:ring-1 transition-colors @error('password') bg-red-50 border-red-500 @enderror">
                     <button type="button"
                             @click="show = !show"
                             :aria-label="show ? 'Sembunyikan password' : 'Tampilkan password'"
@@ -155,7 +155,7 @@
 
             {{-- Verifikasi CAPTCHA --}}
             <div x-data="{ refreshing: false }">
-                <label for="captcha" class="block text-sm sm:text-base font-semibold text-gray-700 mb-2">
+                <label for="captcha" class="block text-sm sm:text-base xl:text-[18px] font-semibold leading-none text-gray-700 mb-2">
                     Verifikasi
                     <span :class="hasError('captcha') ? 'text-red-600' : 'text-gray-400'" class="transition-colors">*</span>
                 </label>
@@ -190,7 +190,7 @@
                        :class="hasError('captcha')
                            ? 'bg-red-50 border-red-500 text-red-900 placeholder:text-red-400 focus:border-red-600 focus:ring-red-600'
                            : 'bg-white border-gray-300 text-brand-dark placeholder:text-gray-400 focus:border-brand-red focus:ring-brand-red'"
-                       class="w-full h-12 sm:h-14 px-4 rounded-lg border text-sm sm:text-base focus:outline-none focus:ring-1 transition-colors @error('captcha') bg-red-50 border-red-500 @enderror">
+                       class="w-full h-12 sm:h-14 px-4 rounded-lg border text-sm sm:text-base xl:text-[18px] focus:outline-none focus:ring-1 transition-colors @error('captcha') bg-red-50 border-red-500 @enderror">
                 <p x-show="clientErrors.captcha" x-cloak x-transition.opacity.duration.150ms
                    class="mt-1.5 text-xs text-red-600 flex items-center gap-1.5 font-medium">
                     <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -209,7 +209,7 @@
                            value="1"
                            @checked(old('remember'))
                            class="w-4 h-4 rounded border-gray-300 bg-white text-brand-red focus:ring-brand-red cursor-pointer">
-                    <span class="text-sm sm:text-base text-gray-600">
+                    <span class="text-sm sm:text-base xl:text-[18px] font-normal leading-none text-gray-600">
                         Ingat saya
                     </span>
                 </label>
@@ -220,7 +220,7 @@
                 <button type="submit"
                         id="btn-login"
                         :disabled="submitting"
-                        class="w-full h-12 sm:h-[58px] bg-brand-red hover:bg-brand-darkRed disabled:opacity-70 text-white rounded-full text-base sm:text-lg font-semibold shadow-button active:scale-[0.99] transition duration-200">
+                        class="w-full h-12 sm:h-[58px] bg-brand-red hover:bg-brand-darkRed disabled:opacity-70 text-white rounded-full text-base sm:text-[18px] leading-[1.2] font-semibold shadow-button active:scale-[0.99] transition duration-200">
                     <span x-show="!submitting">Masuk Sekarang</span>
                     <span x-show="submitting" x-cloak>Memproses...</span>
                 </button>
@@ -231,13 +231,13 @@
                 <div class="text-center pt-3 sm:pt-4">
                     @if (\App\Models\SmtpSetting::isActiveConfigured())
                         <a href="{{ route('password.request') }}"
-                           class="inline-block text-sm sm:text-base font-semibold text-gray-600 hover:text-brand-red transition-colors">
+                           class="inline-block text-sm sm:text-base xl:text-[18px] font-semibold leading-none text-gray-600 hover:text-brand-red transition-colors">
                             Lupa Password? Klik di sini!
                         </a>
                     @else
                         <button type="button"
                                 @click="showSmtpModal = true"
-                                class="inline-block text-sm sm:text-base font-semibold text-gray-600 hover:text-brand-red transition-colors">
+                                class="inline-block text-sm sm:text-base xl:text-[18px] font-semibold leading-none text-gray-600 hover:text-brand-red transition-colors">
                             Lupa Password? Klik di sini!
                         </button>
                     @endif

@@ -17,7 +17,7 @@
     <!-- Scripts & Styles -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="font-sans antialiased bg-white text-brand-dark">
+<body class="font-myriad antialiased bg-white text-brand-dark">
 
 <div class="min-h-screen bg-white lg:grid lg:grid-cols-[5fr_4fr]">
 
@@ -52,7 +52,7 @@
                 <h1 translate="no" class="font-display font-bold text-2xl xl:text-[28px] leading-[1.2] text-white tracking-tight">
                     HorizonU Uniform
                 </h1>
-                <p class="text-base xl:text-lg leading-[1.4] text-brand-pinkSoft">
+                <p class="font-normal text-base xl:text-[18px] leading-[1.4] text-brand-pinkSoft">
                     Simplifying Uniform Distribution Through Seamless Access, Efficient Management, and Better Student Experiences.
                 </p>
             </div>
