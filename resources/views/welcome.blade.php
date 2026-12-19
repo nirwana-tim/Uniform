@@ -192,12 +192,12 @@
       pointer-events: auto;
     }
     .hero-slide img {
+      width: 100%;
       height: 100%;
+      max-width: 100%;
       max-height: 100%;
-      width: auto;
-      max-width: 92%;
       object-fit: contain;
-      object-position: bottom;
+      object-position: bottom center;
     }
     #carouselUniformTitle {
       transition: opacity 250ms cubic-bezier(0.4, 0, 0.2, 1), transform 250ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -387,27 +387,27 @@
           <div class="hero-slides-track mt-2 z-10 overflow-hidden pointer-events-none flex items-end justify-center">
             <!-- Slide 1: display-1.webp (Almamater HorizonU) - Active by default -->
             <div class="hero-slide active" data-title="Almamater HorizonU" data-index="0">
-              <img src="{{ Vite::asset('resources/images/landing/display-1.webp') }}" alt="Jas Almamater HorizonU" decoding="async" fetchpriority="high" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ Vite::asset('resources/images/landing/display-1.webp') }}" alt="Jas Almamater HorizonU" decoding="async" fetchpriority="high" class="w-full h-full max-w-full max-h-full object-contain object-bottom pointer-events-none select-none">
             </div>
 
             <!-- Slide 2: display-2.webp (Kemeja PDH HorizonU) -->
             <div class="hero-slide" data-title="Kemeja PDH HorizonU" data-index="1">
-              <img src="{{ Vite::asset('resources/images/landing/display-2.webp') }}" alt="Kemeja PDH HorizonU" decoding="async" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ Vite::asset('resources/images/landing/display-2.webp') }}" alt="Kemeja PDH HorizonU" decoding="async" class="w-full h-full max-w-full max-h-full object-contain object-bottom pointer-events-none select-none">
             </div>
 
             <!-- Slide 3: display-3.webp (Kemeja Harian HorizonU) -->
             <div class="hero-slide" data-title="Kemeja Harian HorizonU" data-index="2">
-              <img src="{{ Vite::asset('resources/images/landing/display-3.webp') }}" alt="Kemeja Harian HorizonU" decoding="async" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ Vite::asset('resources/images/landing/display-3.webp') }}" alt="Kemeja Harian HorizonU" decoding="async" class="w-full h-full max-w-full max-h-full object-contain object-bottom pointer-events-none select-none">
             </div>
 
             <!-- Slide 4: display-4.webp (Seragam Medis HorizonU) -->
             <div class="hero-slide" data-title="Seragam Medis HorizonU" data-index="3">
-              <img src="{{ Vite::asset('resources/images/landing/display-4.webp') }}" alt="Seragam Medis HorizonU" decoding="async" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ Vite::asset('resources/images/landing/display-4.webp') }}" alt="Seragam Medis HorizonU" decoding="async" class="w-full h-full max-w-full max-h-full object-contain object-bottom pointer-events-none select-none">
             </div>
 
             <!-- Slide 5: display-5.webp (Praktikum & Lab HorizonU) -->
             <div class="hero-slide" data-title="Praktikum &amp; Lab HorizonU" data-index="4">
-              <img src="{{ Vite::asset('resources/images/landing/display-5.webp') }}" alt="Praktikum &amp; Lab HorizonU" decoding="async" class="h-full max-h-full w-auto max-w-[92%] object-contain object-bottom pointer-events-none select-none">
+              <img src="{{ Vite::asset('resources/images/landing/display-5.webp') }}" alt="Praktikum &amp; Lab HorizonU" decoding="async" class="w-full h-full max-w-full max-h-full object-contain object-bottom pointer-events-none select-none">
             </div>
           </div>
 
